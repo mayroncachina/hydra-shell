@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: requisições HTTP</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Requisições HTTP</h1>
+          <p style="margin: 0; color: #A8857D">Como o cliente HTTP envia as requisições: tempo limite, certificados, proxy e histórico.</p>
+        </div>
+
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Envio</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Tempo limite</span><span style="font-size: 12px; color: #A8857D">Desiste se o servidor não responder</span></div>
+          <select id="Tempo limite" aria-label="Tempo limite" style="width: 160px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>30 segundos</option><option>10 segundos</option><option>1 minuto</option><option>5 minutos</option><option>Sem limite</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-redir" style="color: #FFFFFF">Seguir redirecionamentos</span><span style="font-size: 12px; color: #A8857D">Até 10 saltos; o histórico mostra cada um</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-redir" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-cookies" style="color: #FFFFFF">Guardar cookies por ambiente</span><span style="font-size: 12px; color: #A8857D">Voltam sozinhos nas próximas requisições</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-cookies" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">User-Agent</span><span style="font-size: 12px; color: #A8857D">Enviado em toda requisição</span></div>
+          <span style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-radius: 6px; font: inherit; display: flex; align-items: center; width: 160px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 12px">HydraShell/0.1</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Tamanho máximo da resposta</span><span style="font-size: 12px; color: #A8857D">Acima disso, oferece salvar em arquivo</span></div>
+          <select id="Tamanho máximo" aria-label="Tamanho máximo" style="width: 160px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>10 MB</option><option>50 MB</option><option>1 MB</option><option>Sem limite</option></select>
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Certificados (TLS)</h2>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-tls" style="color: #FFFFFF">Verificar certificados</span><span style="font-size: 12px; color: #A8857D">Recomendado. Desligar só para testes</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-tls" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="color: #FFFFFF">Aceitar certificado próprio nestes hosts</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: #000000; border: 1px solid #5A4417; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #F5D37A">localhost<button aria-label="Remover localhost" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; background: #000000; border: 1px solid #5A4417; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #F5D37A">*.interno<button aria-label="Remover *.interno" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">+ Host</button></div>
+            <span style="font-size: 12px; color: #A8857D">Mostra um aviso amarelo na resposta quando usado.</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="color: #FFFFFF">Certificado de cliente (mTLS)</span>
+            <div style="display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #000000; border: 1px solid #2E1616; border-radius: 6px"><span style="color: #E3B341"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="segredo" style="flex-shrink: 0; vertical-align: -2px"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; flex: 1">pagamentos-cliente.p12</code><span style="font-size: 12px; color: #A8857D">api.loja.com.br</span><button aria-label="Remover certificado pagamentos-cliente.p12" style="height: 28px; padding: 0 9px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 5px; font: inherit; font-size: 12px; cursor: pointer">Remover</button></div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; align-self: flex-start">+ Adicionar certificado…</button>
+          </div>
+        </section>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Proxy</h2>
+          <div role="group" aria-label="Proxy" style="display: flex; gap: 2px; padding: 3px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: #2B1414; color: #FFFFFF; font: inherit; cursor: pointer">Do sistema</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Nenhum</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Manual</button></div>
+          <span style="font-size: 12px; color: #A8857D">Requisições enviadas pelo SSH ou por túnel não usam o proxy.</span>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Não usar proxy para</span></div>
+          <span style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-radius: 6px; font: inherit; display: flex; align-items: center; width: 260px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 12px">localhost, 127.0.0.1, *.interno</span>
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Histórico e segurança</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Guardar no histórico</span><span style="font-size: 12px; color: #A8857D">Por coleção</span></div>
+          <select id="Histórico" aria-label="Histórico" style="width: 160px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>Últimas 500</option><option>Últimas 100</option><option>Últimas 2.000</option><option>Não guardar</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-index" style="color: #FFFFFF">Indexar respostas para a busca</span><span style="font-size: 12px; color: #A8857D">Segredos e campos de senha nunca entram</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-index" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-mask" style="color: #FFFFFF">Esconder segredos na tela</span><span style="font-size: 12px; color: #A8857D">Mostra •••• até clicar em Mostrar</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-mask" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="hc-codewarn" style="color: #FFFFFF">Avisar antes de gerar código com segredos</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="hc-codewarn" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+          <a href="ConfigDados.dc.html" style="font-size: 12px">Ver o que está indexado em Dados e busca</a>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

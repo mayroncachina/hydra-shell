@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · estados vazios</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+pre{margin:0}
+@keyframes hsFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes hsFade{from{opacity:0}to{opacity:1}}
+@keyframes hsPop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes hsType{from{max-width:0}to{max-width:60ch}}
+@keyframes hsBlink{50%{opacity:0}}
+@keyframes hsGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(255,8,8,.35))}50%{filter:drop-shadow(0 0 34px rgba(255,8,8,.8))}}
+@keyframes hsPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+@keyframes hsBar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hsDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+@keyframes hsScan{from{background-position:0 0}to{background-position:0 48px}}
+@keyframes hsFlow{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+html,body{overflow-x:clip}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600">Estados vazios</h1>
+    <span style="color: #A8857D">O que aparece quando ainda não há nada para mostrar. Sempre com um próximo passo claro.</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.05s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nenhuma conexão ainda</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Salve servidores para conectar com um clique. Os ícones de sistema aparecem sozinhos.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="NovaConexao.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Nova conexão</a><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Importar ~/.ssh/config</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.15s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 34px; height: 34px; opacity: .6"></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Docker não encontrado</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Não achamos o Docker nem o Podman neste computador. Se ele roda em outro lugar, informe o endereço.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Como instalar</button><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Informar socket ou host…</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.25s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Sem internet</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">As abas locais continuam funcionando. As conexões SSH voltam sozinhas quando a rede voltar.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Tentar agora</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.35s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Histórico vazio</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Os comandos que você rodar em qualquer aba ou servidor aparecem aqui para buscar e repetir.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Importar histórico do PowerShell</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.45s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nenhum snippet salvo</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Guarde comandos longos com variáveis, como <code style="font-family: 'JetBrains Mono', monospace">docker logs -f {container}</code>, e rode com um atalho.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="Snippets.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Criar snippet</a></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 36px 28px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.55s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M7 7h10l-3-3M17 17H7l3 3"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nenhum túnel ativo</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Acesse um banco ou painel interno do servidor como se estivesse no seu computador.</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="Tuneis.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Novo túnel</a></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

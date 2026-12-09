@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: ssh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Conexões SSH</h1>
+          <p style="margin: 0; color: #A8857D">Chaves, cofre de senhas, hosts conhecidos e padrões de conexão. Os hosts em si ficam na barra lateral.</p>
+        </div>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Importar do ~/.ssh/config</button>
+      </div>
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Chaves SSH</h2>
+          <button style="height: 34px; padding: 0 14px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font: inherit; font-weight: 600; cursor: pointer; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35)">Gerar nova chave</button>
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Importar chave…</button>
+        </div>
+        <div>
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) 150px; gap: 12px; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; padding-bottom: 8px"><span>Nome</span><span>Tipo</span><span>Impressão digital</span><span>Usada por</span><span></span></div>
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) 150px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #1C0E0E">
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'JetBrains Mono', monospace">id_ed25519</span></span>
+            <span style="color: #E0B4AA">ED25519</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:q3Vx…9fKc</span>
+            <span style="color: #E0B4AA">5 hosts</span>
+            <span style="display: flex; gap: 6px; justify-content: flex-end"><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Copiar pública</button></span>
+          </div>
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) 150px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #1C0E0E">
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'JetBrains Mono', monospace">deploy_ci</span></span>
+            <span style="color: #E0B4AA">ED25519</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:Lk2P…aa01</span>
+            <span style="color: #E0B4AA">1 host</span>
+            <span style="display: flex; gap: 6px; justify-content: flex-end"><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Copiar pública</button></span>
+          </div>
+          <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr) 150px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #1C0E0E">
+            <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'JetBrains Mono', monospace">id_rsa_legado</span><span style="font-size: 11px; color: #E3B341">RSA 2048 é fraca: troque por ED25519</span></span>
+            <span style="color: #E0B4AA">RSA 2048</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:0bE7…T4rQ</span>
+            <span style="color: #E0B4AA">1 host</span>
+            <span style="display: flex; gap: 6px; justify-content: flex-end"><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Copiar pública</button></span>
+          </div>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Cofre de senhas e passphrases</h2>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px">
+            <span style="color: #3FB950">●</span><span style="flex: 1">Desbloqueado · usando o chaveiro do Windows</span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Bloquear agora</button>
+          </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Bloquear após inatividade</span></div>
+          <select id="Bloquear após" aria-label="Bloquear após" style="width: 150px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>15 minutos</option><option>1 hora</option><option>Nunca</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-master" style="color: #FFFFFF">Pedir senha mestra ao abrir o app</span><span style="font-size: 12px; color: #A8857D">Além do chaveiro do sistema</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-master" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; align-self: flex-start">Exportar backup cifrado…</button>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Padrões de conexão</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Agente SSH</span></div>
+          <select id="Agente SSH" aria-label="Agente SSH" style="width: 180px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>OpenSSH (Windows)</option><option>Pageant</option><option>1Password</option><option>Nenhum</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Keepalive</span><span style="font-size: 12px; color: #A8857D">Segundos entre sinais de vida</span></div>
+          <input aria-label="Keepalive" value="30" style="width: 80px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-reconn" style="color: #FFFFFF">Reconectar automaticamente</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-reconn" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-sshcfg" style="color: #FFFFFF">Sincronizar com ~/.ssh/config</span><span style="font-size: 12px; color: #A8857D">Hosts novos no arquivo aparecem na barra lateral</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-sshcfg" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        </section>
+      </div>
+
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Hosts conhecidos (known_hosts)</h2>
+          <label style="display: flex; align-items: center; gap: 8px; color: #FFE4DE"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #FF0808"> Bloquear e avisar se a chave do servidor mudar</label>
+        </div>
+        <div>
+          <div style="display: grid; grid-template-columns: 20px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) 80px; gap: 10px; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; padding-bottom: 8px"><span></span><span>Host</span><span>Tipo</span><span>Impressão digital</span><span></span></div>
+          <div style="display: grid; grid-template-columns: 20px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) 80px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1C0E0E">
+            <img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="" style="width: 16px; height: 16px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">prod-api-01 (10.0.2.15)</span>
+            <span style="color: #E0B4AA; font-size: 12px">ED25519</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:mR8w…Zt2e</span>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Remover</button>
+          </div>
+          <div style="display: grid; grid-template-columns: 20px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) 80px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1C0E0E">
+            <img src="/_blob/b87942ffb644278029783b1fe73eace4" alt="" style="width: 16px; height: 16px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">prod-db-01 (10.0.3.20)</span>
+            <span style="color: #E0B4AA; font-size: 12px">ED25519</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:9xQa…Lp0c</span>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Remover</button>
+          </div>
+          <div style="display: grid; grid-template-columns: 20px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) 80px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1C0E0E">
+            <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 16px; height: 16px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">win-build-01 (10.0.5.8)</span>
+            <span style="color: #E0B4AA; font-size: 12px">ECDSA</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:Hh71…ee3K</span>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Remover</button>
+          </div>
+          <div style="display: grid; grid-template-columns: 20px minmax(0, 2fr) minmax(0, 1fr) minmax(0, 3fr) 80px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #1C0E0E">
+            <img src="/_blob/5ac3dd05fa41c609e90e616cea84fe38" alt="" style="width: 16px; height: 16px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">macbook-dev.local</span>
+            <span style="color: #E0B4AA; font-size: 12px">ED25519</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">SHA256:c0Fe…Be4d</span>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Remover</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

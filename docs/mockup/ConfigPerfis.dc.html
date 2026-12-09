@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: perfis</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Perfis locais</h1>
+          <p style="margin: 0; color: #A8857D">Os shells que aparecem em "Nova aba": comando, pasta inicial, variáveis e ícone.</p>
+        </div>
+
+      </div>
+      <div style="display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px; gap: 6px; padding: 12px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; padding: 4px 6px 6px">Perfis</h2>
+          <button aria-pressed="true" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: #1C0E0E; border: none; border-radius: 6px; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; box-shadow: inset 2px 0 0 #FF0808;">
+            <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 18px; height: 18px">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>PowerShell 7</span><span style="font-size: 11px; color: #A8857D">pwsh.exe</span></span><span style="font-size: 11px; color: #3FB950; border: 1px solid #1E4A2A; border-radius: 4px; padding: 0 5px">padrão</span>
+          </button>
+          <button aria-pressed="false" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: transparent; border: none; border-radius: 6px; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; ">
+            <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 18px; height: 18px">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>Prompt de Comando</span><span style="font-size: 11px; color: #A8857D">cmd.exe</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: transparent; border: none; border-radius: 6px; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; ">
+            <img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="" style="width: 18px; height: 18px">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>Ubuntu (WSL)</span><span style="font-size: 11px; color: #A8857D">wsl -d Ubuntu-24.04</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: transparent; border: none; border-radius: 6px; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; ">
+            <img src="/_blob/b87942ffb644278029783b1fe73eace4" alt="" style="width: 18px; height: 18px">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>Debian (WSL)</span><span style="font-size: 11px; color: #A8857D">wsl -d Debian</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: transparent; border: none; border-radius: 6px; color: #FFFFFF; text-align: left; font: inherit; cursor: pointer; ">
+            <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 18px; height: 18px">
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 1px"><span>Git Bash</span><span style="font-size: 11px; color: #A8857D">C:\Program Files\Git\bin\bash.exe</span></span>
+          </button>
+          <div style="display: flex; gap: 8px; padding: 8px 6px 2px">
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; flex: 1">+ Novo perfil</button>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; flex: 1">Detectar shells</button>
+          </div>
+          <p style="margin: 4px 6px 0; font-size: 12px; color: #A8857D">No Linux e macOS aparecem bash, zsh e fish encontrados no sistema.</p>
+        </section>
+
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 28px; height: 28px">
+            <h2 style="margin: 0; font-size: 17px; font-weight: 600; flex: 1">PowerShell 7</h2>
+            <a href="PersonalizarSessao.dc.html" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; text-decoration: none; display: inline-flex; align-items: center; box-sizing: border-box">Trocar ícone e cor…</a>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="p-nome" style="font-size: 12px; color: #E0B4AA">Nome</label>
+            <input id="p-nome" value="PowerShell 7" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; ">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="p-pasta" style="font-size: 12px; color: #E0B4AA">Pasta inicial</label>
+            <input id="p-pasta" value="%USERPROFILE%" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+          </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="p-cmd" style="font-size: 12px; color: #E0B4AA">Comando</label>
+            <input id="p-cmd" value="C:\Program Files\PowerShell\7\pwsh.exe" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <label for="p-args" style="font-size: 12px; color: #E0B4AA">Argumentos</label>
+            <input id="p-args" value="-NoLogo" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 12px; color: #E0B4AA">Variáveis de ambiente</span>
+            <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 34px; gap: 8px">
+              <input aria-label="Nome da variável 1" value="POWERSHELL_UPDATECHECK" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+              <input aria-label="Valor da variável 1" value="Off" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+              <button aria-label="Remover variável" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; padding: 0">×</button>
+              <input aria-label="Nome da variável 2" value="EDITOR" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+              <input aria-label="Valor da variável 2" value="code --wait" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+              <button aria-label="Remover variável" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; padding: 0">×</button>
+            </div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; align-self: flex-start">+ Variável</button>
+          </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-pdef" style="color: #FFFFFF">Usar como perfil padrão</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-pdef" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-admin" style="color: #FFFFFF">Abrir como administrador</span><span style="font-size: 12px; color: #A8857D">Só no Windows. Pede confirmação do sistema (UAC).</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-admin" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+          <div style="display: flex; gap: 8px; padding-top: 4px; border-top: 1px solid #2E1616">
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Duplicar</button>
+            <button disabled aria-describedby="p-excluir-nota" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; color: #FF8A7A">Excluir perfil</button>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; margin-left: auto">Abrir numa aba para testar</button>
+          </div>
+          <p id="p-excluir-nota" style="margin: -6px 0 0; font-size: 12px; color: #A8857D">O perfil padrão não pode ser excluído; defina outro como padrão antes.</p>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

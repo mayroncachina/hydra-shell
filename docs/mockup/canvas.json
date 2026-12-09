@@ -1,0 +1,611 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-07T12:00:00Z"
+ },
+ "title": "Hydra Shell — Mockup da aplicação",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 23700,
+   "w": 1440,
+   "h": 900,
+   "title": "Alternativa A · abas no topo + barra lateral de hosts",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "NovaConexao.dc.html": {
+   "x": 0,
+   "y": 4360,
+   "w": 760,
+   "h": 940,
+   "title": "Nova conexão SSH"
+  },
+  "PersonalizarSessao.dc.html": {
+   "x": 2360,
+   "y": 4360,
+   "w": 880,
+   "h": 1040,
+   "title": "Personalizar sessão — nome, ícone e cor",
+   "is_interactive": true
+  },
+  "Marca.dc.html": {
+   "x": 0,
+   "y": 21800,
+   "w": 1440,
+   "h": 1180,
+   "title": "Marca Hydra Shell"
+  },
+  "Sobre.dc.html": {
+   "x": 900,
+   "y": 20180,
+   "w": 720,
+   "h": 900,
+   "title": "Sobre o Hydra Shell"
+  },
+  "AtalhosRapidos.dc.html": {
+   "x": 0,
+   "y": 20180,
+   "w": 820,
+   "h": 800,
+   "title": "Atalhos rápidos (Ctrl+K)",
+   "is_interactive": true
+  },
+  "ConfigAtalhos.dc.html": {
+   "x": 0,
+   "y": 17480,
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Atalhos de teclado",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Containers.dc.html": {
+   "x": 0,
+   "y": 13760,
+   "w": 1440,
+   "h": 900,
+   "title": "Containers › Logs",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ContainersShell.dc.html": {
+   "x": 1520,
+   "y": 13760,
+   "w": 1440,
+   "h": 900,
+   "title": "Containers › Shell",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ContainersStats.dc.html": {
+   "x": 3040,
+   "y": 13760,
+   "w": 1440,
+   "h": 900,
+   "title": "Containers › Estatísticas",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ContainersInspect.dc.html": {
+   "x": 4560,
+   "y": 13760,
+   "w": 1440,
+   "h": 900,
+   "title": "Containers › Inspecionar",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ContainersFiles.dc.html": {
+   "x": 0,
+   "y": 14780,
+   "w": 1440,
+   "h": 900,
+   "title": "Containers › Arquivos",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "ConfigAparencia.dc.html": {
+   "x": 0,
+   "y": 16400,
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Aparência e temas",
+   "expand": "fill"
+  },
+  "ConfigTerminal.dc.html": {
+   "x": 1360,
+   "y": 16400,
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Terminal",
+   "expand": "fill"
+  },
+  "ConfigPerfis.dc.html": {
+   "x": 2720,
+   "y": 16400,
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Perfis locais",
+   "expand": "fill"
+  },
+  "ConfigSSH.dc.html": {
+   "x": 4080,
+   "y": 16400,
+   "w": 1280,
+   "h": 960,
+   "title": "Configurações › Conexões SSH",
+   "expand": "fill"
+  },
+  "ConfigPlugins.dc.html": {
+   "x": 1360,
+   "y": 17480,
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Plugins",
+   "expand": "fill"
+  },
+  "MainB.dc.html": {
+   "x": 1520,
+   "y": 23700,
+   "w": 1440,
+   "h": 900,
+   "title": "Alternativa B · sessões na lateral + blocos de comando",
+   "expand": "fill"
+  },
+  "MainC.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Janela principal (escolhida: C)",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "BoasVindas.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Primeira execução · boas-vindas animada",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 0,
+   "y": 1620
+  },
+  "FecharAba.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Confirmar fechar aba (Ctrl+W)",
+   "expand": "fill",
+   "x": 1520,
+   "y": 1620
+  },
+  "ErrosConexao.dc.html": {
+   "w": 1440,
+   "h": 1000,
+   "title": "Erros de conexão",
+   "expand": "fill",
+   "x": 4560,
+   "y": 1620
+  },
+  "Atualizacoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Atualização disponível",
+   "expand": "fill",
+   "x": 3040,
+   "y": 1620
+  },
+  "EstadosVazios.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Estados vazios",
+   "expand": "fill",
+   "x": 0,
+   "y": 2740
+  },
+  "ConexaoRapida.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Conexão rápida (Ctrl+Shift+O)",
+   "expand": "fill",
+   "x": 840,
+   "y": 4360
+  },
+  "PaletaComandos.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Paleta de comandos (Ctrl+Shift+P)",
+   "expand": "fill",
+   "x": 0,
+   "y": 7180
+  },
+  "SFTP.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Arquivos · SFTP",
+   "expand": "fill",
+   "x": 0,
+   "y": 5560
+  },
+  "Tuneis.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Túneis",
+   "expand": "fill",
+   "x": 3320,
+   "y": 4360
+  },
+  "PaineisBroadcast.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Painéis divididos + broadcast",
+   "expand": "fill",
+   "x": 1520,
+   "y": 0
+  },
+  "Snippets.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Snippets",
+   "expand": "fill",
+   "x": 1520,
+   "y": 7180
+  },
+  "Historico.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Histórico de comandos",
+   "expand": "fill",
+   "x": 3040,
+   "y": 7180
+  },
+  "Gravacoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Gravações de sessão",
+   "expand": "fill",
+   "x": 1520,
+   "y": 5560
+  },
+  "DockerRecursos.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Docker › Imagens, volumes e redes",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 1520,
+   "y": 14780
+  },
+  "DockerCompose.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Docker Compose",
+   "expand": "fill",
+   "x": 3040,
+   "y": 14780
+  },
+  "Kubernetes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Kubernetes",
+   "expand": "fill",
+   "x": 4560,
+   "y": 14780
+  },
+  "ConfigSync.dc.html": {
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Sincronização",
+   "expand": "fill",
+   "x": 2720,
+   "y": 17480
+  },
+  "Requisicoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições HTTP",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 0,
+   "y": 8800
+  },
+  "RequisicoesProducao.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › confirmação em produção",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 1520,
+   "y": 8800
+  },
+  "ImportarColecao.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Importar coleção (Postman, Insomnia, .http, curl)",
+   "expand": "fill",
+   "x": 3040,
+   "y": 8800
+  },
+  "BuscaInteligente.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Busca inteligente (multi-vetor)",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 4560,
+   "y": 8800
+  },
+  "ConfigDados.dc.html": {
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Dados e busca",
+   "expand": "fill",
+   "x": 4080,
+   "y": 17480
+  },
+  "AmbienteSeletor.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › escolher ambiente",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 0,
+   "y": 9820
+  },
+  "Ambientes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Ambientes e variáveis",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 1520,
+   "y": 9820
+  },
+  "RequisicaoEditar.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › criar e editar",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 3040,
+   "y": 9820
+  },
+  "RespostaDetalhes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › resposta: headers, cookies, tempo",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 4560,
+   "y": 9820
+  },
+  "HistoricoRequisicoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › histórico e comparar",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 0,
+   "y": 10840
+  },
+  "ExtrairVariavel.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › salvar valor em variável",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 1520,
+   "y": 10840
+  },
+  "GerarCodigo.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › gerar código",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 3040,
+   "y": 10840
+  },
+  "ConfigHttp.dc.html": {
+   "w": 1280,
+   "h": 900,
+   "title": "Configurações › Requisições HTTP",
+   "expand": "fill",
+   "is_interactive": false,
+   "x": 0,
+   "y": 18560
+  },
+  "RequisicaoEnviando.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Requisições › enviando (Cancelar)",
+   "expand": "fill",
+   "is_interactive": true,
+   "x": 4560,
+   "y": 10840
+  },
+  "ErrosRequisicoes.dc.html": {
+   "w": 1440,
+   "h": 1180,
+   "title": "Erros das requisições",
+   "expand": "fill",
+   "is_interactive": false,
+   "x": 0,
+   "y": 11860
+  },
+  "VaziosRequisicoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Vazios e espera · Requisições e busca",
+   "expand": "fill",
+   "is_interactive": false,
+   "x": 1520,
+   "y": 11860
+  },
+  "PaletaRequisicoes.dc.html": {
+   "w": 1440,
+   "h": 900,
+   "title": "Paleta de comandos › requisições e busca",
+   "expand": "fill",
+   "is_interactive": false,
+   "x": 3040,
+   "y": 11860
+  }
+ },
+ "order": [
+  "MainC.dc.html",
+  "PaineisBroadcast.dc.html",
+  "BoasVindas.dc.html",
+  "FecharAba.dc.html",
+  "Atualizacoes.dc.html",
+  "ErrosConexao.dc.html",
+  "EstadosVazios.dc.html",
+  "NovaConexao.dc.html",
+  "ConexaoRapida.dc.html",
+  "PersonalizarSessao.dc.html",
+  "Tuneis.dc.html",
+  "SFTP.dc.html",
+  "Gravacoes.dc.html",
+  "PaletaComandos.dc.html",
+  "Snippets.dc.html",
+  "Historico.dc.html",
+  "Requisicoes.dc.html",
+  "RequisicoesProducao.dc.html",
+  "ImportarColecao.dc.html",
+  "BuscaInteligente.dc.html",
+  "AmbienteSeletor.dc.html",
+  "Ambientes.dc.html",
+  "RequisicaoEditar.dc.html",
+  "RespostaDetalhes.dc.html",
+  "HistoricoRequisicoes.dc.html",
+  "ExtrairVariavel.dc.html",
+  "GerarCodigo.dc.html",
+  "RequisicaoEnviando.dc.html",
+  "ErrosRequisicoes.dc.html",
+  "VaziosRequisicoes.dc.html",
+  "PaletaRequisicoes.dc.html",
+  "Containers.dc.html",
+  "ContainersShell.dc.html",
+  "ContainersStats.dc.html",
+  "ContainersInspect.dc.html",
+  "ContainersFiles.dc.html",
+  "DockerRecursos.dc.html",
+  "DockerCompose.dc.html",
+  "Kubernetes.dc.html",
+  "ConfigAparencia.dc.html",
+  "ConfigTerminal.dc.html",
+  "ConfigPerfis.dc.html",
+  "ConfigSSH.dc.html",
+  "ConfigAtalhos.dc.html",
+  "ConfigPlugins.dc.html",
+  "ConfigSync.dc.html",
+  "ConfigDados.dc.html",
+  "ConfigHttp.dc.html",
+  "AtalhosRapidos.dc.html",
+  "Sobre.dc.html",
+  "Marca.dc.html",
+  "Main.dc.html",
+  "MainB.dc.html"
+ ],
+ "notes": {
+  "g1": {
+   "x": 0,
+   "y": -300,
+   "text": "1 · Janela principal",
+   "kind": "title1",
+   "maxW": 2960,
+   "w": 240
+  },
+  "g2": {
+   "x": 0,
+   "y": 1320,
+   "text": "2 · Primeira execução e avisos",
+   "kind": "title1",
+   "maxW": 6000,
+   "w": 240
+  },
+  "g3": {
+   "x": 0,
+   "y": 4060,
+   "text": "3 · Conexões e sessões",
+   "kind": "title1",
+   "maxW": 4760,
+   "w": 240
+  },
+  "g4": {
+   "x": 0,
+   "y": 6880,
+   "text": "4 · Produtividade",
+   "kind": "title1",
+   "maxW": 4480,
+   "w": 240
+  },
+  "g5": {
+   "x": 0,
+   "y": 8500,
+   "text": "5 · Requisições HTTP e busca inteligente",
+   "kind": "title1",
+   "maxW": 6000,
+   "w": 240
+  },
+  "g6": {
+   "x": 0,
+   "y": 13460,
+   "text": "6 · Docker e Kubernetes",
+   "kind": "title1",
+   "maxW": 6000,
+   "w": 240
+  },
+  "g7": {
+   "x": 0,
+   "y": 16100,
+   "text": "7 · Configurações",
+   "kind": "title1",
+   "maxW": 5360,
+   "w": 240
+  },
+  "g8": {
+   "x": 0,
+   "y": 19880,
+   "text": "8 · Ajuda",
+   "kind": "title1",
+   "maxW": 1620,
+   "w": 240
+  },
+  "g9": {
+   "x": 0,
+   "y": 21500,
+   "text": "9 · Marca",
+   "kind": "title1",
+   "maxW": 1440,
+   "w": 240
+  },
+  "g10": {
+   "x": 0,
+   "y": 23400,
+   "text": "10 · Alternativas não escolhidas da janela principal",
+   "kind": "title1",
+   "maxW": 2960,
+   "w": 240
+  }
+ },
+ "designSystems": [],
+ "attachments": {},
+ "noteOrder": [
+  "g1",
+  "g2",
+  "g3",
+  "g4",
+  "g5",
+  "g6",
+  "g7",
+  "g8",
+  "g9",
+  "g10"
+ ]
+}

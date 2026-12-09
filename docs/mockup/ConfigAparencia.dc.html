@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: aparência</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Aparência e temas</h1>
+          <p style="margin: 0; color: #A8857D">Tema, fontes, cursor e cores do terminal. A prévia muda ao vivo.</p>
+        </div>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Editar tema em arquivo</button>
+      </div>
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Tema</h2>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <button aria-pressed="true" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #000000; border: 1px solid #FF0808; border-radius: 10px; text-align: left; cursor: pointer; font: inherit; color: #FFFFFF; box-shadow: 0 0 16px rgba(255, 8, 8, 0.25)">
+            <div aria-hidden="true" style="height: 84px; border-radius: 6px; background: #000000; padding: 8px 10px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: #FFE4DE; display: flex; flex-direction: column; box-shadow: inset 0 2px 0 #FF0808">
+              <span><span style="color: #79C0FF">~/api</span> $ git status</span>
+              <span style="color: #FF0808">M src/ssh.rs</span>
+              <span>$ <span style="background: #FFE4DE; color: #000000"> </span></span>
+            </div>
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="font-weight: 500">Hydra Escuro</span><span style="font-size: 11px; color: #3FB950">● em uso</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; text-align: left; cursor: pointer; font: inherit; color: #FFFFFF; ">
+            <div aria-hidden="true" style="height: 84px; border-radius: 6px; background: #140606; padding: 8px 10px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: #FFD2C8; display: flex; flex-direction: column; box-shadow: inset 0 2px 0 #FF4132">
+              <span><span style="color: #F5A524">~/api</span> $ git status</span>
+              <span style="color: #FF4132">M src/ssh.rs</span>
+              <span>$ <span style="background: #FFD2C8; color: #140606"> </span></span>
+            </div>
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="font-weight: 500">Hydra Brasa</span><span style="font-size: 11px; color: #A8857D">mais quente</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; text-align: left; cursor: pointer; font: inherit; color: #FFFFFF; ">
+            <div aria-hidden="true" style="height: 84px; border-radius: 6px; background: #000000; padding: 8px 10px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: #FFFFFF; display: flex; flex-direction: column; box-shadow: inset 0 2px 0 #FFFF00">
+              <span><span style="color: #00FFFF">~/api</span> $ git status</span>
+              <span style="color: #FFFF00">M src/ssh.rs</span>
+              <span>$ <span style="background: #FFFFFF; color: #000000"> </span></span>
+            </div>
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="font-weight: 500">Alto contraste</span><span style="font-size: 11px; color: #A8857D">acessibilidade</span></span>
+          </button>
+          <button aria-pressed="false" style="display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; text-align: left; cursor: pointer; font: inherit; color: #FFFFFF; ">
+            <div aria-hidden="true" style="height: 84px; border-radius: 6px; background: #FFF7F5; padding: 8px 10px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: #2A1010; display: flex; flex-direction: column; box-shadow: inset 0 2px 0 #D90000">
+              <span><span style="color: #0B5CAD">~/api</span> $ git status</span>
+              <span style="color: #D90000">M src/ssh.rs</span>
+              <span>$ <span style="background: #2A1010; color: #FFF7F5"> </span></span>
+            </div>
+            <span style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="font-weight: 500">Hydra Claro</span><span style="font-size: 11px; color: #A8857D">para dia</span></span>
+          </button>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Importar tema…</button>
+          <span style="font-size: 12px; color: #A8857D">Aceita .toml do Hydra Shell e temas do Windows Terminal, iTerm2 e Alacritty</span>
+          <label style="margin-left: auto; display: flex; align-items: center; gap: 8px; color: #FFE4DE"><input type="checkbox" checked style="width: 16px; height: 16px; accent-color: #FF0808"> Seguir claro/escuro do sistema</label>
+        </div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Fonte</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Família</span><span style="font-size: 12px; color: #A8857D">Fontes monoespaçadas instaladas</span></div>
+          <select id="Família da fonte" aria-label="Família da fonte" style="width: 180px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>JetBrains Mono</option><option>Fira Code</option><option>Cascadia Code</option><option>Consolas</option><option>SF Mono</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Tamanho</span></div>
+          <input aria-label="Tamanho da fonte" value="13 px" style="width: 90px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit">
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Altura da linha</span></div>
+          <input aria-label="Altura da linha" value="1.6" style="width: 90px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit">
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-lig" style="color: #FFFFFF">Ligaduras</span><span style="font-size: 12px; color: #A8857D">Junta símbolos como != e =&gt;</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-lig" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Cursor e janela</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Cursor</span></div>
+          <div role="group" aria-label="Forma do cursor" style="display: flex; gap: 2px; padding: 3px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: #2B1414; color: #FFFFFF; font: inherit; cursor: pointer">Bloco</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Barra</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Sublinhado</button></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-blink" style="color: #FFFFFF">Cursor piscando</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-blink" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Opacidade da janela</span></div>
+          <span style="display: flex; align-items: center; gap: 10px"><input id="ap-opac" type="range" aria-label="Opacidade da janela" min="50" max="100" value="92" style="width: 150px; accent-color: #FF0808"><output for="ap-opac" style="width: 38px; text-align: right; font-variant-numeric: tabular-nums; color: #FFFFFF">92 %</output></span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-glass" style="color: #FFFFFF">Efeito vidro</span><span style="font-size: 12px; color: #A8857D">Mica no Windows 11, vibrancy no macOS</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-glass" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="ap-prev" style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap">
+          <h2 id="ap-prev" style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Prévia</h2>
+          <span style="font-size: 12px; color: #A8857D; display: flex; flex-wrap: wrap; gap: 4px 14px"><span>Fonte <span style="color: #E0B4AA">JetBrains Mono 13 px</span></span><span>Linha <span style="color: #E0B4AA">1.6</span></span><span>Cursor <span style="color: #E0B4AA">bloco piscando</span></span><span>Opacidade <span style="color: #E0B4AA">92 %</span></span></span>
+        </div>
+        <div style="border-radius: 8px; padding: 1px; background: repeating-linear-gradient(45deg, #2E1616 0 6px, #140808 6px 12px)">
+          <div aria-hidden="true" style="border-radius: 7px; background: rgba(0, 0, 0, 0.92); padding: 10px 14px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.6; color: #FFE4DE; display: flex; flex-direction: column">
+            <span><span style="color: #79C0FF">~/api</span> $ cargo test -- --nocapture</span>
+            <span><span style="color: #7EE787">ok</span> ssh::conecta_host != None =&gt; 12 passaram</span>
+            <span><span style="color: #79C0FF">~/api</span> $ <span style="background: #FFE4DE; color: #000000">&nbsp;</span></span>
+          </div>
+        </div>
+      </section>
+
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 12px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Cores do terminal (ANSI)</h2>
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Restaurar do tema</button>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px">
+            <div title="Preto (#000000)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #000000; border: 1px solid #7A5C57; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Preto</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#000000</span></div>
+            <div title="Vermelho (#FF4132)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #FF4132; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Vermelho</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#FF4132</span></div>
+            <div title="Verde (#7EE787)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #7EE787; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Verde</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#7EE787</span></div>
+            <div title="Amarelo (#E3B341)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #E3B341; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Amarelo</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#E3B341</span></div>
+            <div title="Azul (#79C0FF)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #79C0FF; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Azul</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#79C0FF</span></div>
+            <div title="Magenta (#D2A8FF)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #D2A8FF; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Magenta</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#D2A8FF</span></div>
+            <div title="Ciano (#56D4DD)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #56D4DD; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Ciano</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#56D4DD</span></div>
+            <div title="Branco (#FFE4DE)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #FFE4DE; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Branco</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#FFE4DE</span></div>
+            <div title="Preto claro (#6E4A45)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #6E4A45; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Preto claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#6E4A45</span></div>
+            <div title="Vermelho claro (#FF8A7A)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #FF8A7A; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Vermelho claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#FF8A7A</span></div>
+            <div title="Verde claro (#A5F3A1)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #A5F3A1; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Verde claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#A5F3A1</span></div>
+            <div title="Amarelo claro (#F5D37A)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #F5D37A; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Amarelo claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#F5D37A</span></div>
+            <div title="Azul claro (#A8D8FF)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #A8D8FF; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Azul claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#A8D8FF</span></div>
+            <div title="Magenta claro (#E6C8FF)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #E6C8FF; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Magenta claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#E6C8FF</span></div>
+            <div title="Ciano claro (#9EECF2)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #9EECF2; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Ciano claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#9EECF2</span></div>
+            <div title="Branco claro (#FFFFFF)" style="display: flex; flex-direction: column; gap: 4px; align-items: center"><span aria-hidden="true" style="width: 100%; height: 28px; border-radius: 6px; background: #FFFFFF; border: 1px solid #2E1616; box-sizing: border-box"></span><span style="font-size: 11px; color: #E0B4AA; text-align: center">Branco claro</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">#FFFFFF</span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

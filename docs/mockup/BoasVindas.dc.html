@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · boas-vindas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+pre{margin:0}
+@keyframes hsFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes hsFade{from{opacity:0}to{opacity:1}}
+@keyframes hsPop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes hsType{from{max-width:0}to{max-width:60ch}}
+@keyframes hsBlink{50%{opacity:0}}
+@keyframes hsPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+@keyframes hsBar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hsDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+@keyframes hsFlow{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box">
+  <div aria-hidden="true" style="position: absolute; left: 50%; top: 42%; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 8, 8, 0.22), rgba(255, 8, 8, 0) 62%); animation: hsPulse 6s ease-in-out infinite; pointer-events: none"></div>
+
+  <header style="position: relative; height: 40px; display: flex; align-items: center; padding-left: 14px; flex-shrink: 0" data-tauri-drag-region="">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="margin-left: 10px; color: #A8857D">Primeira execução</span>
+    <span style="margin-left: auto"></span>
+    <div style="display: flex"><button aria-label="Minimizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"></line></svg></button><button aria-label="Maximizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16"></rect></svg></button><button aria-label="Fechar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></div>
+  </header>
+
+  <div style="position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 40px 30px; box-sizing: border-box">
+    <div style="width: min(1040px, 100%); min-height: 600px; display: flex; flex-direction: column; gap: 28px">
+
+      <sc-if value="{{s0}}" hint-placeholder-val="{{ true }}">
+        <div style="flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 48px; align-items: center">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 26px">
+            <img src="/_blob/ae3f124e57092bd375cc10bd4d73cb9e" alt="Hydra Shell" style="width: 100%; max-width: 420px; filter: drop-shadow(0 0 12px rgba(255,8,8,.3)); animation: hsPop .6s cubic-bezier(.2,.9,.3,1.2) 0s both">
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 22px">
+            <div style="background: #070303; border: 1px solid #2E1616; border-radius: 10px; overflow: hidden; box-shadow: 0 0 40px rgba(255, 8, 8, 0.12); animation: hsFadeUp .4s ease .1s both">
+              <div style="height: 28px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #0B0606; border-bottom: 1px solid #2E1616">
+                <span style="width: 9px; height: 9px; border-radius: 50%; background: #FF4132"></span><span style="width: 9px; height: 9px; border-radius: 50%; background: #3A1A1A"></span><span style="width: 9px; height: 9px; border-radius: 50%; background: #3A1A1A"></span>
+                <span style="margin-left: 8px; font-size: 11px; color: #A8857D">hydra-shell</span>
+              </div>
+              <div style="padding: 14px 16px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.75; color: #FFE4DE; min-height: 190px">
+                <div style="display: flex; animation: hsFade .01s 0.3s both"><span style="color: #FF4132">$&nbsp;</span><span style="display: inline-block; overflow: hidden; white-space: nowrap; max-width: 0; animation: hsType .6s steps(30) 0.3s forwards">hydra-shell --primeira-vez</span></div>
+                <div style="animation: hsFadeUp .3s ease 1.0s both"><span style="color: #3FB950; display: inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="sucesso"><polyline points="20 6 9 17 4 12"></polyline></svg></span> sistema: Windows 11 · x64</div>
+                <div style="animation: hsFadeUp .3s ease 1.15s both"><span style="color: #3FB950; display: inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="sucesso"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 4 shells encontrados</div>
+                <div style="animation: hsFadeUp .3s ease 1.3s both"><span style="color: #3FB950; display: inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="sucesso"><polyline points="20 6 9 17 4 12"></polyline></svg></span> ~/.ssh/config: 12 hosts</div>
+                <div style="animation: hsFadeUp .3s ease 1.45s both"><span style="color: #3FB950; display: inline-flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="sucesso"><polyline points="20 6 9 17 4 12"></polyline></svg></span> Docker Desktop rodando · 7 containers</div>
+                <div style="animation: hsFadeUp .3s ease 1.6s both"><span style="color: #FF4132">$</span> <span style="display: inline-block; width: 8px; height: 15px; vertical-align: -2px; background: #FFE4DE; animation: hsBlink 1s steps(1) infinite"></span></div>
+              </div>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px; animation: hsFadeUp .4s ease .15s both">
+              <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-size: 34px">Bem-vindo ao Hydra <span style="color: #FF0808">Shell</span></h1>
+              <p style="margin: 0; color: #E0B4AA; font-size: 14px; line-height: 1.55; max-width: 620px">Um terminal com abas, SSH e Docker no mesmo lugar. Em 3 passos rápidos a gente deixa tudo do seu jeito. Dá para mudar qualquer coisa depois.</p>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; animation: hsFadeUp .4s ease .25s both">
+              <button onClick="{{next}}" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 40px; padding: 0 22px; font-size: 14px">Começar</button>
+              <a href="MainC.dc.html" style="color: #A8857D; font-size: 13px">Pular e usar o padrão</a>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s1}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 22px; animation: hsFadeUp .5s ease both">
+          <span style="color: #FF4132; font-size: 12px; font-weight: 600; letter-spacing: 0.08em">PASSO 1 DE 3</span>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Escolha um tema</h1>
+          <p style="margin: 0; color: #E0B4AA; font-size: 14px; line-height: 1.55; max-width: 620px">A janela inteira muda na hora. Temas de outros terminais podem ser importados depois.</p>
+          <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+            <sc-for list="{{themes}}" as="t" hint-placeholder-count="4">
+              <button onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: #070303; border: 2px solid {{t.border}}; border-radius: 12px; text-align: left; color: #FFFFFF; box-shadow: {{t.shadow}}; animation: hsFadeUp .4s ease {{t.delay}} both; transition: border-color .2s, box-shadow .2s">
+                <div aria-hidden="true" style="height: 120px; border-radius: 8px; background: {{t.bg}}; padding: 10px 12px; box-sizing: border-box; font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.7; color: {{t.fg}}; box-shadow: inset 0 3px 0 {{t.acc}}">
+                  <div><span style="color: {{t.acc}}">~/api</span> $ git status</div>
+                  <div style="opacity: .75">M src/ssh.rs</div>
+                  <div>$ cargo build</div>
+                  <div style="color: {{t.acc}}">Finished in 6.4s</div>
+                </div>
+                <span style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 600">{{t.name}}</span><span style="font-size: 11px; color: #3FB950">{{t.mark}}</span></span>
+                <span style="font-size: 12px; color: #A8857D">{{t.sub}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 22px; animation: hsFadeUp .5s ease both">
+          <span style="color: #FF4132; font-size: 12px; font-weight: 600; letter-spacing: 0.08em">PASSO 2 DE 3</span>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Qual shell abre em cada aba nova?</h1>
+          <p style="margin: 0; color: #E0B4AA; font-size: 14px; line-height: 1.55; max-width: 620px">Encontramos estes no seu computador. Os outros continuam disponíveis no botão + da barra de abas.</p>
+          <div style="display: flex; flex-direction: column; gap: 10px; max-width: 720px">
+            <sc-for list="{{shells}}" as="s" hint-placeholder-count="4">
+              <button onClick="{{s.pick}}" role="radio" aria-checked="{{s.pressed}}" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: {{s.bg}}; border: 1px solid {{s.border}}; border-radius: 10px; color: #FFFFFF; text-align: left; animation: hsFadeUp .4s ease {{s.delay}} both">
+                <span style="width: 18px; height: 18px; border-radius: 50%; border: 2px solid {{s.border}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{s.dot}}"></span></span>
+                <img src="{{s.icon}}" alt="" style="width: 22px; height: 22px">
+                <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500; font-size: 14px">{{s.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">{{s.meta}}</span></span>
+                <span style="font-size: 11px; color: #3FB950">{{s.tag}}</span>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; gap: 22px; animation: hsFadeUp .5s ease both">
+          <span style="color: #FF4132; font-size: 12px; font-weight: 600; letter-spacing: 0.08em">PASSO 3 DE 3</span>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Trazer suas conexões</h1>
+          <p style="margin: 0; color: #E0B4AA; font-size: 14px; line-height: 1.55; max-width: 620px">Importamos hosts, usuários e portas. Senhas nunca são lidas de outros apps: você digita no primeiro acesso e elas vão para o cofre.</p>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 820px">
+            <sc-for list="{{imports}}" as="i" hint-placeholder-count="4">
+              <button onClick="{{i.toggle}}" role="checkbox" aria-checked="{{i.checked}}" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: #070303; border: 1px solid {{i.border}}; border-radius: 10px; color: #FFFFFF; text-align: left; animation: hsFadeUp .4s ease {{i.delay}} both">
+                <span style="width: 18px; height: 18px; border-radius: 4px; background: {{i.box}}; border: 1px solid {{i.border}}; display: flex; align-items: center; justify-content: center; color: #FFFFFF; font-size: 12px; flex-shrink: 0">{{i.tick}}</span>
+                <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500; font-family: 'JetBrains Mono', monospace">{{i.name}}</span><span style="font-size: 12px; color: #A8857D">{{i.meta}}</span></span>
+              </button>
+            </sc-for>
+          </div>
+          <span style="color: #E0B4AA">Serão importados <strong style="color: #FFFFFF">{{total}} hosts</strong>. Os ícones de sistema aparecem sozinhos na primeira conexão.</span>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center">
+          <svg width="96" height="96" viewBox="0 0 48 48" aria-hidden="true" style="animation: hsPop .6s ease both">
+            <circle cx="24" cy="24" r="21" fill="none" stroke="#FF0808" stroke-width="3" stroke-dasharray="132" stroke-dashoffset="132" style="animation: hsDraw .7s ease .1s forwards; filter: drop-shadow(0 0 10px rgba(255,8,8,.6))"></circle>
+            <polyline points="14 25 21 32 34 17" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="120" stroke-dashoffset="120" style="animation: hsDraw .6s ease .6s forwards"></polyline>
+          </svg>
+          <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; font-size: 32px; animation: hsFadeUp .5s ease .8s both">Tudo pronto</h1>
+          <p style="margin: 0; color: #E0B4AA; font-size: 14px; line-height: 1.55; max-width: 620px; animation: hsFadeUp .5s ease 1s both">Tema <strong style="color: #FFFFFF">{{themeName}}</strong>, shell <strong style="color: #FFFFFF">{{shellName}}</strong> e <strong style="color: #FFFFFF">{{total}} hosts</strong> importados.</p>
+          <div style="display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; animation: hsFadeUp .5s ease 1.2s both">
+            <div style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center"><kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 13px">Ctrl+K</kbd><span style="color: #E0B4AA">buscar e ver atalhos</span></div>
+            <div style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center"><kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 13px">Ctrl+Shift+T</kbd><span style="color: #E0B4AA">nova aba</span></div>
+            <div style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center"><kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 13px">Ctrl+W</kbd><span style="color: #E0B4AA">fechar aba</span></div>
+          </div>
+          <a href="MainC.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 42px; padding: 0 26px; font-size: 14px; text-decoration: none; animation: hsFadeUp .5s ease 1.4s both">Abrir o Hydra Shell</a>
+        </div>
+      </sc-if>
+
+      <div style="display: flex; align-items: center; gap: 16px; min-height: 40px">
+        <div role="progressbar" aria-label="Progresso" aria-valuemin="0" aria-valuemax="3" aria-valuenow="{{stepNum}}" aria-valuetext="{{stepText}}" style="display: flex; gap: 6px">
+          <sc-for list="{{dots}}" as="d" hint-placeholder-count="3">
+            <span style="height: 6px; width: {{d.w}}; border-radius: 3px; background: {{d.bg}}; transition: width .3s, background .3s"></span>
+          </sc-for>
+        </div>
+        <span style="margin-left: auto"></span>
+        <sc-if value="{{showBack}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{back}}" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 38px">Voltar</button>
+        </sc-if>
+        <sc-if value="{{showNext}}" hint-placeholder-val="{{ false }}">
+          <button onClick="{{next}}" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 38px; padding: 0 22px">{{nextLabel}}</button>
+        </sc-if>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { step: 0, theme: 'escuro', shell: 'pwsh', imp: { ssh: true, putty: true, moba: false, termius: false } };
+  }
+  renderVals() {
+    const st = this.state;
+    const go = (n) => () => this.setState({ step: Math.max(0, Math.min(4, n)) });
+    const T = [
+      ['escuro', 'Hydra Escuro', 'O padrão, com as cores do logo', '#000000', '#FFE4DE', '#FF0808'],
+      ['brasa', 'Hydra Brasa', 'Mais quente, menos contraste', '#140606', '#FFD2C8', '#FF8A3D'],
+      ['contraste', 'Alto contraste', 'Para acessibilidade', '#000000', '#FFFFFF', '#FFFF00'],
+      ['claro', 'Hydra Claro', 'Para ambientes iluminados', '#FFF7F5', '#2A1010', '#D90000']
+    ];
+    const themes = T.map(([id, name, sub, bg, fg, acc], i) => {
+      const on = st.theme === id;
+      return { name, sub, bg, fg, acc, pressed: String(on), border: on ? '#FF0808' : '#2E1616',
+        shadow: on ? '0 0 24px rgba(255, 8, 8, 0.35)' : 'none', mark: on ? '✓ selecionado' : '',
+        delay: (0.1 + i * 0.08) + 's', pick: () => this.setState({ theme: id }) };
+    });
+    const S = [
+      ['pwsh', 'PowerShell 7', 'pwsh.exe · 7.4.6', '/_blob/a38076260a524e6428df88fbebd932c9', 'recomendado'],
+      ['cmd', 'Prompt de Comando', 'cmd.exe', '/_blob/a38076260a524e6428df88fbebd932c9', ''],
+      ['wsl', 'Ubuntu (WSL)', 'wsl -d Ubuntu-24.04', '/_blob/58d9deed9102362d407d3f28bc9a1c23', ''],
+      ['git', 'Git Bash', 'bash 5.2 · Git para Windows', '/_blob/a38076260a524e6428df88fbebd932c9', '']
+    ];
+    const shells = S.map(([id, name, meta, icon, tag], i) => {
+      const on = st.shell === id;
+      return { name, meta, icon, tag, pressed: String(on), border: on ? '#FF0808' : '#2E1616',
+        bg: on ? '#1C0E0E' : '#070303', dot: on ? '#FF0808' : 'transparent',
+        delay: (0.15 + i * 0.12) + 's', pick: () => this.setState({ shell: id }) };
+    });
+    const I = [
+      ['ssh', '~/.ssh/config', '12 hosts · inclui ProxyJump', 12],
+      ['putty', 'PuTTY', '4 sessões salvas no registro', 4],
+      ['moba', 'MobaXterm', '7 sessões em MobaXterm.ini', 7],
+      ['termius', 'Termius', 'arquivo de exportação .json', 9]
+    ];
+    let total = 0;
+    const imports = I.map(([id, name, meta, n], i) => {
+      const on = !!st.imp[id];
+      if (on) total += n;
+      return { name, meta, checked: String(on), tick: on ? '✓' : '', box: on ? '#D90000' : 'transparent',
+        border: on ? '#FF0808' : '#2E1616', delay: (0.1 + i * 0.1) + 's',
+        toggle: () => this.setState({ imp: { ...this.state.imp, [id]: !this.state.imp[id] } }) };
+    });
+    const dots = [1, 2, 3].map((n) => ({ w: n === st.step ? '28px' : '6px', bg: n <= st.step ? '#FF0808' : '#2E1616' }));
+    const done = Math.min(3, st.step);
+    const labels = ['', 'Próximo', 'Próximo', 'Importar e terminar', ''];
+    return {
+      s0: st.step === 0, s1: st.step === 1, s2: st.step === 2, s3: st.step === 3, s4: st.step === 4,
+      stepNum: String(done), stepText: st.step === 0 ? 'Ainda não começou' : (st.step >= 4 ? 'Concluído: 3 de 3 passos' : 'Passo ' + st.step + ' de 3'),
+      showBack: st.step > 0 && st.step < 4, showNext: st.step > 0 && st.step < 4,
+      nextLabel: labels[st.step],
+      next: go(st.step + 1), back: go(st.step - 1),
+      themes, shells, imports, dots, total: String(total),
+      themeName: T.find((t) => t[0] === st.theme)[1],
+      shellName: S.find((s) => s[0] === st.shell)[1]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -93,7 +93,7 @@ O Rust cuida de tudo o que conversa com o sistema e com a rede. A interface só 
 
 - O nome, o logo e a paleta de cores ([`docs/marca/`](docs/marca/)).
 - A arquitetura, as fases de desenvolvimento e as decisões tomadas, no [plano do projeto](docs/PLANEJAMENTO.md).
-- O mockup navegável com 53 telas, incluindo a janela principal escolhida (variante C).
+- O mockup navegável com 53 telas, incluindo a janela principal escolhida (variante C). Capturas de todas em [`docs/TELAS.md`](docs/TELAS.md).
 - O guia de atalhos ([`docs/ATALHOS.md`](docs/ATALHOS.md)) e o modelo do arquivo de atalhos.
 
 **Ordem de desenvolvimento prevista:**
@@ -116,6 +116,9 @@ novo-cmd/
     ├── COMECAR.md       preparar a máquina e primeira entrega
     ├── IDEIAS.md        ideias para implementar no futuro
     ├── ATALHOS.md       guia dos atalhos de teclado
+    ├── TELAS.md         capturas das 53 telas, ligadas ao plano
+    ├── telas/           as capturas (WebP, 1440 × 900)
+    ├── mockup/          fontes do mockup (.dc.html) e ícones de sistema
     └── marca/           logos e ícones em SVG
 ```
 

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: plugins</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Plugins</h1>
+          <p style="margin: 0; color: #A8857D">Extensões que adicionam recursos e temas, cada uma com permissões que você aprova.</p>
+        </div>
+
+      </div>
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 8px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Instalados (4)</h2>
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Carregar plugin de uma pasta…</button>
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Recarregar todos</button>
+        </div>
+        <div>
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #1C0E0E">
+            <div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 8px; background: #1C0E0E; border: 1px solid #2E1616; display: flex; align-items: center; justify-content: center; color: #FF4132; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2"></circle><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="7" r="2"></circle><path d="M6 7v10"></path><path d="M18 9c0 5-6 4-12 8"></path></svg></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">git-na-aba</span><span style="font-size: 11px; color: #A8857D">v1.3.0</span></span>
+              <span style="font-size: 12px; color: #E0B4AA">Mostra a branch e se há mudanças no nome da aba</span>
+              <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 11px; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">ler a pasta atual</span></span>
+            </div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Configurar</button>
+            <button aria-label="Desinstalar git-na-aba" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FF8A7A; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Desinstalar</button>
+            <button role="switch" aria-checked="true" aria-label="Ativar git-na-aba" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #1C0E0E">
+            <div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 8px; background: #1C0E0E; border: 1px solid #2E1616; display: flex; align-items: center; justify-content: center; color: #FF4132; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 8 2 8H4s2-2 2-8"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">aviso-comando-longo</span><span style="font-size: 11px; color: #A8857D">v0.9.2</span></span>
+              <span style="font-size: 12px; color: #E0B4AA">Notifica quando um comando de mais de 30 s termina</span>
+              <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 11px; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">notificações do sistema</span></span>
+            </div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Configurar</button>
+            <button aria-label="Desinstalar aviso-comando-longo" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FF8A7A; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Desinstalar</button>
+            <button role="switch" aria-checked="true" aria-label="Ativar aviso-comando-longo" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #1C0E0E">
+            <div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 8px; background: #1C0E0E; border: 1px solid #2E1616; display: flex; align-items: center; justify-content: center; color: #FF4132; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"></path></svg></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">tema-neon</span><span style="font-size: 11px; color: #A8857D">v1.0.0</span></span>
+              <span style="font-size: 12px; color: #E0B4AA">Tema com brilho nas bordas, combinando com o logo</span>
+              <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 11px; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">nenhuma permissão</span></span>
+            </div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Configurar</button>
+            <button aria-label="Desinstalar tema-neon" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FF8A7A; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Desinstalar</button>
+            <button role="switch" aria-checked="true" aria-label="Ativar tema-neon" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid #1C0E0E">
+            <div aria-hidden="true" style="width: 36px; height: 36px; border-radius: 8px; background: #1C0E0E; border: 1px solid #2E1616; display: flex; align-items: center; justify-content: center; color: #FF4132; flex-shrink: 0"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"></path></svg></div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: baseline; gap: 8px"><span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">aws-ssm</span><span style="font-size: 11px; color: #A8857D">v0.4.1</span></span>
+              <span style="font-size: 12px; color: #E0B4AA">Conecta em instâncias da AWS sem abrir a porta 22</span>
+              <span style="display: flex; gap: 6px; flex-wrap: wrap"><span style="font-size: 11px; color: #E3B341; border: 1px solid #5A4417; border-radius: 4px; padding: 1px 6px">rede</span><span style="font-size: 11px; color: #E3B341; border: 1px solid #5A4417; border-radius: 4px; padding: 1px 6px">executar aws cli</span><span style="font-size: 11px; color: #E3B341; border: 1px solid #5A4417; border-radius: 4px; padding: 1px 6px">ler credenciais</span></span>
+            </div>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Configurar</button>
+            <button aria-label="Desinstalar aws-ssm" style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FF8A7A; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Desinstalar</button>
+            <button role="switch" aria-checked="false" aria-label="Ativar aws-ssm" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+          </div>
+        </div>
+        <p style="margin: 0; font-size: 12px; color: #A8857D">Plugins rodam isolados e só fazem o que cada permissão libera. Permissões em amarelo precisam da sua aprovação antes de ativar.</p>
+      </section>
+
+      <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; flex: 1">Explorar</h2>
+          <input aria-label="Buscar plugins" placeholder="Buscar plugins e temas…" style="width: 280px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit">
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <div style="padding: 14px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">kube-contexto</span>
+            <span style="font-size: 12px; color: #E0B4AA; flex: 1">Mostra o contexto do Kubernetes na barra de status e troca com um clique</span>
+            <span style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 11px; color: #A8857D">2,1 mil instalações</span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Instalar</button></span>
+          </div>
+          <div style="padding: 14px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">historico-compartilhado</span>
+            <span style="font-size: 12px; color: #E0B4AA; flex: 1">Busca no histórico de comandos de todas as abas e hosts</span>
+            <span style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 11px; color: #A8857D">1,4 mil instalações</span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Instalar</button></span>
+          </div>
+          <div style="padding: 14px; background: #000000; border: 1px solid #2E1616; border-radius: 10px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-family: 'JetBrains Mono', monospace; font-weight: 600">snippets</span>
+            <span style="font-size: 12px; color: #E0B4AA; flex: 1">Biblioteca de comandos com variáveis, com atalho Mod+;</span>
+            <span style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 11px; color: #A8857D">980 instalações</span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">Instalar</button></span>
+          </div>
+        </div>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; align-self: flex-start">Ver todos os plugins</button>
+      </section>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

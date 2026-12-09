@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · histórico de requisições</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+pre{margin:0}
+@keyframes hsFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes hsFade{from{opacity:0}to{opacity:1}}
+@keyframes hsPop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes hsType{from{max-width:0}to{max-width:60ch}}
+@keyframes hsBlink{50%{opacity:0}}
+@keyframes hsGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(255,8,8,.35))}50%{filter:drop-shadow(0 0 34px rgba(255,8,8,.8))}}
+@keyframes hsPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+@keyframes hsBar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hsDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+@keyframes hsScan{from{background-position:0 0}to{background-position:0 48px}}
+@keyframes hsFlow{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; box-sizing: border-box">
+  <header style="height: 40px; display: flex; align-items: center; gap: 12px; padding-left: 14px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/d08f8328772f09a754e72daddb343e4d" alt="Hydra Shell" style="height: 20px; width: auto">
+    <div style="flex: 1; display: flex; justify-content: center">
+      <a href="PaletaComandos.dc.html" style="width: min(520px, 100%); height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #110909; border: 1px solid #2E1616; border-radius: 6px; color: #A8857D; text-decoration: none; box-sizing: border-box">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg><span style="flex: 1">Buscar host, comando, container ou atalho…</span><kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">Ctrl+K</kbd>
+      </a>
+    </div>
+    <div style="display: flex"><button aria-label="Minimizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"></line></svg></button><button aria-label="Maximizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16"></rect></svg></button><button aria-label="Fechar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></div>
+  </header>
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Áreas" style="width: 52px; flex-shrink: 0; background: #070303; border-right: 1px solid #2E1616; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0">
+      <a href="MainC.dc.html" aria-label="Conexões" title="Conexões" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"></path></svg></a>
+      <a href="Containers.dc.html" aria-label="Containers" title="Containers" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 20px; height: 20px; opacity: 0.8"></a>
+      <a href="Kubernetes.dc.html" aria-label="Kubernetes" title="Kubernetes" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><img src="/_blob/577f0f27ec589ae60403e0c26b04f498" alt="" style="width: 19px; height: 19px; opacity: 0.8"></a>
+      <a href="Tuneis.dc.html" aria-label="Túneis" title="Túneis" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M7 7h10l-3-3M17 17H7l3 3"></path></svg></a>
+      <a href="SFTP.dc.html" aria-label="Arquivos (SFTP)" title="Arquivos (SFTP)" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="Requisicoes.dc.html" aria-label="Requisições HTTP" title="Requisições HTTP" aria-current="page" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1C0E0E; color: #FFFFFF; box-shadow: inset 2px 0 0 #FF0808"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <a href="BuscaInteligente.dc.html" aria-label="Busca inteligente" title="Busca inteligente" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"></path></svg></a>
+      <a href="Snippets.dc.html" aria-label="Snippets" title="Snippets" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"></path></svg></a>
+      <a href="Historico.dc.html" aria-label="Histórico" title="Histórico" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg></a>
+      <a href="Gravacoes.dc.html" aria-label="Gravações" title="Gravações" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4" fill="currentColor"></circle></svg></a>
+      <a href="ConfigAparencia.dc.html" aria-label="Configurações" title="Configurações" style="margin-top: auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></a>
+    </nav>
+    <div style="flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column">
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #2E1616; flex-wrap: wrap">
+        <a href="Requisicoes.dc.html" style="color: #A8857D; text-decoration: none; font-size: 12px">Requisições</a><span style="color: #9A7B75">›</span>
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600">Histórico</h1>
+        <span style="color: #A8857D; font-size: 12px">Tudo o que foi enviado · guarda 500 por coleção</span><a href="AmbienteSeletor.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; margin-left: auto; text-decoration: none; min-width: 170px"><span style="font-size: 11px; color: #A8857D">Ambiente</span><span style="width: 8px; height: 8px; border-radius: 50%; background: #E3B341"></span><span style="font-weight: 600; color: #FFFFFF">staging</span><span style="margin-left: auto; color: #A8857D; font-size: 11px">▼</span></a>
+      </div>
+      <div style="flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 0">
+        <section aria-label="Lista" style="display: flex; flex-direction: column; min-width: 0; border-right: 1px solid #2E1616">
+          <div style="display: flex; gap: 8px; padding: 12px 16px; align-items: center; flex-wrap: wrap">
+            <input aria-label="Filtrar histórico" placeholder="Filtrar por URL, status ou texto da resposta…" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; box-sizing: border-box; flex: 1; min-width: 200px">
+            <sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="height: 28px; padding: 0 10px; border-radius: 14px; border: 1px solid {{f.border}}; background: {{f.bg}}; color: {{f.color}}; font-size: 12px">{{f.label}}</button></sc-for>
+          </div>
+          <span style="padding: 0 16px 8px; font-size: 12px; color: #A8857D">Marque duas para comparar · {{pickedLabel}}</span>
+          <div style="flex: 1; overflow: auto; padding: 0 10px">
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+              <sc-if value="{{r.isDay}}" hint-placeholder-val="{{ false }}"><span style="display: block; padding: 10px 6px 4px; font-size: 11px; color: #A8857D; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em">{{r.day}}</span></sc-if>
+              <sc-if value="{{r.isRow}}" hint-placeholder-val="{{ true }}">
+                <button onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="width: 100%; display: grid; grid-template-columns: 22px 44px 52px minmax(0, 1fr) 70px 60px 56px; gap: 8px; align-items: center; padding: 8px 10px; background: {{r.bg}}; border: none; border-bottom: 1px solid #1C0E0E; border-radius: 4px; color: #FFE4DE; text-align: left; font-size: 12.5px">
+                  <span style="width: 16px; height: 16px; border-radius: 4px; border: 1px solid {{r.cbBorder}}; background: {{r.cbBg}}; color: #FFFFFF; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{r.mark}}</span>
+                  <span style="color: #A8857D; font-family: 'JetBrains Mono', monospace; font-size: 11px">{{r.time}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: {{r.mcolor}}">{{r.method}}</span>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.path}}</span>
+                  <span style="display: flex; align-items: center; gap: 5px; font-size: 11px; color: #E0B4AA"><span style="width: 7px; height: 7px; border-radius: 50%; background: {{r.edot}}"></span>{{r.env}}</span>
+                  <span style="font-size: 11px; font-weight: 700; color: {{r.scolor}}">{{r.status}}</span>
+                  <span style="text-align: right; color: #A8857D; font-size: 11px">{{r.ms}}</span>
+                </button>
+              </sc-if>
+            </sc-for>
+          </div>
+        </section>
+        <section aria-label="Comparação" style="display: flex; flex-direction: column; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid #2E1616; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Comparar respostas</h2>
+            <span style="font-size: 12px; color: #E0B4AA">{{cmpTitle}}</span>
+            <span style="margin-left: auto; font-size: 12px; color: #A8857D">{{cmpCount}}</span>
+          </div>
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 12px 16px 0">
+            <span style="display: flex; gap: 8px; min-width: 0; font-size: 12px; color: #E0B4AA"><strong style="color: #FFFFFF">A</strong><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{aLabel}}</span></span>
+            <span style="display: flex; gap: 8px; min-width: 0; font-size: 12px; color: #E0B4AA"><strong style="color: #FFFFFF">B</strong><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{bLabel}}</span></span>
+          </div>
+          <div style="flex: 1; overflow: auto; padding: 8px 16px 14px">
+            <div style="padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; padding: 6px 0; font-size: 12px">
+              <sc-for list="{{diff}}" as="d" hint-placeholder-count="10">
+                <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); white-space: pre">
+                  <span style="padding: 0 10px; background: {{d.aBg}}; color: {{d.aColor}}; overflow: hidden; text-overflow: ellipsis">{{d.a}}</span>
+                  <span style="padding: 0 10px; background: {{d.bBg}}; color: {{d.bColor}}; border-left: 1px solid #2E1616; overflow: hidden; text-overflow: ellipsis">{{d.b}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap">
+              <button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Reenviar A</button><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Reenviar B</button><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Ignorar campos que sempre mudam (data, id)</button>
+            </div>
+            <sc-if value="{{hasSummary}}" hint-placeholder-val="{{ true }}">
+              <div style="margin-top: 16px; padding: 12px 14px; background: #0B0606; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 8px">
+                <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Resumo das diferenças</h3>
+                <div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 110px; gap: 6px 10px; font-size: 12px; color: #A8857D"><span></span><span><strong style="color: #FFFFFF">A</strong></span><span><strong style="color: #FFFFFF">B</strong></span><span style="text-align: right">Diferença</span></div>
+                <sc-for list="{{summary}}" as="s" hint-placeholder-count="5">
+                  <div style="display: grid; grid-template-columns: 90px minmax(0, 1fr) minmax(0, 1fr) 110px; gap: 10px; align-items: baseline; padding-top: 6px; border-top: 1px solid #1C0E0E; font-size: 12.5px">
+                    <span style="color: #E0B4AA">{{s.label}}</span>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FFE4DE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.a}}</span>
+                    <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FFE4DE; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{s.b}}</span>
+                    <span style="text-align: right; font-size: 12px; color: {{s.ncolor}}">{{s.note}}</span>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+          </div>
+        </section>
+      </div>
+</div>
+    </div>
+  </div>
+  <footer style="height: 26px; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #070303; border-top: 1px solid #2E1616; font-size: 11px; color: #E0B4AA; flex-shrink: 0; white-space: nowrap; overflow: hidden">
+    <span style="color: #3FB950">● 2 SSH conectados</span><span>1 túnel ativo</span><span>7 containers</span>
+    <a href="AtalhosRapidos.dc.html" style="margin-left: auto; color: #E0B4AA; text-decoration: none">Atalhos <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 11px; padding: 0 4px">Ctrl+K</kbd></a>
+    <a href="Sobre.dc.html" style="color: #E0B4AA; text-decoration: none">Hydra Shell 0.1</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { picked: ['h2', 'h5'], filter: 'todos' };
+  }
+  renderVals() {
+    const st = this.state;
+    const MC = { GET: '#3FB950', POST: '#E3B341', PUT: '#79C0FF', PATCH: '#D2A8FF', DELETE: '#FF4132' };
+    const ED = { dev: '#3FB950', staging: '#E3B341', produção: '#FF4132' };
+    const P = '{ "id": 91, ';
+    const H = [
+      { day: 'Hoje' },
+      { id: 'h1', time: '14:02', method: 'GET', path: '/v1/pedidos?status=pago', env: 'staging', status: 200, ms: '96 ms' },
+      { id: 'h2', time: '13:58', method: 'GET', path: '/v1/pedidos/91', env: 'staging', status: 200, ms: '41 ms',
+        json: ['{', '  "id": 91,', '  "cliente": "Ana Souza",', '  "valor": 259.9,', '  "pago": true,', '  "status": "pago",', '  "nota_fiscal": null', '}'] },
+      { id: 'h3', time: '13:57', method: 'DELETE', path: '/v1/pedidos/91', env: 'staging', status: 409, ms: '58 ms' },
+      { id: 'h4', time: '13:51', method: 'POST', path: '/v1/auth/login', env: 'produção', status: 200, ms: '210 ms' },
+      { id: 'h5', time: '13:50', method: 'GET', path: '/v1/pedidos/91', env: 'produção', status: 200, ms: '63 ms',
+        json: ['{', '  "id": 91,', '  "cliente": "Ana Souza",', '  "valor": 259.9,', '  "pago": true,', '  "status": "faturado",', '  "nota_fiscal": "NF-2026-00412"', '}'] },
+      { day: 'Ontem' },
+      { id: 'h6', time: '16:40', method: 'POST', path: '/v1/pagamentos', env: 'staging', status: 504, ms: '30,0 s' },
+      { id: 'h7', time: '16:12', method: 'GET', path: '/health', env: 'dev', status: 200, ms: '12 ms' }
+    ];
+    const reqs = H.filter((h) => !h.day);
+    const keep = (h) => st.filter === 'todos' || (st.filter === 'erros' && h.status >= 400) || (st.filter === 'prod' && h.env === 'produção');
+    const rows = [];
+    H.forEach((h) => {
+      if (h.day) { rows.push({ isDay: true, isRow: false, day: h.day, pick: () => {}, pressed: 'false', bg: '', cbBorder: '', cbBg: '', mark: '', time: '', method: '', mcolor: '', path: '', env: '', edot: '', status: '', scolor: '', ms: '' }); return; }
+      if (!keep(h)) return;
+      const i = st.picked.indexOf(h.id);
+      const on = i >= 0;
+      const scolor = h.status < 300 ? '#3FB950' : h.status < 500 ? '#E3B341' : '#FF8A7A';
+      rows.push({ isDay: false, isRow: true, day: '', time: h.time, method: h.method, mcolor: MC[h.method], path: h.path, env: h.env, edot: ED[h.env],
+        status: String(h.status), scolor, ms: h.ms, pressed: String(on), bg: on ? '#1C0E0E' : 'transparent',
+        cbBorder: on ? '#FF0808' : '#5A3A34', cbBg: on ? '#D90000' : 'transparent', mark: on ? (i === 0 ? 'A' : 'B') : '',
+        pick: () => {
+          let p = st.picked.filter((x) => x !== h.id);
+          if (!on) { p = p.concat([h.id]); if (p.length > 2) p = p.slice(-2); }
+          this.setState({ picked: p });
+        } });
+    });
+    const A = reqs.find((h) => h.id === st.picked[0]);
+    const B = reqs.find((h) => h.id === st.picked[1]);
+    const body = (h) => h.json || ['{', '  "ok": ' + (h.status < 300) + ',', '  "status": ' + h.status, '}'];
+    let diff = [];
+    let changes = 0;
+    if (A && B) {
+      const a = body(A);
+      const b = body(B);
+      const n = Math.max(a.length, b.length);
+      for (let i = 0; i < n; i++) {
+        const x = a[i] || '';
+        const y = b[i] || '';
+        const ch = x !== y;
+        if (ch) changes++;
+        diff.push({ a: (ch && x ? '− ' : '  ') + x, b: (ch && y ? '+ ' : '  ') + y, aBg: ch ? '#2A0A0A' : 'transparent', bBg: ch ? '#0E2016' : 'transparent', aColor: ch ? '#FFB4A8' : '#E0B4AA', bColor: ch ? '#9BE9A8' : '#E0B4AA' });
+      }
+    } else {
+      diff = [{ a: 'Marque duas requisições na lista.', b: '', aBg: 'transparent', bBg: 'transparent', aColor: '#A8857D', bColor: '#A8857D' }];
+    }
+    const summary = [];
+    if (A && B) {
+      const msN = (h) => h.ms.indexOf(' s') > 0 ? parseFloat(h.ms.replace(',', '.')) * 1000 : parseInt(h.ms, 10);
+      const size = (h) => body(h).map((l) => l.trim()).join('').length;
+      const d = (n, u) => (n === 0 ? 'igual' : (n > 0 ? '+' : '−') + Math.abs(n) + ' ' + u);
+      const keys = [];
+      body(A).forEach((l, i) => { const m = /"([^"]+)"/.exec(l); if (m && l !== (body(B)[i] || '')) keys.push(m[1]); });
+      const row = (label, a, b, note, warn) => ({ label, a, b, note, ncolor: warn ? '#E3B341' : '#A8857D' });
+      summary.push(row('Status', String(A.status), String(B.status), A.status === B.status ? 'igual' : 'diferente', A.status !== B.status));
+      summary.push(row('Tempo', A.ms, B.ms, d(msN(B) - msN(A), 'ms'), false));
+      summary.push(row('Tamanho', size(A) + ' B', size(B) + ' B', d(size(B) - size(A), 'B'), false));
+      summary.push(row('Ambiente', A.env, B.env, A.env === B.env ? 'igual' : 'diferente', false));
+      summary.push(row('Campos', keys.length ? keys.join(', ') : 'nenhum', '', keys.length + (keys.length === 1 ? ' mudou' : ' mudaram'), keys.length > 0));
+    }
+    const lbl = (h) => h ? h.method + ' ' + h.path + ' em ' + h.env + ', ' + h.time : '—';
+    const F = [['todos', 'Todas'], ['erros', 'Só erros'], ['prod', 'Só produção']];
+    return {
+      rows, diff, summary, hasSummary: summary.length > 0,
+      filters: F.map(([id, label]) => ({ label, pressed: String(st.filter === id), bg: st.filter === id ? '#1C0E0E' : 'transparent',
+        border: st.filter === id ? '#FF0808' : '#2E1616', color: st.filter === id ? '#FFFFFF' : '#E0B4AA', pick: () => this.setState({ filter: id }) })),
+      pickedLabel: st.picked.length + ' de 2 marcadas',
+      aLabel: lbl(A), bLabel: lbl(B),
+      cmpTitle: A && B && A.path === B.path && A.env !== B.env ? 'mesma requisição em ' + A.env + ' e ' + B.env : '',
+      cmpCount: A && B ? (changes === 0 ? 'iguais' : changes + (changes === 1 ? ' linha diferente' : ' linhas diferentes')) : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

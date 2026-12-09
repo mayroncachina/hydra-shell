@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: atalhos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button,input{font:inherit}
+button{cursor:pointer}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="margin-left: auto; width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 220px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="#atalhos" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+      <div style="display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Atalhos de teclado</h1>
+          <p style="margin: 0; color: #A8857D">Salvos em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">atalhos.toml</code>. Editar o arquivo atualiza esta tela na hora, e vice-versa.</p>
+        </div>
+        <div role="group" aria-label="Sistema" style="display: flex; gap: 2px; padding: 3px; background: #0B0606; border: 1px solid #2E1616; border-radius: 8px">
+          <button onClick="{{setWin}}" aria-pressed="{{isWin}}" style="height: 28px; padding: 0 10px; border: none; border-radius: 6px; background: {{winBg}}; color: #FFFFFF">Windows / Linux</button>
+          <button onClick="{{setMac}}" aria-pressed="{{isMac}}" style="height: 28px; padding: 0 10px; border: none; border-radius: 6px; background: {{macBg}}; color: #FFFFFF">macOS</button>
+        </div>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Abrir atalhos.toml</button>
+        <button onClick="{{resetAll}}" style="height: 34px; padding: 0 12px; background: transparent; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Restaurar todos</button>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <label for="filtro" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Filtrar atalhos</label>
+        <input id="filtro" value="{{q}}" onChange="{{onQ}}" placeholder="Buscar ação ou tecla…" style="width: 260px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px">
+        <div role="group" aria-label="Categoria" style="display: flex; gap: 4px; flex-wrap: wrap">
+          <sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
+            <button onClick="{{c.pick}}" aria-pressed="{{c.sel}}" style="height: 30px; padding: 0 12px; background: {{c.bg}}; color: {{c.fg}}; border: 1px solid {{c.border}}; border-radius: 15px">{{c.name}}</button>
+          </sc-for>
+        </div>
+      </div>
+
+      <div role="table" aria-label="Atalhos" style="border: 1px solid #2E1616; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column">
+        <div role="row" style="display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 2fr) 150px; gap: 12px; padding: 10px 14px; background: #0B0606; border-bottom: 1px solid #2E1616; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">
+          <span role="columnheader">Ação</span><span role="columnheader">Atalho</span><span role="columnheader">Origem</span><span role="columnheader"></span>
+        </div>
+        <div style="position: relative">
+        <div aria-label="Lista de atalhos, rolável" tabindex="0" style="max-height: 560px; overflow-y: auto">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+            <div role="row" style="display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 2fr) 150px; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid #1C0E0E; background: {{r.rowBg}}">
+              <span role="cell" style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                <span style="color: #FFFFFF">{{r.label}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">{{r.id}}</span>
+              </span>
+              <span role="cell" style="display: flex; flex-direction: column; gap: 4px">
+                <span style="display: flex; gap: 4px; flex-wrap: wrap">
+                  <sc-for list="{{r.keys}}" as="k" hint-placeholder-count="2">
+                    <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFFFFF; background: #1C0E0E; border: 1px solid #2E1616; border-bottom-width: 2px; border-radius: 4px; padding: 1px 6px">{{k}}</kbd>
+                  </sc-for>
+                </span>
+                <sc-if value="{{r.warn}}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 11px; color: #E3B341">{{r.warnText}}</span>
+                </sc-if>
+              </span>
+              <span role="cell" style="font-size: 12px; color: {{r.originColor}}">{{r.origin}}</span>
+              <span role="cell" style="display: flex; gap: 6px; justify-content: flex-end">
+                <sc-if value="{{r.custom}}" hint-placeholder-val="{{ false }}">
+                  <button onClick="{{r.reset}}" aria-label="Restaurar padrão de {{r.label}}" title="Restaurar padrão" style="width: 30px; height: 30px; background: transparent; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 6px; display: flex; align-items: center; justify-content: center">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+                  </button>
+                </sc-if>
+                <button onClick="{{r.edit}}" onKeyDown="{{r.onKey}}" onBlur="{{r.stop}}" style="height: 30px; padding: 0 10px; background: {{r.editBg}}; color: {{r.editFg}}; border: 1px solid {{r.editBorder}}; border-radius: 6px; white-space: nowrap">{{r.editLabel}}</button>
+              </span>
+            </div>
+          </sc-for>
+        </div>
+          <sc-if value="{{many}}" hint-placeholder-val="{{ true }}">
+            <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 48px; pointer-events: none; background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000000)"></div>
+          </sc-if>
+        </div>
+        <div style="padding: 8px 14px; background: #0B0606; border-top: 1px solid #2E1616; font-size: 12px; color: #A8857D">{{countText}}</div>
+      </div>
+
+      <p style="margin: 0; font-size: 12px; color: #A8857D">Clique em <strong style="color: #E0B4AA">Alterar</strong> e pressione a nova combinação. Esc cancela, Backspace remove o atalho. Ctrl + letra sem Shift também é usado pelo shell; o Hydra Shell avisa quando isso acontece.</p>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { q: '', cat: 'Todos', mac: false, rec: null, over: { 'app.atalhos': 'Ctrl+K', 'aba.fechar': 'Ctrl+W' } };
+  }
+  renderVals() {
+    const st = this.state;
+    const defs = [
+      ['aba.nova', 'Nova aba', 'Abas', 'Mod+T'],
+      ['aba.fechar', 'Fechar aba', 'Abas', 'Mod+W'],
+      ['aba.proxima', 'Próxima aba', 'Abas', 'Ctrl+Tab'],
+      ['aba.anterior', 'Aba anterior', 'Abas', 'Ctrl+Shift+Tab'],
+      ['aba.ir_para', 'Ir para a aba 1–9', 'Abas', 'Ctrl+1…9'],
+      ['aba.renomear', 'Renomear / personalizar sessão', 'Abas', 'F2'],
+      ['painel.dividir_lado', 'Dividir lado a lado', 'Painéis', 'Alt+Shift+='],
+      ['painel.dividir_baixo', 'Dividir em cima / embaixo', 'Painéis', 'Alt+Shift+-'],
+      ['painel.foco', 'Mover o foco entre painéis', 'Painéis', 'Alt+Setas'],
+      ['painel.maximizar', 'Maximizar painel', 'Painéis', 'Mod+Enter'],
+      ['terminal.copiar', 'Copiar', 'Terminal', 'Mod+C'],
+      ['terminal.colar', 'Colar', 'Terminal', 'Mod+V'],
+      ['terminal.buscar', 'Buscar na tela', 'Terminal', 'Mod+F'],
+      ['terminal.limpar', 'Limpar a tela', 'Terminal', 'Mod+L'],
+      ['terminal.fonte_maior', 'Aumentar fonte', 'Terminal', 'Ctrl+='],
+      ['terminal.fonte_menor', 'Diminuir fonte', 'Terminal', 'Ctrl+-'],
+      ['ssh.nova_conexao', 'Nova conexão SSH', 'SSH', 'Mod+N'],
+      ['ssh.conexao_rapida', 'Conexão rápida (buscar host)', 'SSH', 'Mod+O'],
+      ['ssh.sftp', 'Abrir SFTP ao lado', 'SSH', 'Mod+S'],
+      ['ssh.reconectar', 'Reconectar', 'SSH', 'Mod+R'],
+      ['docker.painel', 'Abrir containers', 'Docker', 'Mod+D'],
+      ['docker.shell', 'Shell no container selecionado', 'Docker', 'Mod+Alt+D'],
+      ['docker.logs', 'Logs do container selecionado', 'Docker', 'Mod+Alt+L'],
+      ['req.painel', 'Abrir Requisições', 'Requisições', 'Mod+H'],
+      ['req.ambiente', 'Trocar ambiente (depois 1, 2, 3)', 'Requisições', 'Mod+E'],
+      ['busca.abrir', 'Busca inteligente', 'Requisições', 'Mod+Alt+F'],
+      ['req.enviar', 'Enviar requisição', 'Requisições', 'Ctrl+Enter', true],
+      ['req.salvar', 'Salvar requisição', 'Requisições', 'Ctrl+S', true],
+      ['req.nova', 'Nova requisição', 'Requisições', 'Ctrl+N', true],
+      ['req.renomear', 'Renomear requisição', 'Requisições', 'F2', true],
+      ['app.atalhos', 'Lista de atalhos', 'Aplicativo', 'Mod+K'],
+      ['app.paleta', 'Paleta de comandos', 'Aplicativo', 'Mod+P'],
+      ['app.configuracoes', 'Configurações', 'Aplicativo', 'Ctrl+,'],
+      ['app.barra_lateral', 'Mostrar / ocultar barra lateral', 'Aplicativo', 'Mod+B'],
+      ['app.tela_cheia', 'Tela cheia', 'Aplicativo', 'F11']
+    ];
+    const show = (combo) => {
+      if (!combo) return ['—'];
+      let c = combo;
+      if (st.mac) {
+        c = c.replace(/^Mod\+/, '⌘+');
+        if (!/^Ctrl\+(Shift\+)?Tab$/.test(c)) c = c.replace(/^Ctrl\+/, '⌘+');
+        c = c.replace(/Alt\+/g, '⌥+');
+      } else {
+        c = c.replace(/^Mod\+/, 'Ctrl+Shift+');
+      }
+      return c.split('+');
+    };
+    const shellUse = { 'Ctrl+K': 'apaga até o fim da linha', 'Ctrl+W': 'apaga a palavra anterior', 'Ctrl+T': 'troca dois caracteres', 'Ctrl+R': 'busca no histórico', 'Ctrl+L': 'limpa a tela', 'Ctrl+B': 'prefixo do tmux', 'Ctrl+C': 'interrompe o programa' };
+    const shellConflict = (combo) => !st.mac && /^Ctrl\+[A-Z]$/.test(combo || '');
+    const q = (st.q || '').trim().toLowerCase();
+    const recKey = (id) => (e) => {
+      if (st.rec !== id) return;
+      e.preventDefault();
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+      if (e.key === 'Escape') { this.setState({ rec: null }); return; }
+      const over = { ...this.state.over };
+      if (e.key === 'Backspace') { over[id] = ''; this.setState({ over, rec: null }); return; }
+      const parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+      if (e.shiftKey) parts.push('Shift');
+      if (e.altKey) parts.push('Alt');
+      parts.push(e.key.length === 1 ? e.key.toUpperCase() : e.key);
+      over[id] = parts.join('+');
+      this.setState({ over, rec: null });
+    };
+    const rows = defs
+      .filter(([id, label, cat, combo]) => (st.cat === 'Todos' || st.cat === cat) && (!q || label.toLowerCase().includes(q) || id.includes(q) || show(st.over[id] ?? combo).join('+').toLowerCase().includes(q)))
+      .map(([id, label, cat, def, ctx]) => {
+        const custom = Object.prototype.hasOwnProperty.call(st.over, id);
+        const combo = custom ? st.over[id] : def;
+        const recording = st.rec === id;
+        const warn = !ctx && shellConflict(combo);
+        return {
+          id, label,
+          keys: show(combo),
+          custom,
+          origin: (custom ? 'atalhos.toml' : 'padrão') + (ctx ? ' · só na tela Requisições' : ''),
+          originColor: custom ? '#E0B4AA' : '#A8857D',
+          warn,
+          warnText: warn ? 'O shell também usa ' + combo + (shellUse[combo] ? ' (' + shellUse[combo] + ')' : '') + '. Aperte 2× para enviar ao shell.' : '',
+          rowBg: recording ? '#1C0E0E' : 'transparent',
+          editLabel: recording ? 'Pressione as teclas…' : 'Alterar',
+          editBg: recording ? '#D90000' : '#0B0606',
+          editFg: '#FFFFFF',
+          editBorder: recording ? '#FF0808' : '#2E1616',
+          edit: () => this.setState({ rec: recording ? null : id }),
+          onKey: recKey(id),
+          stop: () => { if (this.state.rec === id) this.setState({ rec: null }); },
+          reset: () => { const over = { ...this.state.over }; delete over[id]; this.setState({ over }); }
+        };
+      });
+    const cats = ['Todos', 'Abas', 'Painéis', 'Terminal', 'SSH', 'Docker', 'Requisições', 'Aplicativo'].map((name) => {
+      const sel = st.cat === name;
+      return { name, sel, bg: sel ? '#2B1414' : 'transparent', fg: sel ? '#FFFFFF' : '#E0B4AA', border: sel ? '#FF0808' : '#2E1616', pick: () => this.setState({ cat: name }) };
+    });
+    return {
+      q: st.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      cats, rows,
+      many: rows.length > 10,
+      countText: (rows.length === defs.length ? defs.length + ' atalhos' : rows.length + ' de ' + defs.length + ' atalhos') + (rows.length > 10 ? ' · role a lista para ver todos' : ''),
+      isWin: !st.mac, isMac: st.mac,
+      winBg: st.mac ? 'transparent' : '#2B1414',
+      macBg: st.mac ? '#2B1414' : 'transparent',
+      setWin: () => this.setState({ mac: false }),
+      setMac: () => this.setState({ mac: true }),
+      resetAll: () => this.setState({ over: {}, rec: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · enviando requisição</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+pre{margin:0}
+@keyframes hsFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes hsFade{from{opacity:0}to{opacity:1}}
+@keyframes hsPop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes hsType{from{max-width:0}to{max-width:60ch}}
+@keyframes hsBlink{50%{opacity:0}}
+@keyframes hsGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(255,8,8,.35))}50%{filter:drop-shadow(0 0 34px rgba(255,8,8,.8))}}
+@keyframes hsPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+@keyframes hsBar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hsDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+@keyframes hsScan{from{background-position:0 0}to{background-position:0 48px}}
+@keyframes hsFlow{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; box-sizing: border-box">
+  <header style="height: 40px; display: flex; align-items: center; gap: 12px; padding-left: 14px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/d08f8328772f09a754e72daddb343e4d" alt="Hydra Shell" style="height: 20px; width: auto">
+    <div style="flex: 1; display: flex; justify-content: center">
+      <a href="PaletaComandos.dc.html" style="width: min(520px, 100%); height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #110909; border: 1px solid #2E1616; border-radius: 6px; color: #A8857D; text-decoration: none; box-sizing: border-box">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg><span style="flex: 1">Buscar host, comando, container ou atalho…</span><kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">Ctrl+K</kbd>
+      </a>
+    </div>
+    <div style="display: flex"><button aria-label="Minimizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"></line></svg></button><button aria-label="Maximizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16"></rect></svg></button><button aria-label="Fechar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></div>
+  </header>
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+    <nav aria-label="Áreas" style="width: 52px; flex-shrink: 0; background: #070303; border-right: 1px solid #2E1616; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0">
+      <a href="MainC.dc.html" aria-label="Conexões" title="Conexões" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"></path></svg></a>
+      <a href="Containers.dc.html" aria-label="Containers" title="Containers" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 20px; height: 20px; opacity: 0.8"></a>
+      <a href="Kubernetes.dc.html" aria-label="Kubernetes" title="Kubernetes" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><img src="/_blob/577f0f27ec589ae60403e0c26b04f498" alt="" style="width: 19px; height: 19px; opacity: 0.8"></a>
+      <a href="Tuneis.dc.html" aria-label="Túneis" title="Túneis" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M7 7h10l-3-3M17 17H7l3 3"></path></svg></a>
+      <a href="SFTP.dc.html" aria-label="Arquivos (SFTP)" title="Arquivos (SFTP)" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></a>
+      <a href="Requisicoes.dc.html" aria-label="Requisições HTTP" title="Requisições HTTP" aria-current="page" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1C0E0E; color: #FFFFFF; box-shadow: inset 2px 0 0 #FF0808"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></a>
+      <a href="BuscaInteligente.dc.html" aria-label="Busca inteligente" title="Busca inteligente" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"></path></svg></a>
+      <a href="Snippets.dc.html" aria-label="Snippets" title="Snippets" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"></path></svg></a>
+      <a href="Historico.dc.html" aria-label="Histórico" title="Histórico" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg></a>
+      <a href="Gravacoes.dc.html" aria-label="Gravações" title="Gravações" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4" fill="currentColor"></circle></svg></a>
+      <a href="ConfigAparencia.dc.html" aria-label="Configurações" title="Configurações" style="margin-top: auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg></a>
+    </nav>
+    <div style="flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column">
+<div style="position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid #2E1616; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 18px; font-weight: 600">Requisições</h1>
+        <span style="flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #A8857D; font-size: 12px">Coleções importadas do Postman, Insomnia, .http ou curl</span>
+        <div style="position: relative">
+          <button onClick="{{toggleEnv}}" aria-haspopup="listbox" aria-expanded="{{envOpenStr}}" aria-label="Ambiente ativo" title="Trocar ambiente (Ctrl+Shift+E)" aria-keyshortcuts="Control+Shift+E" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 32px; min-width: 190px; border-color: {{envBtn.border}}; background: {{envBtn.bg}}">
+            <span style="font-size: 11px; color: #A8857D">Ambiente</span>
+            <span style="width: 8px; height: 8px; border-radius: 50%; background: {{envBtn.dot}}"></span>
+            <span style="font-weight: 600; color: #FFFFFF">{{envBtn.label}}</span>
+            <span style="margin-left: auto; color: #A8857D; font-size: 11px">▼</span>
+          </button>
+          <sc-if value="{{envOpen}}" hint-placeholder-val="{{ false }}">
+            <div role="listbox" aria-label="Escolher ambiente" style="position: absolute; top: 38px; right: 0; width: 400px; max-width: calc(100vw - 100px); background: #0B0606; border: 1px solid #3A1A1A; border-radius: 10px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.8); padding: 6px; z-index: 6; animation: hsPop .18s ease both">
+              <input aria-label="Filtrar ambientes" placeholder="Filtrar ambientes…" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; box-sizing: border-box; height: 30px; width: 100%; margin-bottom: 4px">
+              <sc-for list="{{envs}}" as="e" hint-placeholder-count="3">
+                <button role="option" onClick="{{e.pick}}" aria-selected="{{e.pressed}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: {{e.bg}}; border: none; border-radius: 6px; color: #FFE4DE; text-align: left">
+                  <span style="width: 9px; height: 9px; border-radius: 50%; background: {{e.dot}}"></span>
+                  <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0"><span style="font-weight: 600; color: {{e.color}}">{{e.label}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{e.meta}}</span></span>
+                  <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 11px">{{e.key}}</kbd>
+                  <span style="width: 14px; color: #FF4132">{{e.check}}</span>
+                </button>
+              </sc-for>
+              <div style="height: 1px; background: #2E1616; margin: 6px 4px"></div>
+              <button onClick="{{noEnv}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: transparent; border: none; border-radius: 6px; color: #E0B4AA; text-align: left">Sem ambiente <span style="margin-left: auto; font-size: 11px; color: #A8857D">só variáveis globais</span></button>
+              <a href="Ambientes.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 6px; color: #FFE4DE; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg> Gerenciar ambientes…</a>
+            </div>
+          </sc-if>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A8857D">Rota
+          <select aria-label="Rota de envio" title="{{viaDefault}}" style="max-width: 240px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; box-sizing: border-box; height: 32px"><option>{{viaDefault}}</option><option>Direto deste computador</option><option>Pelo SSH: prod-api-01</option><option>Pelo túnel localhost:8080</option></select>
+        </label>
+        <a href="HistoricoRequisicoes.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg> Histórico</a>
+        <a href="RequisicaoEditar.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg> Nova</a>
+        <a href="ImportarColecao.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Importar…</a>
+      </div>
+
+      <div style="flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr) minmax(0, 1fr); min-height: 0">
+        <nav aria-label="Coleções" style="border-right: 1px solid #2E1616; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto">
+          <input aria-label="Filtrar requisições" placeholder="Filtrar…" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; box-sizing: border-box; height: 30px; margin: 0 4px 8px">
+          <sc-for list="{{tree}}" as="n" hint-placeholder-count="10">
+            <sc-if value="{{n.isHead}}" hint-placeholder-val="{{ false }}">
+              <span style="display: flex; align-items: center; gap: 6px; padding: {{n.headPad}}; font-size: {{n.headSize}}; color: {{n.headColor}}; font-weight: 600">{{n.label}}<span style="margin-left: auto; font-size: 11px; color: #A8857D; font-weight: 400">{{n.meta}}</span></span>
+            </sc-if>
+            <sc-if value="{{n.isReq}}" hint-placeholder-val="{{ true }}">
+              <button onClick="{{n.pick}}" aria-pressed="{{n.pressed}}" style="display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 18px; background: {{n.bg}}; border: none; border-radius: 6px; color: #FFE4DE; text-align: left; box-shadow: {{n.line}}">
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; width: 44px; color: {{n.mcolor}}">{{n.method}}</span>
+                <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.label}}</span>
+              </button>
+            </sc-if>
+          </sc-for>
+        </nav>
+
+        <section aria-label="Requisição" style="display: flex; flex-direction: column; min-width: 0; border-right: 1px solid #2E1616">
+          <div style="padding: 14px 16px 10px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-weight: 600; font-size: 14px">{{cur.name}}</span>
+            <div style="display: flex; gap: 8px">
+              <span style="height: 36px; padding: 0 12px; display: flex; align-items: center; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-weight: 700; color: {{cur.mcolor}}">{{cur.method}}</span>
+              <span style="flex: 1; min-width: 0; height: 36px; padding: 0 12px; display: block; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 34px; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap" title="{{resolved}}"><span style="color: #FF8A7A">{{cur.varPart}}</span>{{cur.path}}</span>
+              <sc-if value="{{notSending}}" hint-placeholder-val="{{ true }}"><button onClick="{{send}}" aria-keyshortcuts="Control+Enter" title="Enviar (Ctrl+Enter)" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; height: 36px">{{sendLabel}} <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 400; color: #FFFFFF; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 4px; padding: 1px 5px">Ctrl+Enter</kbd></button></sc-if>
+              <sc-if value="{{sending}}" hint-placeholder-val="{{ false }}"><button onClick="{{cancelSend}}" aria-keyshortcuts="Escape" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; flex-shrink: 0; height: 36px; border-color: #FF0808; color: #FFFFFF">Cancelar <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px">Esc</kbd></button></sc-if>
+            </div>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">→ {{resolved}}</span>
+            <sc-if value="{{prodWarn}}" hint-placeholder-val="{{ false }}">
+              <div role="note" style="display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #2A0A0A; border: 1px solid #5A1A1A; border-radius: 6px; color: #FFD2C8; font-size: 12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 3l10 18H2z"></path><line x1="12" y1="10" x2="12" y2="14"></line><line x1="12" y1="17.5" x2="12" y2="17.5"></line></svg> Produção: este método altera dados e pede confirmação antes de enviar.</div>
+            </sc-if>
+          </div>
+          <div role="tablist" style="display: flex; gap: 2px; padding: 0 16px; border-bottom: 1px solid #2E1616">
+            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+              <button role="tab" onClick="{{t.pick}}" aria-selected="{{t.sel}}" style="height: 34px; padding: 0 12px; background: transparent; border: none; color: {{t.color}}; box-shadow: {{t.line}}">{{t.label}}</button>
+            </sc-for>
+          </div>
+          <div style="flex: 1; padding: 12px 16px; overflow: auto">
+            <sc-if value="{{tBody}}" hint-placeholder-val="{{ true }}">
+              <div style="padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere"><sc-for list="{{bodyLines}}" as="l" hint-placeholder-count="4"><div>{{l.pad}}<span style="color: #FF8A7A">{{l.k}}</span><span style="color: {{l.vc}}">{{l.v}}</span></div></sc-for></div>
+              <span style="display: block; margin-top: 8px; font-size: 12px; color: #A8857D">{{bodyNote}}</span>
+            </sc-if>
+            <sc-if value="{{tKv}}" hint-placeholder-val="{{ false }}">
+              <div style="display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{kv}}" as="r" hint-placeholder-count="3">
+                  <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 8px">
+                    <span style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-radius: 6px; font: inherit; box-sizing: border-box; height: 32px; display: flex; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{r.k}}</span>
+                    <span style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-radius: 6px; font: inherit; box-sizing: border-box; height: 32px; display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: {{r.vc}}">{{r.v}}</span>
+                  </div>
+                </sc-for>
+                <span style="font-size: 12px; color: #A8857D">{{kvNote}}</span>
+              </div>
+            </sc-if>
+          </div>
+          <div style="display: flex; gap: 8px; padding: 10px 16px; border-top: 1px solid #2E1616; flex-wrap: wrap">
+            <button style="height: 28px; padding: 0 9px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 5px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap">Copiar como curl</button>
+            <a href="GerarCodigo.dc.html" style="height: 28px; box-sizing: border-box; padding: 0 9px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 5px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; text-decoration: none">Gerar código…</a>
+            <button style="height: 28px; padding: 0 9px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 5px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap">Rodar no terminal</button>
+            <button style="height: 28px; padding: 0 9px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 5px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap">Salvar como snippet</button>
+          </div>
+        </section>
+
+        <section aria-label="Resposta" style="display: flex; flex-direction: column; min-width: 0">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #2E1616; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Resposta</h2>
+            <sc-if value="{{respPending}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #A8857D">{{pendingMsg}}</span></sc-if>
+            <sc-if value="{{hasResp}}" hint-placeholder-val="{{ true }}">
+            <span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 4px; background: {{resp.sbg}}; color: {{resp.scolor}}">{{resp.status}}</span>
+            <span style="font-size: 12px; color: #A8857D">{{resp.time}} · {{resp.size}}</span>
+            <span style="font-size: 12px; color: #3FB950">{{sentMsg}}</span>
+            <nav aria-label="Detalhes da resposta" style="margin-left: auto; display: flex; gap: 10px"><a href="RespostaDetalhes.dc.html" style="font-size: 11px; color: #E0B4AA; text-decoration: none">Headers</a><a href="RespostaDetalhes.dc.html" style="font-size: 11px; color: #E0B4AA; text-decoration: none">Cookies</a><a href="RespostaDetalhes.dc.html" style="font-size: 11px; color: #E0B4AA; text-decoration: none">Tempo</a></nav><a href="ExtrairVariavel.dc.html" style="font-size: 11px; color: #E0B4AA; text-decoration: none">Salvar em variável</a><a href="BuscaInteligente.dc.html" style=" font-size: 11px; color: #A8857D; text-decoration: none; display: flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"></path></svg> indexada para a busca</a>
+            </sc-if>
+          </div>
+          <sc-if value="{{sending}}" hint-placeholder-val="{{ false }}">
+            <div role="status" aria-live="polite" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px">
+              <span style="width: 44px; height: 44px; border-radius: 50%; border: 3px solid #2E1616; border-top-color: #FF0808; animation: hsSpin .9s linear infinite"></span>
+              <span style="font-size: 15px; font-weight: 600">Esperando o servidor…</span>
+              <div style="width: min(320px, 100%); display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+                <span style="display: flex; gap: 8px; color: #E0B4AA"><span style="color: #3FB950; width: 14px">✓</span>Endereço encontrado (DNS)<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #A8857D">4 ms</span></span>
+                <span style="display: flex; gap: 8px; color: #E0B4AA"><span style="color: #3FB950; width: 14px">✓</span>Conectado<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #A8857D">11 ms</span></span>
+                <span style="display: flex; gap: 8px; color: #E0B4AA"><span style="color: #3FB950; width: 14px">✓</span>Conexão segura (TLS)<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #A8857D">22 ms</span></span>
+                <span style="display: flex; gap: 8px; color: #FFFFFF"><span style="color: #FF4132; width: 14px; animation: hsBlink 1s steps(1) infinite">●</span>Pedido enviado, esperando resposta<span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; color: #A8857D">{{viaShort}}</span></span>
+              </div>
+              <div style="width: min(320px, 100%); display: flex; flex-direction: column; gap: 4px">
+                <div style="height: 4px; background: #1C0E0E; border-radius: 2px; overflow: hidden"><div style="height: 100%; background: #7A3A34; animation: hsBar 30s linear both"></div></div>
+                <span style="font-size: 11px; color: #A8857D; text-align: center">Desiste em 30 s · muda em <span style="white-space: nowrap">Configurações › Requisições HTTP</span></span>
+              </div>
+              <span style="font-size: 12px; color: #A8857D">Pode continuar usando o app. A resposta aparece aqui quando chegar.</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{awaiting}}" hint-placeholder-val="{{ false }}">
+            <div role="status" style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center">
+              <span style="font-size: 15px; font-weight: 600">Aguardando confirmação</span>
+              <span style="font-size: 12px; color: #A8857D">Nada foi enviado ainda. A resposta aparece aqui depois que você confirmar.</span>
+            </div>
+          </sc-if>
+          <sc-if value="{{hasResp}}" hint-placeholder-val="{{ true }}">
+          <div style="flex: 1; min-width: 0; padding: 12px 16px; overflow: auto">
+            <div style="padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere"><sc-for list="{{respLines}}" as="l" hint-placeholder-count="8"><div>{{l.pad}}<span style="color: #FF8A7A">{{l.k}}</span><span style="color: {{l.vc}}">{{l.v}}</span></div></sc-for></div>
+          </div>
+          </sc-if>
+        </section>
+      </div>
+
+      <sc-if value="{{confirm}}" hint-placeholder-val="{{ false }}">
+        <div style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.66); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; z-index: 5">
+          <div role="dialog" aria-modal="true" aria-labelledby="cf-title" style="width: 520px; background: #0B0606; border: 1px solid #5A1A1A; border-radius: 12px; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8), 0 0 40px rgba(255, 8, 8, 0.2); animation: hsPop .25s ease both; overflow: hidden">
+            <div style="padding: 20px 22px; display: flex; gap: 14px">
+              <span style="width: 36px; height: 36px; border-radius: 8px; background: #2A0A0A; color: #FF4132; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 3l10 18H2z"></path><line x1="12" y1="10" x2="12" y2="14"></line><line x1="12" y1="17.5" x2="12" y2="17.5"></line></svg></span>
+              <div style="display: flex; flex-direction: column; gap: 8px">
+                <h2 id="cf-title" style="margin: 0; font-size: 17px; font-weight: 600">Enviar {{cur.method}} para produção?</h2>
+                <code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FFD2C8; background: #000000; border: 1px solid #2E1616; border-radius: 6px; padding: 8px 10px; word-break: break-all">{{resolved}}</code>
+                <span style="color: #E0B4AA">Esta requisição altera dados reais. Digite <strong style="color: #FFFFFF">producao</strong> para confirmar.</span>
+                <input aria-label="Digite producao para confirmar" placeholder="digite aqui" value="{{typed}}" onChange="{{onTyped}}" onInput="{{onTyped}}" autocomplete="off" spellcheck="false" style="height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; box-sizing: border-box; border-color: #B33A2E">
+              </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; background: #070303; border-top: 1px solid #2E1616">
+              <button onClick="{{cancel}}" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; height: 34px">Cancelar</button>
+              <button onClick="{{confirmSend}}" disabled="{{confirmBlocked}}" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Enviar para produção</button>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+</div>
+    </div>
+  </div>
+  <footer style="height: 26px; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #070303; border-top: 1px solid #2E1616; font-size: 11px; color: #E0B4AA; flex-shrink: 0; white-space: nowrap; overflow: hidden">
+    <span style="color: #3FB950">● 2 SSH conectados</span><span>1 túnel ativo</span><span>7 containers</span>
+    <a href="AtalhosRapidos.dc.html" style="margin-left: auto; color: #E0B4AA; text-decoration: none">Atalhos <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 4px; padding: 1px 6px; font-size: 11px; padding: 0 4px">Ctrl+K</kbd></a>
+    <a href="Sobre.dc.html" style="color: #E0B4AA; text-decoration: none">Hydra Shell 0.1</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { env: 'stg', sel: 'criar', tab: 'Body', confirm: false, sent: '', typed: '', envOpen: false, sending: true };
+  }
+  lines(v) {
+    const out = [];
+    const walk = (val, ind, key, last) => {
+      const pad = '  '.repeat(ind);
+      const k = key === null ? '' : JSON.stringify(key) + ': ';
+      const c = last ? '' : ',';
+      if (Array.isArray(val)) {
+        out.push({ pad, k, v: '[', vc: '#E0B4AA' });
+        val.forEach((x, i) => walk(x, ind + 1, null, i === val.length - 1));
+        out.push({ pad, k: '', v: ']' + c, vc: '#E0B4AA' });
+      } else if (val && typeof val === 'object') {
+        const ks = Object.keys(val);
+        out.push({ pad, k, v: '{', vc: '#E0B4AA' });
+        ks.forEach((kk, i) => walk(val[kk], ind + 1, kk, i === ks.length - 1));
+        out.push({ pad, k: '', v: '}' + c, vc: '#E0B4AA' });
+      } else {
+        const vc = typeof val === 'string' ? '#7EE787' : typeof val === 'number' ? '#79C0FF' : val === null ? '#A8857D' : '#D2A8FF';
+        out.push({ pad, k, v: JSON.stringify(val) + c, vc });
+      }
+    };
+    walk(v, 0, null, true);
+    return out;
+  }
+  go(msg) {
+    this.setState({ sending: true, sent: '' });
+    clearTimeout(this.t);
+    this.t = setTimeout(() => this.setState({ sending: false, sent: msg || '✓ enviada agora' }), 2200);
+  }
+  renderVals() {
+    const st = this.state;
+    const MC = { GET: '#3FB950', POST: '#E3B341', PUT: '#79C0FF', PATCH: '#D2A8FF', DELETE: '#FF4132' };
+    const V = (n) => '{' + '{' + n + '}' + '}';
+    const BASE = { dev: 'http://localhost:3000', stg: 'https://api.staging.loja.dev', prod: 'https://api.loja.com.br' };
+    const REQ = {
+      login: { col: 'pag', folder: 'Autenticação', name: 'Entrar', method: 'POST', path: '/v1/auth/login',
+        body: { usuario: 'admin', senha: V('senha') }, note: 'A variável senha vem do cofre do Hydra Shell.',
+        resp: { status: '200 OK', time: '184 ms', size: '412 B', json: { token: 'eyJhbGciOiJIUzI1NiJ9…', expira_em: 3600, usuario: { id: 1, nome: 'Admin' } } } },
+      listar: { col: 'pag', folder: 'Pedidos', name: 'Listar pedidos pagos', method: 'GET', path: '/v1/pedidos?status=pago&limite=2',
+        resp: { status: '200 OK', time: '96 ms', size: '1,2 KB', json: { total: 128, itens: [{ id: 91, cliente: 'Ana Souza', valor: 259.9, status: 'pago' }, { id: 90, cliente: 'Bruno Lima', valor: 89.5, status: 'pago' }] } } },
+      porId: { col: 'pag', folder: 'Pedidos', name: 'Pedido por ID', method: 'GET', path: '/v1/pedidos/91',
+        resp: { status: '200 OK', time: '41 ms', size: '640 B', json: { id: 91, cliente: 'Ana Souza', itens: [{ sku: 'CAM-001', descricao: 'Camiseta preta', qtd: 2 }], valor: 259.9, pago: true } } },
+      criar: { col: 'pag', folder: 'Pedidos', name: 'Criar pedido', method: 'POST', path: '/v1/pedidos',
+        body: { cliente_id: 77, itens: [{ sku: 'CAM-001', qtd: 1 }], cupom: null }, note: 'Corpo em JSON · Content-Type definido sozinho.',
+        resp: { status: '201 Created', time: '233 ms', size: '388 B', json: { id: 92, status: 'aguardando_pagamento', valor: 129.95 } } },
+      cancelar: { col: 'pag', folder: 'Pedidos', name: 'Cancelar pedido', method: 'DELETE', path: '/v1/pedidos/91',
+        resp: { status: '409 Conflict', time: '58 ms', size: '214 B', json: { erro: { codigo: 'PEDIDO_FATURADO', mensagem: 'Pedido já faturado não pode ser cancelado' }, pedido_id: 91 } } },
+      health: { col: 'pag', folder: 'Saúde', name: 'Health check', method: 'GET', path: '/health',
+        resp: { status: '200 OK', time: '12 ms', size: '48 B', json: { status: 'ok', versao: '0.2.0' } } },
+      metricas: { col: 'http', folder: '', name: 'Métricas do worker', method: 'GET', path: '/metrics.json',
+        resp: { status: '200 OK', time: '9 ms', size: '96 B', json: { cpu: 0.31, memoria_mb: 402, fila: 17 } } }
+    };
+    const order = [['head', 'API Pagamentos', 'Postman · 6'], ['folder', 'Autenticação'], 'login', ['folder', 'Pedidos'], 'listar', 'porId', 'criar', 'cancelar', ['folder', 'Saúde'], 'health', ['head', 'interno.http', '.http · 1'], 'metricas'];
+    const tree = order.map((o) => {
+      if (typeof o !== 'string') {
+        const top = o[0] === 'head';
+        return { isHead: true, isReq: false, label: o[1], meta: o[2] || '', headPad: top ? '10px 8px 4px' : '6px 8px 2px 10px',
+          headSize: top ? '12px' : '11px', headColor: top ? '#FFFFFF' : '#A8857D',
+          method: '', mcolor: '#A8857D', pressed: 'false', bg: 'transparent', line: 'none', pick: () => {} };
+      }
+      const r = REQ[o];
+      const on = st.sel === o;
+      return { isHead: false, isReq: true, meta: '', headPad: '0', headSize: '11px', headColor: '#A8857D', label: r.name, method: r.method, mcolor: MC[r.method], pressed: String(on),
+        bg: on ? '#1C0E0E' : 'transparent', line: on ? 'inset 2px 0 0 #FF0808' : 'none',
+        pick: () => this.setState({ sel: o, confirm: false, typed: '', sent: '', tab: REQ[o].body ? 'Body' : 'Headers' }) };
+    });
+    const cur = REQ[st.sel];
+    const isHttpFile = cur.col === 'http';
+    const base = isHttpFile ? 'http://localhost:9100' : (BASE[st.env] || V('base_url') + ' (sem valor)');
+    const mut = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(cur.method);
+    const prodWarn = st.env === 'prod' && mut && !isHttpFile;
+    const ENV = { dev: ['dev', '#3FB950', '1'], stg: ['staging', '#E3B341', '2'], prod: ['produção', '#FF4132', '3'], none: ['sem ambiente', '#A8857D', ''] };
+    const envs = ['dev', 'stg', 'prod'].map((id) => {
+      const on = st.env === id;
+      return { label: ENV[id][0], dot: ENV[id][1], key: ENV[id][2], meta: BASE[id] + ' · 5 variáveis', pressed: String(on), check: on ? '✓' : '',
+        bg: on ? '#1C0E0E' : 'transparent', color: id === 'prod' ? '#FF8A7A' : '#FFFFFF',
+        pick: () => this.setState({ env: id, confirm: false, sent: '', envOpen: false }) };
+    });
+    const ep = st.env === 'prod';
+    const envBtn = { label: ENV[st.env][0], dot: ENV[st.env][1], border: ep ? '#5A1A1A' : '#2E1616', bg: ep ? '#2A0A0A' : '#1C0E0E' };
+    const tabs = ['Body', 'Headers', 'Params', 'Auth'].map((t) => ({ label: t, sel: String(st.tab === t),
+      color: st.tab === t ? '#FFFFFF' : '#E0B4AA', line: st.tab === t ? 'inset 0 -2px 0 #FF0808' : 'none',
+      pick: () => this.setState({ tab: t }) }));
+    let kv = [];
+    let kvNote = '';
+    if (st.tab === 'Headers') {
+      kv = [{ k: 'Accept', v: 'application/json', vc: '#FFE4DE' }, { k: 'Authorization', v: 'Bearer ' + V('token') + ' · cofre', vc: '#FF8A7A' }, { k: 'X-Request-Id', v: V('$uuid'), vc: '#FF8A7A' }];
+      kvNote = 'Valores secretos vêm do cofre e nunca são salvos no arquivo da coleção.';
+    } else if (st.tab === 'Params') {
+      const q = cur.path.includes('?') ? cur.path.split('?')[1].split('&') : [];
+      kv = q.map((p) => { const [k, v] = p.split('='); return { k, v, vc: '#FFE4DE' }; });
+      kvNote = kv.length ? 'Editar aqui atualiza a URL.' : 'Esta requisição não tem parâmetros de URL.';
+    } else if (st.tab === 'Auth') {
+      kv = [{ k: 'Tipo', v: 'Bearer token', vc: '#FFE4DE' }, { k: 'Token', v: V('token') + ' · cofre', vc: '#FF8A7A' }];
+      kvNote = 'Herdado da pasta "API Pagamentos". Renovado ao rodar "Entrar".';
+    }
+    const tBody = st.tab === 'Body';
+    const resp = cur.resp;
+    const code = parseInt(resp.status, 10);
+    const ok = code < 300;
+    const confirmOk = (st.typed || '').trim() === 'producao';
+    const awaiting = !!st.confirm && !st.sending;
+    return {
+      envs, envBtn, tree, tabs, kv, kvNote,
+      envOpen: !!st.envOpen, envOpenStr: String(!!st.envOpen),
+      toggleEnv: () => this.setState({ envOpen: !st.envOpen }),
+      noEnv: () => this.setState({ env: 'none', envOpen: false, confirm: false, sent: '' }),
+      tBody, tKv: !tBody,
+      bodyLines: cur.body ? this.lines(cur.body) : [{ pad: '', k: '', v: 'Sem corpo (' + cur.method + ')', vc: '#A8857D' }],
+      bodyNote: cur.note || '',
+      cur: { name: cur.name, method: cur.method, mcolor: MC[cur.method], path: cur.path, varPart: isHttpFile ? 'http://localhost:9100' : V('base_url') },
+      resolved: base + cur.path,
+      viaDefault: st.env === 'prod' ? 'Pelo SSH: prod-api-01 (padrão do ambiente)' : 'Direto deste computador',
+      prodWarn,
+      sendLabel: prodWarn ? 'Enviar…' : 'Enviar',
+      send: () => { if (prodWarn) { this.setState({ confirm: true, typed: '' }); } else { this.go(); } },
+      sending: !!st.sending, notSending: !st.sending,
+      awaiting, hasResp: !st.sending && !awaiting, respPending: !!st.sending || awaiting,
+      pendingMsg: st.sending ? 'enviando…' : 'aguardando confirmação',
+      viaShort: st.env === 'prod' ? 'via SSH' : 'direto',
+      cancelSend: () => { clearTimeout(this.t); this.setState({ sending: false, sent: '✕ cancelada' }); },
+      cancel: () => this.setState({ confirm: false, typed: '' }),
+      typed: st.typed || '',
+      onTyped: (e) => this.setState({ typed: e.target.value }),
+      confirmBlocked: !confirmOk,
+      confirmSend: () => { if (!confirmOk) return; this.setState({ confirm: false, typed: '' }); this.go('✓ enviada para produção'); },
+      confirm: !!st.confirm,
+      sentMsg: st.sent,
+      resp: { status: resp.status, time: resp.time, size: resp.size,
+        sbg: ok ? '#0E2016' : code < 500 ? '#2A0A0A' : '#2A0A0A', scolor: ok ? '#3FB950' : '#FF8A7A' },
+      respLines: this.lines(resp.json)
+    };
+  }
+}
+</script>
+</body>
+</html>

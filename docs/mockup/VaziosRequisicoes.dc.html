@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · vazios e espera: requisições e busca</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+pre{margin:0}
+@keyframes hsFadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes hsFade{from{opacity:0}to{opacity:1}}
+@keyframes hsPop{0%{opacity:0;transform:scale(.86)}70%{opacity:1;transform:scale(1.03)}100%{opacity:1;transform:none}}
+@keyframes hsType{from{max-width:0}to{max-width:60ch}}
+@keyframes hsBlink{50%{opacity:0}}
+@keyframes hsGlow{0%,100%{filter:drop-shadow(0 0 10px rgba(255,8,8,.35))}50%{filter:drop-shadow(0 0 34px rgba(255,8,8,.8))}}
+@keyframes hsPulse{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.7;transform:scale(1.08)}}
+@keyframes hsBar{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes hsDraw{from{stroke-dashoffset:120}to{stroke-dashoffset:0}}
+@keyframes hsSpin{to{transform:rotate(360deg)}}
+@keyframes hsScan{from{background-position:0 0}to{background-position:0 48px}}
+@keyframes hsFlow{to{stroke-dashoffset:-24}}
+@media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important}}
+
+html,body{overflow-x:clip}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 20px; font-weight: 600">Estados vazios e de espera · Requisições e busca</h1>
+    <span style="color: #A8857D">Primeira vez, carregando e sem resultado. Sempre com um próximo passo claro.</span>
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px">
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.05s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nenhuma coleção ainda</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Importe do Postman, do Insomnia, um arquivo .http ou cole um curl. Ou comece do zero.</p>
+      <span style="font-size: 12px; color: #A8857D">Achamos <code style="font-family: 'JetBrains Mono', monospace">api.http</code> na pasta deste projeto. <a href="#">Abrir</a></span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="ImportarColecao.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Importar coleção</a><a href="RequisicaoEditar.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Nova requisição</a></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.15s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5M12 7v5l3 2"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nada enviado ainda</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Cada requisição que você enviar aparece aqui com status e tempo, para reenviar ou comparar duas respostas.</p>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="Requisicoes.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Ir para Requisições</a></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.25s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nenhuma variável neste ambiente</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Crie variáveis como <code style="font-family: 'JetBrains Mono', monospace; color: #FF8A7A">&#123;&#123;base_url&#125;&#125;</code> para trocar de dev para produção sem editar cada requisição.</p>
+      
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><a href="Ambientes.dc.html" style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">Adicionar variável</a><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Copiar de staging</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.35s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><path d="M12 5v14M5 12l7 7 7-7"></path></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Ligar a busca inteligente</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Para buscar por significado, o app baixa um modelo que roda no seu computador. Nada sai daqui.</p>
+      <div style="width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 6px"><div style="height: 6px; background: #1C0E0E; border-radius: 3px; overflow: hidden"><div style="height: 100%; width: 38%; background: #FF0808; animation: hsBar 2.4s ease both"></div></div><span style="font-size: 12px; color: #A8857D; line-height: 1.45">multilingual-e5-small: 45 de 118 MB, baixado uma vez</span></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 34px; padding: 0 16px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Baixar e ligar</button><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Usar só busca por palavra</button></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.45s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><span style="width: 30px; height: 30px; border-radius: 50%; border: 3px solid #2E1616; border-top-color: #FF0808; animation: hsSpin .9s linear infinite"></span></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Indexando…</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">A busca já funciona com o que foi indexado. O resto entra em segundo plano, sem travar o app.</p>
+      <div style="width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 6px"><div style="height: 6px; background: #1C0E0E; border-radius: 3px; overflow: hidden"><div style="height: 100%; width: 64%; background: #7A3A34; animation: hsBar 3s ease both"></div></div><span style="font-size: 12px; color: #A8857D; line-height: 1.45">8.020 de 12.480 itens. Histórico e logs prontos, respostas HTTP em andamento…</span></div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Pausar</button><a href="ConfigDados.dc.html" style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; text-decoration: none">O que está sendo indexado</a></div>
+    </section>
+    <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 32px 26px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; animation: hsFadeUp .5s ease 0.55s both">
+      <div style="width: 72px; height: 72px; border-radius: 50%; background: #110909; border: 1px dashed #5A2A2A; display: flex; align-items: center; justify-content: center; color: #FF4132"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; "><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg></div>
+      <h2 style="margin: 0; font-size: 17px; font-weight: 600">Nada encontrado para "erro 418 no checkout"</h2>
+      <p style="margin: 0; color: #E0B4AA; line-height: 1.55; max-width: 380px">Nem por significado apareceu algo parecido nos últimos 90 dias.</p>
+      <span style="font-size: 12px; color: #A8857D">Filtros ativos: só Logs · prod-api-01 <button type="button" style="background: none; border: none; padding: 0 2px; min-height: 24px; display: inline-flex; align-items: center; vertical-align: middle; color: #FF4132; font: inherit; text-decoration: underline; cursor: pointer">limpar</button></span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px"><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Incluir toda a saída dos terminais</button><button style="height: 32px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap">Buscar em todas as datas</button></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

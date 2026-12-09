@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · nova conexão SSH</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button,input,select{font:inherit}
+button{cursor:pointer}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 760px; max-height: 100vh; box-sizing: border-box; background: #110909; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; border: 1px solid #2E1616">
+
+  <header style="display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/ad166ae1d19fe6a4b5819da2cc13c0e1" alt="" style="height: 40px; width: auto; display: block; flex-shrink: 0">
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 600">Nova conexão SSH</h1>
+      <p style="margin: 0; color: #A8857D; font-size: 12px">Salva no cofre local criptografado. Senhas nunca ficam em texto puro.</p>
+    </div>
+    <a href="ConfigSSH.dc.html" style="font-size: 12px; white-space: nowrap">Importar do ~/.ssh/config</a>
+    <a href="MainC.dc.html" aria-label="Fechar" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA; border-radius: 6px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="flex: 1; min-height: 0; padding: 16px 24px; display: flex; flex-direction: column; gap: 16px; overflow-y: auto">
+
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px">
+      <h2 style="grid-column: 1 / -1; margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Identificação</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="nome" style="color: #E0B4AA; font-size: 12px">Nome</label>
+        <input id="nome" value="prod-db-01" style="height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="grupo" style="color: #E0B4AA; font-size: 12px">Grupo</label>
+        <select id="grupo" style="height: 36px; padding: 0 8px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px"><option>Produção</option><option>Staging</option><option>Pessoal</option></select>
+      </div>
+    </section>
+
+    <section style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px">
+      <img src="/_blob/b87942ffb644278029783b1fe73eace4" alt="" style="width: 22px; height: 22px">
+      <span style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+        <span style="font-weight: 500">Ícone: automático</span>
+        <span style="font-size: 12px; color: #A8857D">Última detecção: Debian 12. Atualiza a cada conexão.</span>
+      </span>
+      <a href="PersonalizarSessao.dc.html" style="font-size: 12px">Alterar ícone e cor…</a>
+    </section>
+
+    <section style="display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 2fr); gap: 14px 16px">
+      <h2 style="grid-column: 1 / -1; margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Servidor</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="host" style="color: #E0B4AA; font-size: 12px">Host ou IP</label>
+        <input id="host" value="10.0.3.20" style="height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="porta" style="color: #E0B4AA; font-size: 12px">Porta</label>
+        <input id="porta" value="22" style="height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="usuario" style="color: #E0B4AA; font-size: 12px">Usuário</label>
+        <input id="usuario" value="deploy" style="height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 12px">
+      <h2 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Autenticação</h2>
+      <div role="radiogroup" aria-label="Método de autenticação" style="display: flex; gap: 4px; padding: 4px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; width: fit-content">
+        <button role="radio" aria-checked="false" style="height: 32px; padding: 0 14px; background: transparent; color: #E0B4AA; border: none; border-radius: 6px">Senha</button>
+        <button role="radio" aria-checked="true" style="height: 32px; padding: 0 14px; background: #2B1414; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 500">Chave privada</button>
+        <button role="radio" aria-checked="false" style="height: 32px; padding: 0 14px; background: transparent; color: #E0B4AA; border: none; border-radius: 6px">Agente SSH</button>
+        <button role="radio" aria-checked="false" style="height: 32px; padding: 0 14px; background: transparent; color: #E0B4AA; border: none; border-radius: 6px">Certificado</button>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="chave" style="color: #E0B4AA; font-size: 12px">Chave</label>
+        <div style="display: flex; gap: 8px">
+          <input id="chave" value="~/.ssh/id_ed25519" style="flex: 1; height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+          <button style="height: 36px; padding: 0 14px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Procurar…</button>
+          <button style="height: 36px; padding: 0 14px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Gerar nova</button>
+        </div>
+        <span style="display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12px; color: #A8857D"><span>Tipo <span style="color: #E0B4AA">ED25519</span></span><span>Fingerprint <span style="color: #E0B4AA; font-family: 'JetBrains Mono', monospace">SHA256:q3Vx…9fKc</span></span><span>Passphrase guardada no chaveiro do sistema</span></span>
+      </div>
+    </section>
+
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px">
+      <h2 style="grid-column: 1 / -1; margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Rede</h2>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="jump" style="color: #E0B4AA; font-size: 12px">Jump host (ProxyJump)</label>
+        <select id="jump" style="height: 36px; padding: 0 8px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px"><option>bastion-01</option><option>Nenhum</option></select>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="keepalive" style="color: #E0B4AA; font-size: 12px">Keepalive (segundos)</label>
+        <input id="keepalive" value="30" style="height: 36px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+      </div>
+      <div style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span style="color: #E0B4AA; font-size: 12px">Túneis (port forwarding)</span>
+          <a href="Tuneis.dc.html" style="height: 28px; padding: 0 10px; display: flex; align-items: center; box-sizing: border-box; background: transparent; color: #FF4132; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px; text-decoration: none">+ Adicionar túnel</a>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #FFE4DE">
+          <span style="font-family: Inter, sans-serif; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #1C0E0E; color: #E0B4AA">Local</span>
+          localhost:5432 → 127.0.0.1:5432
+          <span style="margin-left: auto; font-family: Inter, sans-serif; font-size: 12px; color: #A8857D">abrir ao conectar</span>
+        </div>
+      </div>
+    </section>
+
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Ao conectar</h2>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="checkbox" checked="" style="width: 16px; height: 16px; accent-color: {{accent}}"> Abrir painel SFTP ao lado</label>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="checkbox" checked="" style="width: 16px; height: 16px; accent-color: {{accent}}"> Reconectar automaticamente se cair</label>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="checkbox" style="width: 16px; height: 16px; accent-color: {{accent}}"> Gravar sessão (asciinema)</label>
+    </section>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid #2E1616; background: #0B0606; flex-shrink: 0">
+    <button style="height: 40px; padding: 0 14px; background: transparent; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Testar conexão</button>
+    <span style="font-size: 12px; color: #3FB950">● host alcançável · fingerprint confere</span>
+    <a href="MainC.dc.html" style="margin-left: auto; height: 40px; padding: 0 16px; display: flex; align-items: center; color: #FFE4DE; text-decoration: none; border-radius: 6px">Cancelar</a>
+    <a href="MainC.dc.html" style="height: 40px; padding: 0 18px; display: flex; align-items: center; background: #D90000; color: #FFFFFF; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); font-weight: 600; text-decoration: none; border-radius: 6px">Salvar e conectar</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF0808","options":["#FF0808","#FF4132","#D90000","#FFD2C8"]},"$preview":{"width":760,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#FF0808' };
+  }
+}
+</script>
+</body>
+</html>

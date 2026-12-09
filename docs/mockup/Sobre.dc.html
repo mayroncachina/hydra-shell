@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · sobre</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+
+html,body{overflow-x:clip}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+</style>
+</helmet>
+<div style="width: 720px; height: 900px; box-sizing: border-box; background: #110909; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; border: 1px solid #2E1616">
+
+  <header style="display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #2E1616">
+    <h1 style="margin: 0; flex: 1; font-size: 15px; font-weight: 600">Sobre o Hydra Shell</h1>
+    <a href="MainC.dc.html" aria-label="Fechar" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA; border-radius: 6px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="flex: 1; padding: 22px 28px; display: flex; flex-direction: column; gap: 20px; overflow: hidden">
+    <img src="/_blob/ae3f124e57092bd375cc10bd4d73cb9e" alt="Hydra Shell" style="width: 100%; height: auto; display: block">
+
+    <section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 24px; padding: 16px; background: #000000; border: 1px solid #2E1616; border-radius: 8px">
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Versão</span><span style="font-family: 'JetBrains Mono', monospace">0.1.0 · canal estável</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Sistema</span><span style="font-family: 'JetBrains Mono', monospace">Windows 11 · x86_64</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Base</span><span style="font-family: 'JetBrains Mono', monospace">Tauri 2 · Rust</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Motor de interface</span><span style="font-family: 'JetBrains Mono', monospace">WebView2</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Configuração</span><span style="font-family: 'JetBrains Mono', monospace">%APPDATA%\HydraShell</span></div>
+      <div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11px; color: #A8857D">Licença</span><span style="font-family: 'JetBrains Mono', monospace">[A DEFINIR]</span></div>
+    </section>
+
+    <section style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+      <button style="height: 36px; padding: 0 14px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35)">Verificar atualizações</button>
+      <span style="color: #3FB950; font-size: 12px">● Você está na versão mais recente</span>
+      <button style="margin-left: auto; height: 36px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Copiar informações de diagnóstico</button>
+    </section>
+
+    <nav aria-label="Links" style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px">
+      <a href="#notas">Notas da versão</a>
+      <a href="#site">Site [URL]</a>
+      <a href="#codigo">Código-fonte [URL]</a>
+      <a href="#bug">Relatar um problema</a>
+      <a href="AtalhosRapidos.dc.html">Atalhos de teclado (Ctrl+K)</a>
+    </nav>
+
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <h2 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Feito com</h2>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; font-size: 12px; color: #E0B4AA">
+        <span style="display: flex; gap: 8px; min-width: 0"><span>Tauri</span><span style="color: #A8857D">MIT / Apache-2.0</span></span>
+        <span style="display: flex; gap: 8px; min-width: 0"><span>xterm.js</span><span style="color: #A8857D">MIT</span></span>
+        <span style="display: flex; gap: 8px; min-width: 0"><span>russh</span><span style="color: #A8857D">Apache-2.0</span></span>
+        <span style="display: flex; gap: 8px; min-width: 0"><span>portable-pty</span><span style="color: #A8857D">MIT</span></span>
+        <span style="display: flex; gap: 8px; min-width: 0"><span>Simple Icons (ícones de sistemas)</span><span style="color: #A8857D">CC0</span></span>
+        <span style="display: flex; gap: 8px; min-width: 0"><span>JetBrains Mono e Inter</span><span style="color: #A8857D">OFL</span></span>
+      </div>
+      <p style="margin: 4px 0 0; font-size: 12px; color: #A8857D">Logos de sistemas operacionais pertencem aos seus donos e aparecem só para identificar o sistema.</p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

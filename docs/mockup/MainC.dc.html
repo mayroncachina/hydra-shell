@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · janela principal (oficial)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button{font:inherit;cursor:pointer}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; box-sizing: border-box">
+
+  <!-- Linha 1: logo, busca central, janela -->
+  <header style="height: 40px; display: flex; align-items: center; gap: 12px; padding-left: 14px; background: #070303; flex-shrink: 0">
+    <img src="/_blob/d08f8328772f09a754e72daddb343e4d" alt="Hydra Shell" style="height: 20px; width: auto">
+    <div style="flex: 1; display: flex; justify-content: center">
+      <a href="AtalhosRapidos.dc.html" style="width: min(520px, 100%); height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: #110909; border: 1px solid #2E1616; border-radius: 6px; color: #A8857D; text-decoration: none; box-sizing: border-box">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+        <span style="flex: 1">Buscar host, comando, container ou atalho…</span>
+        <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 4px; padding: 0 5px">Ctrl+K</kbd>
+      </a>
+    </div>
+    <div style="display: flex">
+      <button aria-label="Minimizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="4" y1="12" x2="20" y2="12"></line></svg></button>
+      <button aria-label="Maximizar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16"></rect></svg></button>
+      <button aria-label="Fechar" style="width: 44px; height: 40px; background: transparent; border: none; color: #E0B4AA; display: flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button>
+    </div>
+  </header>
+
+  <!-- Linha 2: abas com grupos -->
+  <nav aria-label="Abas" style="height: 38px; display: flex; align-items: flex-end; gap: 2px; padding: 0 8px 0 60px; background: #070303; border-bottom: 1px solid #2E1616; overflow-x: auto; flex-shrink: 0">
+    <span style="align-self: center; height: 20px; padding: 0 8px; margin-right: 2px; border-radius: 10px; background: #3A0A0A; color: #FF8A7A; font-size: 11px; font-weight: 600; display: flex; align-items: center">Produção</span>
+    <div style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-bottom: none; border-radius: 8px 8px 0 0; box-shadow: inset 0 2px 0 #FF0808, 0 -4px 14px -6px #FF0808; white-space: nowrap">
+      <span style="position: relative; display: inline-flex"><img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="Ubuntu" style="width: 15px; height: 15px"><span style="position: absolute; right: -3px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: #3FB950; border: 2px solid #000000"></span></span>
+      deploy@prod-api-01
+      <span style="color: #E3B341; font-size: 11px" title="Comando rodando"><svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"></polygon></svg></span>
+      <a href="PersonalizarSessao.dc.html" aria-label="Renomear e trocar ícone da sessão" style="width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; color: #E0B4AA"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></svg></a>
+    </div>
+    <button style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: transparent; color: #E0B4AA; border: none; border-radius: 8px 8px 0 0; box-shadow: inset 0 2px 0 #3A0A0A; white-space: nowrap">
+      <img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="Docker" style="width: 15px; height: 15px">api-web-1
+    </button>
+    <span style="align-self: center; height: 20px; padding: 0 8px; margin: 0 2px 0 10px; border-radius: 10px; background: #1C0E0E; color: #E0B4AA; font-size: 11px; font-weight: 600; display: flex; align-items: center">Local</span>
+    <button style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: transparent; color: #E0B4AA; border: none; border-radius: 8px 8px 0 0; white-space: nowrap">
+      <img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="Windows" style="width: 15px; height: 15px">PowerShell<span style="color: #3FB950; font-size: 11px" title="Último comando ok">✓</span>
+    </button>
+    <button style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: transparent; color: #E0B4AA; border: none; border-radius: 8px 8px 0 0; white-space: nowrap">
+      <img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="Ubuntu" style="width: 15px; height: 15px">Ubuntu (WSL)
+    </button>
+    <span style="align-self: center; height: 20px; padding: 0 8px; margin: 0 2px 0 10px; border-radius: 10px; background: #1C0E0E; color: #E0B4AA; font-size: 11px; font-weight: 600; display: flex; align-items: center">Pessoal</span>
+    <button style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; background: transparent; color: #E0B4AA; border: none; border-radius: 8px 8px 0 0; white-space: nowrap">
+      <span style="position: relative; display: inline-flex"><img src="/_blob/b87942ffb644278029783b1fe73eace4" alt="Debian" style="width: 15px; height: 15px"><span style="position: absolute; right: -3px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: #E3B341; border: 2px solid #070303"></span></span>root@vps-hetzner
+    </button>
+    <button aria-label="Nova aba" style="width: 30px; height: 30px; margin: 0 0 2px 6px; display: flex; align-items: center; justify-content: center; background: transparent; color: #E0B4AA; border: none; border-radius: 6px">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+    </button>
+  </nav>
+
+  <div style="display: flex; flex: 1 1 auto; min-height: 0">
+
+    <!-- Trilho -->
+    <nav aria-label="Áreas" style="width: 52px; flex-shrink: 0; background: #070303; border-right: 1px solid #2E1616; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0">
+      <a href="#conexoes" aria-label="Conexões" aria-current="page" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #1C0E0E; color: #FFFFFF; box-shadow: inset 2px 0 0 {{accent}}">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01"></path></svg>
+      </a>
+      <a href="Containers.dc.html" aria-label="Containers (7)" style="position: relative; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px">
+        <img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 20px; height: 20px; opacity: 0.85">
+        <span style="position: absolute; top: 5px; right: 4px; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #2B1414; color: #FFE4DE; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center">7</span>
+      </a>
+      <a href="Tuneis.dc.html" aria-label="Túneis (1 ativo)" style="position: relative; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10l-3-3M17 17H7l3 3"></path></svg>
+        <span style="position: absolute; top: 5px; right: 4px; min-width: 14px; height: 14px; border-radius: 7px; background: #3FB950; color: #000000; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center">1</span>
+      </a>
+      <a href="SFTP.dc.html" aria-label="Arquivos (SFTP)" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      </a>
+      <a href="Requisicoes.dc.html" aria-label="Requisições HTTP" title="Requisições HTTP" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+      </a>
+      <a href="BuscaInteligente.dc.html" aria-label="Busca inteligente" title="Busca inteligente" style="width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"></path></svg>
+      </a>
+      <a href="ConfigAparencia.dc.html" aria-label="Configurações" style="margin-top: auto; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: #E0B4AA">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"></path></svg>
+      </a>
+    </nav>
+
+    <!-- Painel lateral: Conexões -->
+    <aside style="width: 260px; flex-shrink: 0; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; min-height: 0">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 12px 12px 6px">
+        <h2 style="margin: 0; flex: 1; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Conexões</h2>
+        <a href="NovaConexao.dc.html" aria-label="Nova conexão" style="width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; background: #1C0E0E; color: #FFFFFF; border: 1px solid #2E1616; border-radius: 6px">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        </a>
+      </div>
+      <div style="padding: 0 12px 8px">
+        <input aria-label="Filtrar hosts" placeholder="Filtrar…" style="width: 100%; box-sizing: border-box; height: 30px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit">
+      </div>
+
+      <div style="flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px; display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+          <button onClick="{{g.toggle}}" aria-expanded="{{g.open}}" style="display: flex; align-items: center; gap: 6px; width: 100%; padding: 8px 6px 5px; background: transparent; border: none; color: {{g.color}}; font-size: 12px; font-weight: 500; text-align: left">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true" style="{{g.chev}}"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            <span style="flex: 1">{{g.name}}</span><span style="font-size: 11px; color: #A8857D">{{g.count}}</span>
+          </button>
+          <sc-if value="{{g.open}}" hint-placeholder-val="{{ true }}">
+            <sc-for list="{{g.hosts}}" as="h" hint-placeholder-count="2">
+              <button style="display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 20px; background: {{h.bg}}; color: #FFE4DE; border: none; border-radius: 6px; text-align: left">
+                <span style="position: relative; display: inline-flex"><img src="{{h.icon}}" alt="{{h.os}}" style="width: 15px; height: 15px"><span style="position: absolute; right: -3px; bottom: -2px; width: 7px; height: 7px; border-radius: 50%; background: {{h.dot}}; border: 2px solid #0B0606; box-sizing: content-box; display: {{h.dotShow}}"></span></span>
+                <span style="flex: 1">{{h.name}}</span>
+                <span style="font-size: 11px; color: #A8857D">{{h.meta}}</span>
+              </button>
+            </sc-for>
+          </sc-if>
+        </sc-for>
+      </div>
+
+      <div style="padding: 12px; border-top: 1px solid #2E1616; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Recentes</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <a href="ConexaoRapida.dc.html" style="display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; background: #000000; border: 1px solid #2E1616; border-radius: 13px; color: #FFE4DE; text-decoration: none; font-size: 12px"><img src="/_blob/b87942ffb644278029783b1fe73eace4" alt="" style="width: 12px; height: 12px">prod-db-01</a>
+          <a href="ConexaoRapida.dc.html" style="display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; background: #000000; border: 1px solid #2E1616; border-radius: 13px; color: #FFE4DE; text-decoration: none; font-size: 12px"><img src="/_blob/a38076260a524e6428df88fbebd932c9" alt="" style="width: 12px; height: 12px">win-build-01</a>
+          <a href="ConexaoRapida.dc.html" style="display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; background: #000000; border: 1px solid #2E1616; border-radius: 13px; color: #FFE4DE; text-decoration: none; font-size: 12px"><img src="/_blob/5ac3dd05fa41c609e90e616cea84fe38" alt="" style="width: 12px; height: 12px">macbook-dev</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Painéis: terminal clássico com marcas na margem -->
+    <main style="flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1px; background: #2E1616">
+
+      <section aria-label="Painel SSH" style="background: #000000; display: flex; flex-direction: column; min-width: 0">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-bottom: 1px solid #2E1616; font-size: 12px; color: #E0B4AA; box-shadow: inset 0 -2px 0 {{accent}}">
+          <span style="color: #FFFFFF; font-weight: 500">deploy@prod-api-01</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">~/apps/api</span>
+          <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #1C0E0E"><img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="" style="width: 11px; height: 11px">Ubuntu 24.04</span>
+          <span style="margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #12261E; color: #3FB950">23 ms</span>
+        </div>
+        <div style="flex: 1; padding: 12px 14px 12px 4px; font-family: 'JetBrains Mono', monospace; font-size: {{fontSize}}px; line-height: 1.6; color: #FFE4DE; overflow: hidden; display: flex; flex-direction: column">
+          <div style="display: flex; gap: 8px"><span aria-label="ok" style="width: 14px; text-align: center; color: #3FB950">✓</span><span><span style="color: #7EE787">deploy@prod-api-01</span>:<span style="color: #79C0FF">~/apps/api</span>$ systemctl status api --no-pager</span></div>
+          <div style="padding-left: 22px; white-space: pre-wrap"><span style="color: #3FB950">●</span> api.service - API HTTP
+     Active: <span style="color: #3FB950">active (running)</span> desde 08:01
+     Memory: 182.4M</div>
+          <div style="display: flex; gap: 8px; margin: 4px 0 0 -4px; padding: 4px 0 0 4px; background: #160606; box-shadow: inset 2px 0 0 #FF4132"><span aria-label="erro" style="width: 14px; text-align: center; color: #FF4132">✕</span><span style="flex: 1"><span style="color: #7EE787">deploy@prod-api-01</span>:<span style="color: #79C0FF">~/apps/api</span>$ curl -fsS localhost:3000/v1/pagamentos/ping</span></div>
+          <div style="margin-left: -4px; padding: 6px 8px 6px 26px; color: #FF8A7A; background: #160606; box-shadow: inset 2px 0 0 #FF4132">curl: (28) Operation timed out after 5000 milliseconds</div>
+          <div style="display: flex; align-items: center; gap: 6px; margin-left: -4px; padding: 4px 0 6px 26px; background: #160606; box-shadow: inset 2px 0 0 #FF4132; font-family: Inter, sans-serif; font-size: 11px">
+            <span style="color: #FF8A7A">código 28 · 5,0 s</span>
+            <button style="height: 24px; padding: 0 8px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 4px">Repetir</button>
+            <button style="height: 24px; padding: 0 8px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 4px">Copiar saída</button>
+            <button style="height: 24px; padding: 0 8px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 4px">Explicar erro</button>
+          </div>
+          <div style="display: flex; gap: 8px; margin-top: 4px"><span aria-label="rodando" style="width: 14px; text-align: center; color: #E3B341"><svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true" style="flex-shrink: 0"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor"></polygon></svg></span><span><span style="color: #7EE787">deploy@prod-api-01</span>:<span style="color: #79C0FF">~/apps/api</span>$ tail -f logs/app.log</span></div>
+          <div style="padding-left: 22px; white-space: pre-wrap"><span style="color: #A8857D">09:14:05</span> <span style="color: #79C0FF">INFO </span> POST /v1/pedidos     201  41ms
+<span style="color: #A8857D">09:14:07</span> <span style="color: #E3B341">WARN </span> cache miss: usuario:8812
+<span style="color: #A8857D">09:14:12</span> <span style="color: #FF7B72">ERROR</span> timeout em pagamentos
+<span style="color: #A8857D">09:14:13</span> <span style="color: #79C0FF">INFO </span> GET  /v1/pedidos/91  200  12ms
+<span style="background: #FFE4DE; color: #000000"> </span></div>
+        </div>
+      </section>
+
+      <section aria-label="Painel local" style="background: #000000; display: flex; flex-direction: column; min-width: 0">
+        <div style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-bottom: 1px solid #2E1616; font-size: 12px; color: #E0B4AA">
+          <span style="color: #FFFFFF; font-weight: 500">PowerShell 7</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px">C:\projetos\hydra-shell</span>
+          <span style="margin-left: auto; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #1C0E0E">main ↑2</span>
+        </div>
+        <div style="flex: 1; padding: 12px 14px 12px 4px; font-family: 'JetBrains Mono', monospace; font-size: {{fontSize}}px; line-height: 1.6; color: #FFE4DE; overflow: hidden; display: flex; flex-direction: column">
+          <div style="display: flex; gap: 8px"><span aria-label="ok" style="width: 14px; text-align: center; color: #3FB950">✓</span><span><span style="color: #79C0FF">PS</span> C:\projetos\hydra-shell&gt; cargo tauri dev <span style="color: #9A7B75">· 6,4 s</span></span></div>
+          <div style="padding-left: 22px; white-space: pre-wrap"><span style="color: #7EE787">   Compiling</span> russh v0.45.0
+<span style="color: #7EE787">   Compiling</span> hydra-shell v0.1.0
+<span style="color: #7EE787">    Finished</span> dev [unoptimized] in 6.42s</div>
+          <div style="display: flex; gap: 8px; margin-top: 4px"><span aria-label="ok" style="width: 14px; text-align: center; color: #3FB950">✓</span><span><span style="color: #79C0FF">PS</span> C:\projetos\hydra-shell&gt; git status -sb</span></div>
+          <div style="padding-left: 22px; white-space: pre-wrap"><span style="color: #7EE787">## main...origin/main</span> [ahead 2]
+ <span style="color: #FF7B72">M</span> src-tauri/src/ssh.rs
+<span style="color: #7EE787">??</span> src/components/TabGroups.tsx</div>
+          <div style="display: flex; gap: 8px; margin-top: 4px"><span style="width: 14px"></span><span><span style="color: #79C0FF">PS</span> C:\projetos\hydra-shell&gt; git push<span style="color: #9A7B75"> origin main</span><span style="background: #FFE4DE; color: #000000"> </span><span style="color: #9A7B75; font-family: Inter, sans-serif; font-size: 11px; white-space: nowrap">  ← Tab completa</span></span></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer style="height: 26px; display: flex; align-items: center; gap: 16px; padding: 0 12px; background: #070303; border-top: 1px solid #2E1616; font-size: 11px; color: #E0B4AA; flex-shrink: 0; white-space: nowrap; overflow-x: auto">
+    <span style="color: #3FB950">● 2 SSH conectados</span>
+    <span>deploy@prod-api-01</span>
+    <span>Latência 23 ms</span>
+    <span>UTF-8</span>
+    <span>1 túnel ativo</span>
+    <span>7 containers</span>
+    <a href="AtalhosRapidos.dc.html" style="margin-left: auto; color: #E0B4AA; text-decoration: none">Atalhos <kbd style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFFFFF; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 3px; padding: 0 4px">Ctrl+K</kbd></a>
+    <a href="Sobre.dc.html" style="color: #E0B4AA; text-decoration: none">Hydra Shell 0.1</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF0808","options":["#FF0808","#FF4132","#D90000","#FFD2C8"]},"fontSize":{"editor":"range","default":13,"min":11,"max":16,"step":1,"unit":"px"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { open: { prod: true, stg: false, pes: true, perfis: false } };
+  }
+  renderVals() {
+    const U = '/_blob/58d9deed9102362d407d3f28bc9a1c23';
+    const D = '/_blob/b87942ffb644278029783b1fe73eace4';
+    const A = '/_blob/acba68d02013bdd6a16184a64992a1ec';
+    const F = '/_blob/92fb81f62a48fce1cc1bfb6ee364cea4';
+    const W = '/_blob/a38076260a524e6428df88fbebd932c9';
+    const R = '/_blob/8307e252b051303e012ba31f886afefc';
+    const M = '/_blob/5ac3dd05fa41c609e90e616cea84fe38';
+    const defs = [
+      ['prod', 'Produção', '#FF8A7A', [['prod-api-01', U, 'Ubuntu', 'ok', '23ms', true], ['prod-db-01', D, 'Debian', '', 'via bastion'], ['bastion-01', A, 'Alpine', '', '']]],
+      ['stg', 'Staging', '#E0B4AA', [['stg-web-01', F, 'Fedora', '', ''], ['win-build-01', W, 'Windows', '', 'OpenSSH']]],
+      ['pes', 'Pessoal', '#E0B4AA', [['vps-hetzner', D, 'Debian', 'warn', ''], ['raspberry-pi', R, 'Raspberry Pi OS', '', 'serial'], ['macbook-dev', M, 'macOS', '', '']]],
+      ['perfis', 'Perfis locais', '#E0B4AA', [['PowerShell 7', W, 'Windows', '', 'padrão'], ['Prompt de Comando', W, 'Windows', '', ''], ['Ubuntu (WSL)', U, 'Ubuntu', '', '']]]
+    ];
+    const st = this.state;
+    const groups = defs.map(([id, name, color, hosts]) => {
+      const open = !!st.open[id];
+      return {
+        name, color, open,
+        count: String(hosts.length),
+        chev: open ? 'transform: rotate(0deg)' : 'transform: rotate(-90deg)',
+        toggle: () => this.setState({ open: { ...this.state.open, [id]: !this.state.open[id] } }),
+        hosts: hosts.map(([hname, icon, os, status, meta, sel]) => ({
+          name: hname, icon, os, meta,
+          bg: sel ? '#1C0E0E' : 'transparent',
+          dot: status === 'ok' ? '#3FB950' : status === 'warn' ? '#E3B341' : 'transparent',
+          dotShow: status ? 'block' : 'none'
+        }))
+      };
+    });
+    return {
+      accent: this.props.accent ?? '#FF0808',
+      fontSize: this.props.fontSize ?? 13,
+      groups
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: dados e busca</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Dados e busca</h1>
+          <p style="margin: 0; color: #A8857D">Banco embutido no app (sem instalar nada) que guarda e indexa histórico, logs e respostas para a busca inteligente.</p>
+        </div>
+
+      </div>
+      <section aria-labelledby="dx-uso" style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap">
+          <h2 id="dx-uso" style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Uso do banco local</h2>
+          <span style="font-size: 20px; font-weight: 600">84 MB <span style="font-size: 13px; font-weight: 400; color: #A8857D">de 1 GB (8 %)</span></span>
+          <span style="margin-left: auto; font-size: 12px; color: #A8857D; display: flex; flex-wrap: wrap; gap: 4px 14px"><code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">hydra.db</code><span>Itens <span style="color: #E0B4AA">12.480</span></span><span>Vetores <span style="color: #E0B4AA">31.902</span></span><span>Atualizado há 1 min</span></span>
+        </div>
+        <div role="img" aria-label="84 MB usados de 1 GB: vetores 38 MB, histórico 18 MB, respostas HTTP 14 MB, logs 9 MB, gravações 5 MB" style="display: flex; height: 10px; background: #1C0E0E; border: 1px solid #2E1616; border-radius: 5px; overflow: hidden"><span title="Vetores: 38 MB" style="width: 3.71%; background: #FF4132"></span><span title="Histórico: 18 MB" style="width: 1.76%; background: #FF8A7A"></span><span title="Respostas HTTP: 14 MB" style="width: 1.37%; background: #E0B4AA"></span><span title="Logs: 9 MB" style="width: 0.88%; background: #E3B341"></span><span title="Gravações: 5 MB" style="width: 0.49%; background: #A8857D"></span></div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; color: #E0B4AA"><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #FF4132"></span>Vetores <span style="color: #FFFFFF">38 MB</span></span><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #FF8A7A"></span>Histórico <span style="color: #FFFFFF">18 MB</span></span><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #E0B4AA"></span>Respostas HTTP <span style="color: #FFFFFF">14 MB</span></span><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #E3B341"></span>Logs <span style="color: #FFFFFF">9 MB</span></span><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #A8857D"></span>Gravações <span style="color: #FFFFFF">5 MB</span></span></div>
+      </section>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">O que indexar para a busca</h2>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-hist" style="color: #FFFFFF">Histórico de comandos</span><span style="font-size: 12px; color: #A8857D">Locais e remotos</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-hist" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-logs" style="color: #FFFFFF">Logs de containers e arquivos</span><span style="font-size: 12px; color: #A8857D">Só linhas com aviso ou erro</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-logs" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-http" style="color: #FFFFFF">Respostas das requisições HTTP</span><span style="font-size: 12px; color: #A8857D">JSON indexado por caminho</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-http" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-grav" style="color: #FFFFFF">Gravações de sessão</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-grav" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-snip" style="color: #FFFFFF">Snippets e runbooks</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-snip" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-all" style="color: #FFFFFF">Toda a saída dos terminais</span><span style="font-size: 12px; color: #A8857D">Ocupa bem mais espaço</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="dx-all" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Modelo de vetores</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #000000; border: 1px solid #FF0808; border-radius: 8px"><input type="radio" name="dx-model" checked style="accent-color: #FF0808; margin-top: 3px"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Local, offline <span style="font-size: 11px; color: #3FB950">● baixado</span></span><span style="font-size: 12px; color: #A8857D; display: flex; flex-wrap: wrap; gap: 4px 14px"><code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">multilingual-e5-small</code><span>Tamanho <span style="color: #E0B4AA">118 MB</span></span><span>Entende português</span></span></span></label>
+            <label style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><input type="radio" name="dx-model" style="accent-color: #FF0808; margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">API externa</span><span style="font-size: 12px; color: #A8857D">Mais precisa, mas o texto sai do computador</span></span></label>
+            <label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><input type="radio" name="dx-model" style="accent-color: #FF0808"><span style="color: #FFFFFF">Desligado: só busca por palavra</span></label>
+          </div>
+          <span style="font-size: 12px; color: #A8857D">O modelo só é baixado quando a busca inteligente é ligada pela primeira vez.</span>
+        </section>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Multi-vetor em JSON</h2>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-mv" style="color: #FFFFFF">Um vetor por caminho de texto</span><span style="font-size: 12px; color: #A8857D">Ex.: erro.mensagem, itens[].descricao</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-mv" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="dx-num" style="color: #FFFFFF">Números e datas como filtros</span><span style="font-size: 12px; color: #A8857D">Não viram vetor</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="dx-num" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="color: #FFFFFF">Nunca indexar estes caminhos</span>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px">*.senha<button aria-label="Remover *.senha" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px">*.password<button aria-label="Remover *.password" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px">*.token<button aria-label="Remover *.token" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px">*.secret<button aria-label="Remover *.secret" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></span><span style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; background: #000000; border: 1px solid #2E1616; border-radius: 6px; font-family: 'JetBrains Mono', monospace; font-size: 12px">headers.authorization<button aria-label="Remover headers.authorization" style="width: 24px; height: 24px; margin-right: -6px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 4px; color: #A8857D; padding: 0; cursor: pointer"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg></button></span><button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; height: 28px; font-size: 12px">+ Caminho</button></div>
+            <span style="font-size: 12px; color: #A8857D">Variáveis que vêm do cofre também nunca são indexadas.</span>
+          </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Armazenamento</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Guardar por</span></div>
+          <select id="Retenção" aria-label="Retenção" style="width: 150px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>90 dias</option><option>30 dias</option><option>1 ano</option><option>Para sempre</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Limite de tamanho</span><span style="font-size: 12px; color: #A8857D">Apaga o mais antigo ao passar</span></div>
+          <select id="Limite" aria-label="Limite" style="width: 150px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>1 GB</option><option>500 MB</option><option>5 GB</option></select>
+        </div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; color: #E0B4AA">Local do banco</span><code style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #A8857D; padding: 8px 10px; background: #000000; border: 1px solid #2E1616; border-radius: 6px">%APPDATA%\HydraShell\dados\hydra.db</code></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Reindexar tudo</button>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer">Exportar…</button>
+            <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font: inherit; cursor: pointer; color: #FF8A7A; margin-left: auto">Apagar dados…</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

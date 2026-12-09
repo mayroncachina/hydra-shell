@@ -3,24 +3,25 @@
 > Terminal multiplataforma, mais poderoso que o cmd do Windows: abas, painéis divididos, gerenciador de conexões SSH e extensível por plugins.
 > Documento vivo: tudo o que for decidido antes de começar a desenvolver fica aqui.
 
-**Status:** pronto para começar o código (ver [COMECAR.md](COMECAR.md)) · **Última atualização:** 2026-12-07
-**Mockup:** https://claude.ai/artifact/JCfAwuSDsarJBaUoUKZuiW (privado; 36 telas em 8 grupos, janela principal = variante C)
+**Status:** pronto para começar o código (ver [COMECAR.md](COMECAR.md)) · **Última atualização:** 2026-12-09
+**Mockup:** https://claude.ai/artifact/JCfAwuSDsarJBaUoUKZuiW (privado; 53 telas em 10 grupos, janela principal = variante C) · capturas de todas as telas em [TELAS.md](TELAS.md), fontes em [`mockup/`](mockup/)
 **Outros documentos:** [COMECAR.md](COMECAR.md) (preparar a máquina e primeira entrega) · [IDEIAS.md](IDEIAS.md) (ideias para o futuro) · [ATALHOS.md](ATALHOS.md) (atalhos de teclado) · [`config/atalhos.toml`](../config/atalhos.toml) (modelo do arquivo)
 
 ### Telas do mockup (53)
 
 **Layout da janela principal (decidido): variante C.** Abas no topo agrupadas por cor (Produção, Local, Pessoal) com estado (▶ rodando, ✓ ok, ponto amarelo reconectando) · busca central Ctrl+K · trilho de ícones à esquerda (Conexões, Docker, Kubernetes, Túneis, SFTP, Requisições, Busca inteligente, Snippets, Histórico, Gravações, Configurações) · painel de hosts com grupos recolhíveis e "Recentes" · terminal clássico com marcas na margem (✓ ✕ ▶) e ações no comando com erro (Repetir, Copiar saída, Explicar erro) · barra de status com resumo.
-| Grupo | Telas |
-|---|---|
-| 1 · Janela principal | **Variante C (escolhida em 07/12/2026)** · Painéis divididos + broadcast. A e B ficam no grupo 10 só como referência |
-| 2 · Primeira execução e avisos | Boas-vindas animada (5 passos) · Confirmar fechar aba · Atualização disponível · Erros de conexão · Estados vazios |
-| 3 · Conexões e sessões | Nova conexão SSH · Conexão rápida (Ctrl+Shift+O) · Personalizar sessão · Túneis · Arquivos (SFTP) · Gravações de sessão |
-| 4 · Produtividade | Paleta de comandos (Ctrl+Shift+P) · Snippets · Histórico de comandos |
-| 5 · Requisições HTTP e busca inteligente | Requisições · Requisição em produção (confirmação) · Importar coleção · Escolher ambiente · Ambientes e variáveis · Criar e editar · Detalhes da resposta · Histórico e comparar · Salvar valor em variável · Gerar código · Enviando · Erros das requisições · Vazios e espera · Paleta (requisições) · Busca inteligente |
-| 6 · Docker e Kubernetes | Containers › Logs · Shell · Estatísticas · Inspecionar · Arquivos · Imagens/volumes/redes · Compose · Kubernetes |
-| 7 · Configurações | Aparência e temas · Terminal · Perfis locais · Conexões SSH · Atalhos · Plugins · Sincronização · Requisições HTTP · Dados e busca |
-| 8 · Ajuda | Lista rápida de atalhos (Ctrl+K) · Sobre |
-| 9 · Marca | Logos, ícones e paleta |
+| Grupo | Telas | Ver |
+|---|---|---|
+| 1 · Janela principal | **Variante C (escolhida em 07/12/2026)** · Painéis divididos + broadcast. A e B ficam no grupo 10 só como referência | [imagens](TELAS.md#1--janela-principal) |
+| 2 · Primeira execução e avisos | Boas-vindas animada (5 passos) · Confirmar fechar aba · Atualização disponível · Erros de conexão · Estados vazios | [imagens](TELAS.md#2--primeira-execução-e-avisos) |
+| 3 · Conexões e sessões | Nova conexão SSH · Conexão rápida (Ctrl+Shift+O) · Personalizar sessão · Túneis · Arquivos (SFTP) · Gravações de sessão | [imagens](TELAS.md#3--conexões-e-sessões) |
+| 4 · Produtividade | Paleta de comandos (Ctrl+Shift+P) · Snippets · Histórico de comandos | [imagens](TELAS.md#4--produtividade) |
+| 5 · Requisições HTTP e busca inteligente | Requisições · Requisição em produção (confirmação) · Importar coleção · Escolher ambiente · Ambientes e variáveis · Criar e editar · Detalhes da resposta · Histórico e comparar · Salvar valor em variável · Gerar código · Enviando · Erros das requisições · Vazios e espera · Paleta (requisições) · Busca inteligente | [imagens](TELAS.md#5--requisições-http-e-busca-inteligente) |
+| 6 · Docker e Kubernetes | Containers › Logs · Shell · Estatísticas · Inspecionar · Arquivos · Imagens/volumes/redes · Compose · Kubernetes | [imagens](TELAS.md#6--docker-e-kubernetes) |
+| 7 · Configurações | Aparência e temas · Terminal · Perfis locais · Conexões SSH · Atalhos · Plugins · Sincronização · Requisições HTTP · Dados e busca | [imagens](TELAS.md#7--configurações) |
+| 8 · Ajuda | Lista rápida de atalhos (Ctrl+K) · Sobre | [imagens](TELAS.md#8--ajuda) |
+| 9 · Marca | Logos, ícones e paleta | [imagens](TELAS.md#9--marca) |
+| 10 · Alternativas não escolhidas | Variantes A e B da janela principal | [imagens](TELAS.md#10--alternativas-não-escolhidas-da-janela-principal) |
 
 ---
 
@@ -37,6 +38,8 @@ Um único app para:
 ---
 
 ## 2. Marca
+
+🖼️ Telas: [Marca Hydra Shell](TELAS.md#marca)
 
 ### Nome: **Hydra Shell** ✅ (decidido em 2026-12-07)
 - A hidra tem várias cabeças, assim como o app tem várias sessões/abas abertas ao mesmo tempo.
@@ -208,6 +211,8 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 ## 5. Funcionalidades por fase
 
 ### Fase 1 — MVP
+
+🖼️ Telas: [Janela principal](TELAS.md#mainc) · [Primeira execução · boas-vindas animada](TELAS.md#boasvindas) · [Confirmar fechar aba](TELAS.md#fecharaba) · [Estados vazios](TELAS.md#estadosvazios) · [Configurações › Terminal](TELAS.md#configterminal) · [Configurações › Perfis locais](TELAS.md#configperfis) · [Alternativa A · abas no topo + barra lateral de hosts](TELAS.md#main) · [Alternativa B · sessões na lateral + blocos de comando](TELAS.md#mainb)
 - [ ] Janela sem decoração nativa, barra de título própria com abas
 - [ ] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos)
 - [ ] Perfis locais detectados automaticamente (PowerShell, cmd, WSL, bash, zsh)
@@ -215,6 +220,8 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 - [ ] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte
 
 ### Fase 2 — SSH
+
+🖼️ Telas: [Erros de conexão](TELAS.md#errosconexao) · [Nova conexão SSH](TELAS.md#novaconexao) · [Conexão rápida](TELAS.md#conexaorapida) · [Configurações › Conexões SSH](TELAS.md#configssh)
 - [ ] Cadastro de hosts com grupos e tags
 - [ ] Autenticação: senha, chave privada, agente SSH, certificado
 - [ ] Cofre de credenciais (chaveiro do SO + arquivo cifrado)
@@ -224,6 +231,8 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 - [ ] Botão "Testar conexão"
 
 ### Fase 2b — Ícones automáticos por sistema ⭐ (pedido do usuário)
+
+🖼️ Telas: [Nova conexão SSH](TELAS.md#novaconexao) · [Personalizar sessão — nome, ícone e cor](TELAS.md#personalizarsessao)
 Cada aba, host e perfil mostra o ícone do sistema operacional detectado.
 Ver detalhes na seção 6b.
 
@@ -236,6 +245,8 @@ Ver detalhes na seção 6b.
 - [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
 
 ### Atalhos de teclado (pedido do usuário)
+
+🖼️ Telas: [Confirmar fechar aba](TELAS.md#fecharaba) · [Configurações › Atalhos de teclado](TELAS.md#configatalhos) · [Atalhos rápidos](TELAS.md#atalhosrapidos)
 Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/atalhos.toml`.
 - [ ] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell)
 - [ ] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell
@@ -245,6 +256,8 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 - [ ] Avisos de conflito: entre atalhos e com o shell
 
 ### Tela "Sobre"
+
+🖼️ Telas: [Sobre o Hydra Shell](TELAS.md#sobre)
 - [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença
 - [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados)
 - [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos
@@ -252,6 +265,8 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 - [ ] Acesso: clique na versão na barra de status, menu Ajuda, Configurações
 
 ### Personalizar sessão (pedido do usuário)
+
+🖼️ Telas: [Personalizar sessão — nome, ícone e cor](TELAS.md#personalizarsessao)
 Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar ícone e cor…" na conexão.
 - [ ] **Renomear sessão**: texto livre + variáveis `{usuario}`, `{host}`, `{pasta}`, `{programa}`, `{so}`
 - [ ] Opção de deixar o programa mudar o título (sequências OSC 0/2)
@@ -262,6 +277,8 @@ Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar í
 - [ ] Guardar em `hosts.toml`: `nome_aba`, `icone`, `cor`
 
 ### Barra lateral (pedido do usuário)
+
+🖼️ Telas: [Janela principal](TELAS.md#mainc)
 - [ ] Seções **Conexões SSH**, **Perfis locais** e **Túneis ativos** recolhíveis, com contador de itens
 - [ ] Grupos de hosts (Produção, Staging…) também recolhíveis
 - [ ] Lista com rolagem própria; botão "Nova conexão" fixo no rodapé
@@ -270,6 +287,8 @@ Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar í
 - [ ] Atalho/ação "Recolher tudo" / "Expandir tudo"
 
 ### Fase 2c — Docker ⭐ (pedido do usuário)
+
+🖼️ Telas: [Containers › Logs](TELAS.md#containers) · [Containers › Shell](TELAS.md#containersshell) · [Containers › Estatísticas](TELAS.md#containersstats) · [Containers › Inspecionar](TELAS.md#containersinspect) · [Containers › Arquivos](TELAS.md#containersfiles) · [Docker › Imagens, volumes e redes](TELAS.md#dockerrecursos) · [Docker Compose](TELAS.md#dockercompose) · [Kubernetes](TELAS.md#kubernetes)
 Tela própria "Containers" + seção recolhível **Containers** na barra lateral.
 - [ ] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
 - [ ] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
@@ -282,6 +301,8 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] Atalho sugerido: `Mod+D` abre a tela de containers
 
 ### Fase 3 — Produtividade
+
+🖼️ Telas: [Painéis divididos + broadcast](TELAS.md#paineisbroadcast) · [Paleta de comandos](TELAS.md#paletacomandos) · [Snippets](TELAS.md#snippets) · [Histórico de comandos](TELAS.md#historico) · [Configurações › Aparência e temas](TELAS.md#configaparencia)
 - [ ] Painéis divididos (horizontal/vertical) e redimensionáveis
 - [ ] Salvar e restaurar layouts/sessões
 - [ ] Paleta de comandos (Ctrl+Shift+P)
@@ -289,6 +310,8 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] Sugestões de comando / histórico
 
 ### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
+
+🖼️ Telas: [Requisições HTTP](TELAS.md#requisicoes) · [Requisições › confirmação em produção](TELAS.md#requisicoesproducao) · [Importar coleção](TELAS.md#importarcolecao) · [Busca inteligente](TELAS.md#buscainteligente) · [Requisições › escolher ambiente](TELAS.md#ambienteseletor) · [Ambientes e variáveis](TELAS.md#ambientes) · [Requisições › criar e editar](TELAS.md#requisicaoeditar) · [Requisições › resposta: headers, cookies, tempo](TELAS.md#respostadetalhes) · [Requisições › histórico e comparar](TELAS.md#historicorequisicoes) · [Requisições › salvar valor em variável](TELAS.md#extrairvariavel) · [Requisições › gerar código](TELAS.md#gerarcodigo) · [Requisições › enviando](TELAS.md#requisicaoenviando) · [Erros das requisições](TELAS.md#errosrequisicoes) · [Vazios e espera · Requisições e busca](TELAS.md#vaziosrequisicoes) · [Paleta de comandos › requisições e busca](TELAS.md#paletarequisicoes) · [Configurações › Dados e busca](TELAS.md#configdados) · [Configurações › Requisições HTTP](TELAS.md#confighttp)
 
 **Banco embutido (`hydra-store`)**
 - [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app
@@ -335,12 +358,16 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
 
 ### Fase 4 — Plugins
+
+🖼️ Telas: [Configurações › Plugins](TELAS.md#configplugins)
 - [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env)
 - [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões)
 - [ ] Plugins isolados (iframe/worker), comunicação por mensagens
 - [ ] Temas distribuídos como pacote
 
 ### Fase 5 — Extras
+
+🖼️ Telas: [Atualização disponível](TELAS.md#atualizacoes) · [Túneis](TELAS.md#tuneis) · [Arquivos · SFTP](TELAS.md#sftp) · [Gravações de sessão](TELAS.md#gravacoes) · [Configurações › Sincronização](TELAS.md#configsync)
 - [ ] SFTP com arrastar e soltar
 - [ ] Túneis (local, remoto, dinâmico/SOCKS) com painel de status
 - [ ] Gravação de sessões (formato asciinema)
@@ -351,6 +378,8 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 ---
 
 ## 6. Configuração (rascunho)
+
+🖼️ Telas: [Configurações › Aparência e temas](TELAS.md#configaparencia) · [Configurações › Terminal](TELAS.md#configterminal) · [Configurações › Perfis locais](TELAS.md#configperfis) · [Configurações › Conexões SSH](TELAS.md#configssh) · [Configurações › Dados e busca](TELAS.md#configdados) · [Configurações › Requisições HTTP](TELAS.md#confighttp)
 
 Local do arquivo:
 - Windows: `%APPDATA%\HydraShell\config.toml`
@@ -413,6 +442,8 @@ Hosts SSH ficam **fora** deste arquivo, em `hosts.toml`, sem segredos. Senhas e 
 ---
 
 ## 7. Segurança
+
+🖼️ Telas: [Erros de conexão](TELAS.md#errosconexao)
 
 - Segredos nunca em texto puro; usar chaveiro do SO (Windows Credential Manager, macOS Keychain, Secret Service no Linux).
 - Verificar fingerprint do host e avisar em caso de mudança (proteção contra MITM).

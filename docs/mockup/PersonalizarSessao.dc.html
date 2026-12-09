@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · personalizar sessão</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button,input{font:inherit}
+button{cursor:pointer}
+
+html,body{overflow-x:clip}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+</style>
+</helmet>
+<div style="width: 880px; height: 1040px; box-sizing: border-box; background: #110909; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column; border: 1px solid #2E1616">
+
+  <header style="display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid #2E1616">
+    <div style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+      <h1 style="margin: 0; font-size: 18px; font-weight: 600">Personalizar sessão</h1>
+      <p style="margin: 0; color: #A8857D; font-size: 12px">Nome, ícone e cor da aba. Atalhos: duplo clique na aba ou F2 renomeia direto.</p>
+    </div>
+    <a href="MainC.dc.html" aria-label="Fechar" style="width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA; border-radius: 6px">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="flex: 1; padding: 18px 24px; display: flex; flex-direction: column; gap: 18px; overflow: hidden">
+
+    <!-- Prévia da aba -->
+    <section aria-label="Prévia" style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Prévia</span>
+      <div style="display: flex; align-items: flex-end; gap: 2px; height: 46px; padding: 0 12px; background: #070303; border: 1px solid #2E1616; border-radius: 8px">
+        <div style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; background: #000000; color: #FFFFFF; border: 1px solid #2E1616; border-bottom: none; border-radius: 8px 8px 0 0; box-shadow: {{tabShadow}}; white-space: nowrap">
+          <sc-if value="{{selIsImg}}" hint-placeholder-val="{{ true }}">
+            <img src="{{selSrc}}" alt="" style="width: 15px; height: 15px; display: block">
+          </sc-if>
+          <sc-if value="{{selIsSvg}}" hint-placeholder-val="{{ false }}">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#E0B4AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{selD}}"></path></svg>
+          </sc-if>
+          <span>{{displayName}}</span>
+          <span style="font-size: 11px; color: #A8857D; background: #1C0E0E; padding: 1px 6px; border-radius: 4px">SSH</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; color: #A8857D">PowerShell</div>
+      </div>
+    </section>
+
+    <!-- Nome -->
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <label for="nome-sessao" style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Nome da sessão</label>
+      <input id="nome-sessao" value="{{name}}" onChange="{{onName}}" placeholder="{usuario}@{host}" style="height: 38px; padding: 0 12px; background: #000000; color: #FFFFFF; border: 1px solid {{accent}}; border-radius: 6px; font-family: 'JetBrains Mono', monospace">
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+        <span style="color: #A8857D; font-size: 12px; margin-right: 2px">Inserir variável:</span>
+        <sc-for list="{{vars}}" as="v" hint-placeholder-count="5">
+          <button onClick="{{v.add}}" style="height: 28px; padding: 0 10px; background: #1C0E0E; color: #E0B4AA; border: 1px solid #2E1616; border-radius: 14px; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{v.label}}</button>
+        </sc-for>
+      </div>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="checkbox" style="width: 16px; height: 16px; accent-color: {{accent}}"> Deixar o programa em execução mudar o título (vim, htop…)</label>
+    </section>
+
+    <!-- Ícone -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Ícone</span>
+      <button onClick="{{pickAuto}}" aria-pressed="{{isAuto}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: {{autoBg}}; color: #FFFFFF; border: 1px solid {{autoBorder}}; border-radius: 8px; text-align: left">
+        <img src="/_blob/58d9deed9102362d407d3f28bc9a1c23" alt="" style="width: 22px; height: 22px">
+        <span style="display: flex; flex-direction: column; gap: 2px; flex: 1">
+          <span style="font-weight: 500">Automático</span>
+          <span style="font-size: 12px; color: #A8857D">Detectado ao conectar: Ubuntu 24.04 LTS · x86_64</span>
+        </span>
+        <span style="font-size: 11px; color: #3FB950">recomendado</span>
+      </button>
+
+      <span style="font-size: 12px; color: #E0B4AA">Sistemas</span>
+      <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{osIcons}}" as="it" hint-placeholder-count="8">
+          <button onClick="{{it.pick}}" aria-label="{{it.label}}" title="{{it.label}}" aria-pressed="{{it.sel}}" style="height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{it.bg}}; border: 1px solid {{it.border}}; border-radius: 8px; color: #A8857D; font-size: 12px">
+            <img src="{{it.src}}" alt="" style="width: 22px; height: 22px">
+            {{it.short}}
+          </button>
+        </sc-for>
+      </div>
+
+      <span style="font-size: 12px; color: #E0B4AA">Genéricos</span>
+      <div style="display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px">
+        <sc-for list="{{genIcons}}" as="it" hint-placeholder-count="9">
+          <button onClick="{{it.pick}}" aria-label="{{it.label}}" title="{{it.label}}" aria-pressed="{{it.sel}}" style="height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{it.bg}}; border: 1px solid {{it.border}}; border-radius: 8px; color: #A8857D; font-size: 12px">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E0B4AA" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{it.d}}"></path></svg>
+            {{it.short}}
+          </button>
+        </sc-for>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 10px">
+        <button style="height: 34px; padding: 0 14px; background: #1C0E0E; color: #FFE4DE; border: 1px dashed #7A4A44; border-radius: 6px">Enviar imagem (SVG ou PNG)…</button>
+        <span style="font-size: 12px; color: #A8857D">Mínimo 32×32 px. Ícones de pacotes de tema também aparecem aqui.</span>
+      </div>
+    </section>
+
+    <!-- Cor -->
+    <section style="display: flex; flex-direction: column; gap: 10px">
+      <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Cor da aba</span>
+      <div style="display: flex; align-items: center; gap: 10px">
+        <sc-for list="{{colors}}" as="c" hint-placeholder-count="7">
+          <button onClick="{{c.pick}}" aria-label="{{c.label}}" title="{{c.label}}" aria-pressed="{{c.sel}}" style="width: 32px; height: 32px; border-radius: 50%; background: {{c.hex}}; border: 2px solid {{c.ring}}; box-shadow: 0 0 0 2px #110909 inset"></button>
+        </sc-for>
+        <span style="font-size: 12px; color: #A8857D; margin-left: 6px">Dica: vermelho para produção evita comando no servidor errado.</span>
+      </div>
+    </section>
+
+    <!-- Escopo -->
+    <section style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Aplicar a</span>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="radio" name="escopo" style="width: 16px; height: 16px; accent-color: {{accent}}"> Só esta aba (até fechar)</label>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="radio" name="escopo" checked="" style="width: 16px; height: 16px; accent-color: {{accent}}"> Sempre que abrir o host prod-api-01</label>
+      <label style="display: flex; align-items: center; gap: 10px; color: #FFE4DE"><input type="radio" name="escopo" style="width: 16px; height: 16px; accent-color: {{accent}}"> Todos os hosts do grupo Produção</label>
+    </section>
+  </div>
+
+  <footer style="display: flex; align-items: center; gap: 10px; padding: 16px 24px; border-top: 1px solid #2E1616; background: #0B0606">
+    <button onClick="{{reset}}" style="height: 40px; padding: 0 14px; background: transparent; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Restaurar padrão</button>
+    <a href="MainC.dc.html" style="margin-left: auto; height: 40px; padding: 0 16px; display: flex; align-items: center; color: #FFE4DE; text-decoration: none; border-radius: 6px">Cancelar</a>
+    <a href="MainC.dc.html" style="height: 40px; padding: 0 18px; display: flex; align-items: center; background: #D90000; color: #FFFFFF; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35); font-weight: 600; text-decoration: none; border-radius: 6px">Salvar</a>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FF0808","options":["#FF0808","#FF4132","#D90000","#FFD2C8"]},"$preview":{"width":880,"height":1040}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: 'deploy@prod-api-01', icon: 'auto', color: 'none' };
+  }
+  renderVals() {
+    const accent = this.props.accent ?? '#FF0808';
+    const st = this.state;
+    const os = [
+      ['windows', 'Windows', '/_blob/a38076260a524e6428df88fbebd932c9'],
+      ['apple', 'macOS', '/_blob/5ac3dd05fa41c609e90e616cea84fe38'],
+      ['ubuntu', 'Ubuntu', '/_blob/58d9deed9102362d407d3f28bc9a1c23'],
+      ['debian', 'Debian', '/_blob/b87942ffb644278029783b1fe73eace4'],
+      ['fedora', 'Fedora', '/_blob/92fb81f62a48fce1cc1bfb6ee364cea4'],
+      ['arch', 'Arch', '/_blob/488923d73f3b6af742712a4ca48d4a01'],
+      ['alpine', 'Alpine', '/_blob/acba68d02013bdd6a16184a64992a1ec'],
+      ['rpi', 'Raspberry', '/_blob/8307e252b051303e012ba31f886afefc'],
+      ['freebsd', 'FreeBSD', '/_blob/51408d50b1ae8f51e763def5c0b1fcb5']
+    ];
+    const gen = [
+      ['desktop', 'Desktop', 'M3 4h18v12H3zM8 20h8M12 16v4'],
+      ['server', 'Servidor', 'M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01'],
+      ['db', 'Banco', 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'],
+      ['cloud', 'Nuvem', 'M7 18h10a4 4 0 0 0 .5-7.97A6 6 0 0 0 6 9.5 4.25 4.25 0 0 0 7 18z'],
+      ['box', 'Container', 'M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10'],
+      ['router', 'Roteador', 'M3 14h18v6H3zM7 17h.01M11 17h.01M8 10a6 6 0 0 1 8 0M5 7a10 10 0 0 1 14 0'],
+      ['term', 'Terminal', 'M4 4h16v16H4zM8 9l3 3-3 3M13 15h3'],
+      ['lock', 'Seguro', 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4'],
+      ['bolt', 'Rápido', 'M13 2L4 14h7l-1 8 9-12h-7z']
+    ];
+    const tile = (id) => {
+      const sel = st.icon === id;
+      return { sel, bg: sel ? '#2B1414' : '#000000', border: sel ? accent : '#2E1616', pick: () => this.setState({ icon: id }) };
+    };
+    const osIcons = os.map(([id, label, src]) => ({ id, label, short: label, src, ...tile(id) }));
+    const genIcons = gen.map(([id, label, d]) => ({ id, label, short: label, d, ...tile(id) }));
+    const isAuto = st.icon === 'auto';
+    const selOs = isAuto ? osIcons.find((i) => i.id === 'ubuntu') : osIcons.find((i) => i.id === st.icon);
+    const selGen = genIcons.find((i) => i.id === st.icon);
+    const palette = [
+      ['none', 'Padrão (cor do tema)', accent],
+      ['red', 'Vermelho', '#FF0808'],
+      ['orange', 'Laranja', '#F5A524'],
+      ['yellow', 'Amarelo', '#E3B341'],
+      ['green', 'Verde', '#3FB950'],
+      ['blue', 'Azul', '#79C0FF'],
+      ['purple', 'Roxo', '#D2A8FF']
+    ];
+    const colors = palette.map(([id, label, hex]) => {
+      const sel = st.color === id;
+      return { id, label, hex: id === 'none' ? '#2B1414' : hex, sel, ring: sel ? '#FFFFFF' : 'transparent', pick: () => this.setState({ color: id }) };
+    });
+    const tabHex = (palette.find((p) => p[0] === st.color) || palette[0])[2];
+    const vars = ['{usuario}', '{host}', '{pasta}', '{programa}', '{so}'].map((v) => ({
+      label: v,
+      add: () => this.setState({ name: (this.state.name || '') + v })
+    }));
+    return {
+      accent,
+      name: st.name,
+      displayName: (st.name || '').trim() || 'deploy@prod-api-01',
+      onName: (e) => this.setState({ name: e.target.value }),
+      vars,
+      isAuto,
+      autoBg: isAuto ? '#2B1414' : '#000000',
+      autoBorder: isAuto ? accent : '#2E1616',
+      pickAuto: () => this.setState({ icon: 'auto' }),
+      osIcons,
+      genIcons,
+      selIsImg: !!selOs,
+      selIsSvg: !selOs && !!selGen,
+      selSrc: selOs ? selOs.src : '',
+      selD: selGen ? selGen.d : '',
+      colors,
+      tabShadow: 'inset 0 2px 0 ' + tabHex + ', 0 -4px 14px -6px ' + tabHex,
+      reset: () => this.setState({ name: 'deploy@prod-api-01', icon: 'auto', color: 'none' })
+    };
+  }
+}
+</script>
+</body>
+</html>

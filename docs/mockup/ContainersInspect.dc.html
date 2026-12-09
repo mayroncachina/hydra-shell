@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell — containers: inspecionar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+button,input{font:inherit}
+button{cursor:pointer}
+pre{margin:0}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <a href="MainC.dc.html" aria-label="Voltar aos terminais" style="display: flex; align-items: center; gap: 6px; color: #E0B4AA; text-decoration: none">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>
+      Terminais
+    </a>
+    <img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 18px; height: 18px; margin-left: 8px">
+    <h1 style="margin: 0; font-size: 14px; font-weight: 600">Containers</h1>
+    <span style="color: #A8857D">· Hydra Shell</span>
+  </header>
+
+  <!-- Contextos -->
+  <div style="display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-bottom: 1px solid #2E1616; flex-wrap: wrap; background: #0B0606">
+    <span style="font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; margin-right: 4px">Contexto</span>
+    <sc-for list="{{ctxs}}" as="c" hint-placeholder-count="3">
+      <button onClick="{{c.pick}}" aria-pressed="{{c.sel}}" style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; background: {{c.bg}}; color: #FFFFFF; border: 1px solid {{c.border}}; border-radius: 16px">
+        <img src="{{c.icon}}" alt="" style="width: 14px; height: 14px">
+        {{c.name}}
+        <span style="font-size: 11px; color: #A8857D">{{c.meta}}</span>
+      </button>
+    </sc-for>
+    <button style="height: 32px; padding: 0 12px; background: transparent; color: #FF4132; border: 1px dashed #2E1616; border-radius: 16px">+ Adicionar contexto</button>
+    <span style="margin-left: auto; display: flex; align-items: center; gap: 8px; color: #A8857D; font-size: 12px">
+      <img src="/_blob/8030cc90243baddb0340fd890e6356fa" alt="" style="width: 14px; height: 14px">Podman também funciona
+      <a href="Kubernetes.dc.html" style="display: flex; align-items: center; gap: 8px; margin-left: 8px"><img src="/_blob/577f0f27ec589ae60403e0c26b04f498" alt="" style="width: 14px; height: 14px">Kubernetes</a>
+    </span>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto; min-height: 0">
+
+    <!-- Lista -->
+    <section aria-label="Lista de containers" style="flex: 3 1 600px; min-width: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; border-right: 1px solid #2E1616">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <label for="busca-ct" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Buscar container</label>
+        <input id="busca-ct" placeholder="Buscar por nome, imagem ou porta…" style="width: 280px; height: 32px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px">
+        <label style="display: flex; align-items: center; gap: 8px; color: #FFE4DE"><input type="checkbox" onClick="{{toggleOnlyRunning}}" style="width: 16px; height: 16px; accent-color: #FF0808"> Só os rodando</label>
+        <span style="margin-left: auto; font-size: 12px; color: #A8857D">{{summary}}</span>
+      </div>
+
+      <div aria-label="Containers" style="border: 1px solid #2E1616; border-radius: 8px; overflow: hidden">
+        <div aria-hidden="true" style="display: grid; grid-template-columns: 18px minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) 56px 70px; gap: 10px; padding: 9px 12px; background: #0B0606; border-bottom: 1px solid #2E1616; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">
+          <span></span><span>Nome</span><span>Imagem</span><span>Portas</span><span>CPU</span><span>Memória</span>
+        </div>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: #070303; border-bottom: 1px solid #1C0E0E; font-size: 12px; color: #E0B4AA">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"></path></svg>
+            <span style="font-weight: 500">{{g.name}}</span>
+            <span style="color: #A8857D">{{g.meta}}</span>
+          </div>
+          <sc-for list="{{g.items}}" as="r" hint-placeholder-count="3">
+            <button onClick="{{r.pick}}" aria-pressed="{{r.sel}}" style="width: 100%; display: grid; grid-template-columns: 18px minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr) 56px 70px; gap: 10px; align-items: center; padding: 9px 12px; background: {{r.bg}}; color: #FFFFFF; border: none; border-bottom: 1px solid #1C0E0E; box-shadow: {{r.mark}}; text-align: left">
+              <span style="width: 8px; height: 8px; border-radius: 50%; background: {{r.dot}}"></span>
+              <span style="display: flex; flex-direction: column; gap: 1px; min-width: 0">
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px">{{r.name}}</span>
+                <span style="font-size: 11px; color: {{r.stateColor}}">{{r.state}}</span>
+              </span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #E0B4AA; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.image}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #E0B4AA">{{r.ports}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE">{{r.cpu}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE">{{r.mem}}</span>
+            </button>
+          </sc-for>
+        </sc-for>
+      </div>
+      <p style="margin: 0; font-size: 12px; color: #A8857D">Clique duplo num container abre um shell nele em nova aba. Botão direito: logs, reiniciar, parar, copiar ID, abrir porta no navegador.</p>
+    </section>
+
+    <!-- Detalhe -->
+    <aside aria-label="Detalhes do container" style="flex: 2 1 520px; min-width: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; background: #070303">
+      <div style="display: flex; align-items: flex-start; gap: 12px">
+        <img src="/_blob/db71654d158aff8555e1e6feefca7c2b" alt="" style="width: 28px; height: 28px">
+        <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600; font-family: 'JetBrains Mono', monospace">{{cur.name}}</h2>
+          <span style="display: flex; gap: 14px; min-width: 0; font-size: 12px; color: #A8857D; white-space: nowrap"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis">Imagem <span style="color: #E0B4AA; font-family: 'JetBrains Mono', monospace">{{cur.image}}</span></span><span style="flex: none">Contexto <span style="color: #E0B4AA; font-family: 'JetBrains Mono', monospace">{{cur.ctx}}</span></span></span>
+          <span style="font-size: 12px; color: {{cur.stateColor}}">● {{cur.state}} · ativo há {{cur.up}}</span>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <button onClick="{{goShell}}" style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; background: #D90000; color: #FFFFFF; border: none; border-radius: 6px; font-weight: 600; box-shadow: 0 0 14px rgba(255, 8, 8, 0.35)">
+          <span style="font-family: 'JetBrains Mono', monospace">&gt;_</span> Abrir shell
+        </button>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Reiniciar</button>
+        <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">{{cur.toggleLabel}}</button>
+        <sc-if value="{{cur.hasPort}}" hint-placeholder-val="{{ true }}">
+          <button style="height: 34px; padding: 0 12px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px">Abrir {{cur.portShort}} no navegador</button>
+        </sc-if>
+      </div>
+
+      <div role="tablist" aria-label="Visões do container" style="display: flex; gap: 2px; border-bottom: 1px solid #2E1616">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+          <button role="tab" onClick="{{t.pick}}" aria-selected="{{t.sel}}" style="height: 34px; padding: 0 12px; background: transparent; color: {{t.fg}}; border: none; box-shadow: {{t.mark}}">{{t.name}}</button>
+        </sc-for>
+      </div>
+
+      <div style="flex: 1; min-height: 0; max-height: 600px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px">
+
+      <!-- LOGS -->
+      <sc-if value="{{showLogs}}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; gap: 10px; font-size: 12px; color: #A8857D">
+          <label style="display: flex; align-items: center; gap: 6px; color: #FFE4DE"><input type="checkbox" checked="" style="width: 14px; height: 14px; accent-color: #FF0808"> Acompanhar</label>
+          <span>últimas {{logCount}} linhas</span>
+          <button style="margin-left: auto; height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Baixar .log</button>
+        </div>
+        <div role="log" aria-label="Logs do container" style="min-height: 300px; padding: 12px 14px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; color: #FFE4DE">
+          <sc-for list="{{logLines}}" as="ln" hint-placeholder-count="6">
+            <div style="white-space: pre-wrap; color: {{ln.color}}">{{ln.t}}</div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <!-- SHELL -->
+      <sc-if value="{{showShell}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: #A8857D">
+          <label for="sh-user">Usuário</label>
+          <select id="sh-user" style="height: 30px; padding: 0 6px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>root</option><option>node</option></select>
+          <label for="sh-bin">Shell</label>
+          <select id="sh-bin" style="height: 30px; padding: 0 6px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>/bin/bash</option><option>/bin/sh</option></select>
+          <button style="margin-left: auto; height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Abrir em nova aba</button>
+          <button style="height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Dividir com o host</button>
+        </div>
+        <sc-if value="{{cur.running}}" hint-placeholder-val="{{ true }}">
+          <pre style="min-height: 300px; padding: 12px 14px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; box-shadow: inset 0 2px 0 #FF0808; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; color: #FFE4DE; white-space: pre-wrap; margin: 0"><span style="color: #7EE787">root@{{cur.name}}</span>:<span style="color: #79C0FF">{{cur.workdir}}</span># ls
+{{cur.lsLine}}
+<span style="color: #7EE787">root@{{cur.name}}</span>:<span style="color: #79C0FF">{{cur.workdir}}</span># cat /etc/os-release | head -1
+{{cur.osLine}}
+<span style="color: #7EE787">root@{{cur.name}}</span>:<span style="color: #79C0FF">{{cur.workdir}}</span># ps aux --sort=-%cpu | head -3
+USER   PID %CPU %MEM COMMAND
+{{cur.ps1}}
+{{cur.ps2}}
+<span style="color: #7EE787">root@{{cur.name}}</span>:<span style="color: #79C0FF">{{cur.workdir}}</span># <span style="background: #FFE4DE; color: #000000"> </span></pre>
+        </sc-if>
+        <sc-if value="{{cur.notRunning}}" hint-placeholder-val="{{ false }}">
+          <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; align-items: center; gap: 12px; color: #E0B4AA">O container não está rodando, então não dá para abrir um shell. <button style="margin-left: auto; height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Iniciar</button></div>
+        </sc-if>
+        <span style="font-size: 12px; color: #A8857D">Comando: <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">docker exec -it -u root {{cur.name}} /bin/bash</code> · sem bash, cai para sh</span>
+      </sc-if>
+
+      <!-- ESTATÍSTICAS -->
+      <sc-if value="{{showStats}}" hint-placeholder-val="{{ false }}">
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <sc-for list="{{statCards}}" as="sc" hint-placeholder-count="4">
+            <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+              <div style="display: flex; align-items: baseline; gap: 8px">
+                <span style="font-size: 11px; color: #A8857D; flex: 1">{{sc.label}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 18px; color: #FFFFFF">{{sc.value}}</span>
+              </div>
+              <div aria-hidden="true" style="height: 36px; display: flex; align-items: flex-end; gap: 2px">
+                <sc-for list="{{sc.bars}}" as="b" hint-placeholder-count="24">
+                  <span style="flex: 1; height: {{b.h}}; background: {{sc.color}}; border-radius: 1px; opacity: {{b.o}}"></span>
+                </sc-for>
+              </div>
+              <span style="font-size: 11px; color: #A8857D">{{sc.sub}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+          <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Processos no container</h3>
+          <div style="display: grid; grid-template-columns: 50px 60px 60px minmax(0, 1fr); gap: 6px 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+            <span style="color: #A8857D">PID</span><span style="color: #A8857D">CPU</span><span style="color: #A8857D">MEM</span><span style="color: #A8857D">COMANDO</span>
+            <sc-for list="{{procs}}" as="p" hint-placeholder-count="3">
+              <span style="color: #FFE4DE">{{p.pid}}</span><span style="color: #FFE4DE">{{p.cpu}}</span><span style="color: #FFE4DE">{{p.mem}}</span><span style="color: #E0B4AA; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{p.cmd}}</span>
+            </sc-for>
+          </div>
+        </div>
+        <span style="font-size: 12px; color: #A8857D">Atualiza a cada 2 s (<code style="font-family: 'JetBrains Mono', monospace">docker stats</code>). Últimos 60 segundos.</span>
+      </sc-if>
+
+      <!-- INSPECIONAR -->
+      <sc-if value="{{showInspect}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 8px; justify-content: flex-end">
+          <button onClick="{{toggleSecrets}}" style="height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">{{secretsLabel}}</button>
+          <button style="height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Copiar como JSON</button>
+        </div>
+        <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 12px; font-size: 12px">
+          <span style="color: #A8857D">ID</span><span style="font-family: 'JetBrains Mono', monospace; color: #FFE4DE">{{cur.cid}}</span>
+          <span style="color: #A8857D">Imagem</span><span style="font-family: 'JetBrains Mono', monospace; color: #FFE4DE; overflow-wrap: anywhere">{{cur.image}}</span>
+          <span style="color: #A8857D">Comando</span><span style="font-family: 'JetBrains Mono', monospace; color: #FFE4DE">{{cur.cmd}}</span>
+          <span style="color: #A8857D">Reinício</span><span style="font-family: 'JetBrains Mono', monospace; color: #FFE4DE">unless-stopped</span>
+          <span style="color: #A8857D">Healthcheck</span><span style="color: {{cur.stateColor}}">{{cur.health}}</span>
+        </div>
+        <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+          <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Variáveis de ambiente</h3>
+          <sc-for list="{{env}}" as="e" hint-placeholder-count="4">
+            <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11px">
+              <span style="color: #E0B4AA">{{e.k}}</span>
+              <span style="color: {{e.color}}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{e.v}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+            <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Volumes</h3>
+            <sc-for list="{{vols}}" as="vv" hint-placeholder-count="2">
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE; overflow-wrap: anywhere">{{vv}}</span>
+            </sc-for>
+          </div>
+          <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+            <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Rede e portas</h3>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE">{{cur.net}}</span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFE4DE">portas: {{cur.ports}}</span>
+          </div>
+        </div>
+        <div style="padding: 12px; background: #000000; border: 1px solid #2E1616; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+          <h3 style="margin: 0; font-size: 11px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Labels</h3>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #E0B4AA">com.docker.compose.project={{cur.project}}</span>
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #E0B4AA">com.docker.compose.service={{cur.service}}</span>
+        </div>
+      </sc-if>
+
+      <!-- ARQUIVOS -->
+      <sc-if value="{{showFiles}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap">
+          <nav aria-label="Caminho" style="display: flex; align-items: center; gap: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+            <sc-for list="{{crumbs}}" as="cb" hint-placeholder-count="2">
+              <button onClick="{{cb.go}}" style="padding: 2px 4px; background: transparent; border: none; color: {{cb.fg}}; font-family: 'JetBrains Mono', monospace; font-size: 12px">{{cb.name}}</button><span style="color: #9A7B75">/</span>
+            </sc-for>
+          </nav>
+          <button style="margin-left: auto; height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Enviar…</button>
+          <button style="height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Nova pasta</button>
+          <button style="height: 30px; padding: 0 10px; background: #1C0E0E; color: #FFE4DE; border: 1px solid #2E1616; border-radius: 6px; font-size: 12px">Baixar</button>
+        </div>
+        <div aria-label="Arquivos" style="border: 1px solid #2E1616; border-radius: 8px; overflow: hidden">
+          <div aria-hidden="true" style="display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px 90px; gap: 10px; padding: 8px 12px; background: #0B0606; font-size: 11px; color: #A8857D">
+            <span>Nome</span><span>Tamanho</span><span>Modificado</span><span>Permissões</span>
+          </div>
+          <sc-for list="{{files}}" as="fi" hint-placeholder-count="6">
+            <button onClick="{{fi.open}}" style="width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 70px 110px 90px; gap: 10px; align-items: center; padding: 7px 12px; background: transparent; border: none; border-top: 1px solid #1C0E0E; color: #FFE4DE; text-align: left; font-size: 12px">
+              <span style="display: flex; align-items: center; gap: 8px; min-width: 0">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{fi.iconColor}}" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="{{fi.icon}}"></path></svg>
+                <span style="font-family: 'JetBrains Mono', monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{fi.name}}</span>
+                <sc-if value="{{fi.secret}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: #E3B341; border: 1px solid #5A4417; border-radius: 4px; padding: 0 4px">sensível</span></sc-if>
+              </span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">{{fi.size}}</span>
+              <span style="font-size: 11px; color: #A8857D">{{fi.mod}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A8857D">{{fi.perm}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="padding: 14px; border: 1px dashed #7A4A44; border-radius: 8px; text-align: center; font-size: 12px; color: #A8857D">Arraste arquivos aqui para copiar para <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">{{pathStr}}</code> (docker cp)</div>
+      </sc-if>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { ctx: 'prod', sel: 'api-web-1', tab: 'Inspecionar', secrets: false, path: [], onlyRunning: false };
+  }
+  renderVals() {
+    const st = this.state;
+    const DOCKER = '/_blob/db71654d158aff8555e1e6feefca7c2b';
+    const UBUNTU = '/_blob/58d9deed9102362d407d3f28bc9a1c23';
+    const data = {
+      local: { label: 'Local · Docker Desktop', groups: [
+        ['dev', 'compose · ~/projetos/hydra-shell', [
+          ['postgres-dev', 'postgres:16', ':5432', '1%', '96 MB', 'run', '2 horas'],
+          ['redis-dev', 'redis:7-alpine', ':6379', '0%', '8 MB', 'run', '2 horas']
+        ]],
+        ['sem projeto', '', [['mailhog', 'mailhog/mailhog', '—', '—', '—', 'stop', '—']]]
+      ] },
+      prod: { label: 'prod-api-01 · via SSH', groups: [
+        ['api', 'compose · /srv/api', [
+          ['api-web-1', 'ghcr.io/empresa/api:1.8.2', ':8080→3000', '12%', '182 MB', 'run', '3 dias'],
+          ['api-worker-1', 'ghcr.io/empresa/api:1.8.2', '—', '4%', '140 MB', 'run', '3 dias'],
+          ['api-db-1', 'postgres:16', '5432', '2%', '410 MB', 'run', '3 dias'],
+          ['api-cron-1', 'ghcr.io/empresa/cron:0.4', '—', '—', '—', 'warn', '—']
+        ]],
+        ['sem projeto', '', [['watchtower', 'containrrr/watchtower', '—', '0%', '12 MB', 'run', '12 dias']]]
+      ] }
+    };
+    const stateInfo = { run: ['rodando', '#3FB950'], stop: ['parado', '#A8857D'], warn: ['reiniciando (3×)', '#E3B341'] };
+    const hash = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) % 9973; return h; };
+    const ctxDef = data[st.ctx];
+    let cur = null, total = 0, running = 0;
+    ctxDef.groups.forEach((g) => g[2].forEach((it) => { total++; if (it[5] === 'run') running++; }));
+    const groups = ctxDef.groups.map(([gname, gmeta, items]) => ({
+      name: gname, meta: gmeta,
+      items: items.filter((it) => !st.onlyRunning || it[5] === 'run').map(([name, image, ports, cpu, mem, s, up]) => {
+        const sel = st.sel === name;
+        const isPg = image.startsWith('postgres');
+        const isRedis = image.startsWith('redis');
+        const isNode = image.includes('empresa');
+        const row = {
+          name, image, ports, cpu, mem, up, sel, s,
+          state: stateInfo[s][0], stateColor: stateInfo[s][1],
+          dot: s === 'run' ? '#3FB950' : s === 'warn' ? '#E3B341' : '#7A4A44',
+          bg: sel ? '#1C0E0E' : 'transparent',
+          mark: sel ? 'inset 2px 0 0 #FF0808' : 'none',
+          ctx: ctxDef.label,
+          running: s === 'run', notRunning: s !== 'run',
+          toggleLabel: s === 'stop' ? 'Iniciar' : 'Parar',
+          hasPort: ports.startsWith(':'),
+          portShort: ports.split('→')[0],
+          project: gname === 'sem projeto' ? '—' : gname,
+          service: name.replace(/-\d+$/, '').replace(/^api-/, ''),
+          cid: (hash(name) * 104729).toString(16).padStart(12, 'a').slice(0, 12),
+          cmd: isPg ? 'postgres' : isRedis ? 'redis-server' : isNode ? 'node dist/server.js' : '/app/run',
+          health: s === 'run' ? 'saudável (última checagem há 8 s)' : s === 'warn' ? 'falhando: sai com código 1' : 'sem checagem (parado)',
+          net: (gname === 'sem projeto' ? 'bridge' : gname + '_default') + ' · 172.18.0.' + (hash(name) % 20 + 2),
+          workdir: isPg ? '/var/lib/postgresql' : isRedis ? '/data' : '/app',
+          lsLine: isPg ? 'data  backups' : isRedis ? 'dump.rdb' : 'Dockerfile  dist  logs  node_modules  package.json  .env',
+          osLine: isRedis ? 'NAME="Alpine Linux"' : 'PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"',
+          ps1: isPg ? 'postgres 1  1.8  4.1 postgres' : isRedis ? 'redis    1  0.3  0.2 redis-server *:6379' : 'node     1 11.6  8.9 node dist/server.js',
+          ps2: isPg ? 'postgres 48 0.2  0.9 postgres: autovacuum launcher' : 'root    87  0.0  0.1 /bin/bash',
+          pick: () => this.setState({ sel: name, path: [] })
+        };
+        if (sel) cur = row;
+        return row;
+      })
+    })).filter((g) => g.items.length > 0);
+    if (!cur) cur = groups[0].items[0];
+
+    const ctxs = [['local', 'Local', 'Docker Desktop', DOCKER], ['prod', 'prod-api-01', 'via SSH', UBUNTU]].map(([id, name, meta, icon]) => {
+      const sel = st.ctx === id;
+      const first = data[id].groups[0][2][0][0];
+      return { name, meta, icon, sel, bg: sel ? '#2B1414' : 'transparent', border: sel ? '#FF0808' : '#2E1616', pick: () => this.setState({ ctx: id, sel: first, path: [] }) };
+    });
+    const tabs = ['Logs', 'Shell', 'Estatísticas', 'Inspecionar', 'Arquivos'].map((name) => {
+      const sel = st.tab === name;
+      return { name, sel, fg: sel ? '#FFFFFF' : '#A8857D', mark: sel ? 'inset 0 -2px 0 #FF0808' : 'none', pick: () => this.setState({ tab: name }) };
+    });
+
+    const logs = cur.s === 'stop'
+      ? 'Container parado. Inicie para ver logs ao vivo.'
+      : cur.s === 'warn'
+        ? '09:13:58 iniciando ' + cur.name + '\n09:13:59 erro: variável CRON_TOKEN não definida\n09:13:59 saindo com código 1\n09:14:04 iniciando ' + cur.name + '\n09:14:05 erro: variável CRON_TOKEN não definida\n09:14:05 saindo com código 1'
+        : '09:14:02 GET  /health          200   2ms\n09:14:05 POST /v1/pedidos      201  41ms\n09:14:07 WARN cache miss: usuario:8812\n09:14:09 GET  /v1/produtos     200  18ms\n09:14:12 ERROR timeout em pagamentos (5000ms)\n09:14:13 GET  /v1/pedidos/91   200  12ms';
+
+    const logLines = logs.split('\n').map((t) => ({
+      t,
+      color: /\b(ERROR|erro:)/.test(t) ? '#FF8A7A' : /\bWARN\b/.test(t) ? '#E3B341' : '#FFE4DE'
+    }));
+
+    // estatísticas
+    const seed = hash(cur.name);
+    const bars = (k, base) => Array.from({ length: 24 }, (_, i) => {
+      const v = cur.s !== 'run' ? 0.05 : Math.max(0.08, Math.min(1, base + Math.sin((i + seed + k) * 0.7) * 0.18 + ((seed * (i + 3) * k) % 17) / 100));
+      return { h: Math.round(v * 100) + '%', o: i === 23 ? '1' : '0.65' };
+    });
+    const cpuN = parseInt(cur.cpu) || 0;
+    const statCards = [
+      { label: 'CPU', value: cur.cpu, sub: 'limite: 1 núcleo', color: '#FF0808', bars: bars(1, cpuN / 30 + 0.15) },
+      { label: 'Memória', value: cur.mem, sub: cur.mem === '—' ? 'sem dados' : 'limite: 512 MB', color: '#FF4132', bars: bars(2, 0.45) },
+      { label: 'Rede', value: cur.s === 'run' ? '↓ 1,2 MB/s  ↑ 340 KB/s' : '—', sub: 'eth0', color: '#79C0FF', bars: bars(3, 0.3) },
+      { label: 'Disco', value: cur.s === 'run' ? 'L 80 KB/s  E 1,1 MB/s' : '—', sub: 'overlay2', color: '#E3B341', bars: bars(4, 0.2) }
+    ];
+    const procs = cur.s !== 'run' ? [] : [
+      { pid: '1', cpu: cur.cpu, mem: '8,9%', cmd: cur.cmd },
+      { pid: '24', cpu: '0,3%', mem: '0,8%', cmd: cur.cmd + ' (worker)' },
+      { pid: '87', cpu: '0,0%', mem: '0,1%', cmd: '/bin/bash' }
+    ];
+
+    // inspecionar
+    const mask = (v) => (st.secrets ? v : '••••••••••••');
+    const envBase = cur.cmd === 'postgres'
+      ? [['POSTGRES_USER', 'app', false], ['POSTGRES_DB', 'pedidos', false], ['POSTGRES_PASSWORD', 'S3nh4-F0rte!', true], ['PGDATA', '/var/lib/postgresql/data', false]]
+      : [['NODE_ENV', 'production', false], ['PORT', '3000', false], ['DATABASE_URL', 'postgres://app:S3nh4@api-db-1/pedidos', true], ['JWT_SECRET', 'b7f1c2…9e', true], ['LOG_LEVEL', 'info', false]];
+    const env = envBase.map(([k, v, secret]) => ({ k, v: secret ? mask(v) : v, color: secret && !st.secrets ? '#A8857D' : '#FFE4DE' }));
+    const vols = cur.cmd === 'postgres'
+      ? ['api_pgdata → /var/lib/postgresql/data (rw)']
+      : ['/srv/api/logs → /app/logs (rw)', '/srv/api/.env → /app/.env (ro)'];
+
+    // arquivos
+    const FOLDER = 'M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z';
+    const FILE = 'M6 3h8l4 4v14H6zM14 3v4h4';
+    const tree = {
+      '': [['dist', 'd'], ['logs', 'd'], ['node_modules', 'd'], ['.env', 'f', '412 B', true], ['Dockerfile', 'f', '640 B'], ['package.json', 'f', '1,8 KB']],
+      'dist': [['server.js', 'f', '84 KB'], ['server.js.map', 'f', '210 KB'], ['routes', 'd']],
+      'logs': [['app.log', 'f', '12,4 MB'], ['app.log.1', 'f', '50,0 MB'], ['error.log', 'f', '340 KB']],
+      'node_modules': [['express', 'd'], ['pg', 'd'], ['zod', 'd']],
+      'dist/routes': [['pedidos.js', 'f', '9 KB'], ['produtos.js', 'f', '6 KB']]
+    };
+    const key = st.path.join('/');
+    const listing = tree[key] || [];
+    const files = listing.map(([name, kind, size, secret]) => ({
+      name: kind === 'd' ? name + '/' : name,
+      size: kind === 'd' ? '—' : size,
+      mod: 'hoje, 08:01',
+      perm: kind === 'd' ? 'drwxr-xr-x' : secret ? '-rw-------' : '-rw-r--r--',
+      icon: kind === 'd' ? FOLDER : FILE,
+      iconColor: kind === 'd' ? '#E3B341' : '#E0B4AA',
+      secret: !!secret,
+      open: () => { if (kind === 'd') this.setState({ path: [...this.state.path, name] }); }
+    }));
+    const root = cur.workdir === '/app' ? 'app' : cur.workdir.replace(/^\//, '');
+    const crumbs = [{ name: root, fg: st.path.length ? '#FF4132' : '#FFFFFF', go: () => this.setState({ path: [] }) }]
+      .concat(st.path.map((p, i) => ({ name: p, fg: i === st.path.length - 1 ? '#FFFFFF' : '#FF4132', go: () => this.setState({ path: this.state.path.slice(0, i + 1) }) })));
+
+    return {
+      ctxs, groups, cur, tabs, logLines, logCount: logLines.length, statCards, procs, env, vols, files, crumbs,
+      pathStr: '/' + [root].concat(st.path).join('/'),
+      summary: running + ' de ' + total + ' rodando · ' + ctxDef.label,
+      showLogs: st.tab === 'Logs',
+      showShell: st.tab === 'Shell',
+      showStats: st.tab === 'Estatísticas',
+      showInspect: st.tab === 'Inspecionar',
+      showFiles: st.tab === 'Arquivos',
+      secretsLabel: st.secrets ? 'Ocultar segredos' : 'Mostrar segredos',
+      toggleSecrets: () => this.setState({ secrets: !this.state.secrets }),
+      goShell: () => this.setState({ tab: 'Shell' }),
+      toggleOnlyRunning: () => this.setState({ onlyRunning: !this.state.onlyRunning })
+    };
+  }
+}
+</script>
+</body>
+</html>

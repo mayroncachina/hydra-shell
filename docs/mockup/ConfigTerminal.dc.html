@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hydra Shell · configurações: terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050202}
+a{color:#FF4132}a:hover{color:#FF8A7A}
+
+:focus-visible{outline:2px solid #FF4132;outline-offset:2px}
+button:active,a:active,[role="button"]:active{filter:brightness(.85)}
+button:active{transform:translateY(1px)}
+::placeholder{color:#9A7B75}
+:disabled,[aria-disabled="true"]{opacity:.5;cursor:not-allowed}
+
+html,body{overflow-x:clip}
+</style>
+</helmet>
+<div style="width: 100%; height: 100vh; min-height: 560px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: Inter, system-ui, sans-serif; font-size: 13px; display: flex; flex-direction: column">
+
+  <header style="height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 16px; background: #070303; border-bottom: 1px solid #2E1616; flex-shrink: 0">
+    <img src="/_blob/0f5ae4e1494b81bcafd61adb7af9081b" alt="" style="width: 18px; height: 18px">
+    <span style="font-weight: 500">Configurações</span>
+    <span style="color: #A8857D">· Hydra Shell</span>
+    <span style="margin-left: auto; font-size: 12px; color: #A8857D">Salvo automaticamente em <code style="font-family: 'JetBrains Mono', monospace; color: #E0B4AA">config.toml</code></span>
+    <a href="MainC.dc.html" aria-label="Fechar configurações" style="width: 40px; height: 32px; display: flex; align-items: center; justify-content: center; color: #E0B4AA">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="5" x2="19" y2="19"></line><line x1="19" y1="5" x2="5" y2="19"></line></svg>
+    </a>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; flex: 1 1 auto">
+    <nav aria-label="Seções" style="flex: 1 1 200px; max-width: 220px; padding: 16px 10px; background: #0B0606; border-right: 1px solid #2E1616; display: flex; flex-direction: column; gap: 2px; box-sizing: border-box">
+      <a href="ConfigAparencia.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Aparência e temas</a>
+      <a href="ConfigTerminal.dc.html" aria-current="page" style="padding: 8px 10px; border-radius: 6px; color: #FFFFFF; background: #1C0E0E; text-decoration: none; box-shadow: inset 2px 0 0 #FF0808; font-weight: 500">Terminal</a>
+      <a href="ConfigPerfis.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Perfis locais</a>
+      <a href="ConfigSSH.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Conexões SSH</a>
+      <a href="PersonalizarSessao.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Ícones e abas</a>
+      <a href="ConfigAtalhos.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Atalhos de teclado</a>
+      <a href="ConfigPlugins.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Plugins</a>
+      <a href="ConfigSync.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Sincronização</a>
+      <a href="ConfigHttp.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Requisições HTTP</a>
+      <a href="ConfigDados.dc.html" style="padding: 8px 10px; border-radius: 6px; color: #E0B4AA; text-decoration: none">Dados e busca</a>
+      <a href="Sobre.dc.html" style="margin-top: 12px; padding: 8px 10px; border-radius: 6px; color: #A8857D; text-decoration: none">Sobre o Hydra Shell</a>
+    </nav>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 28px; display: flex; flex-direction: column; gap: 18px; box-sizing: border-box; max-width: 1060px">
+      <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1; min-width: 280px; display: flex; flex-direction: column; gap: 4px">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 600">Terminal</h1>
+          <p style="margin: 0; color: #A8857D">Como as abas abrem e fecham, área de transferência e opções avançadas.</p>
+        </div>
+
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Ao abrir</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Perfil padrão</span><span style="font-size: 12px; color: #A8857D">Usado em toda aba nova</span></div>
+          <select id="Perfil padrão" aria-label="Perfil padrão" style="width: 180px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>PowerShell 7</option><option>Prompt de Comando</option><option>Ubuntu (WSL)</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Pasta inicial</span></div>
+          <select id="Pasta inicial" aria-label="Pasta inicial" style="width: 180px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit"><option>Pasta do usuário</option><option>Pasta da aba atual</option><option>Escolher…</option></select>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-rest" style="color: #FFFFFF">Restaurar abas da última vez</span><span style="font-size: 12px; color: #A8857D">Inclui painéis divididos e sessões SSH</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-rest" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-banner" style="color: #FFFFFF">Mostrar banner de boas-vindas</span><span style="font-size: 12px; color: #A8857D">Logo "janela de terminal" na primeira aba</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-banner" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Fechar</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Confirmar ao fechar aba</span><span style="font-size: 12px; color: #A8857D">Vale para Ctrl+W e para o X da aba</span></div>
+          <div role="group" aria-label="Confirmar ao fechar" style="display: flex; gap: 2px; padding: 3px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: #2B1414; color: #FFFFFF; font: inherit; cursor: pointer">Só com sessão ativa</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Sempre</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Nunca</button></div>
+          <span style="flex-basis: 100%; margin-top: -8px; font-size: 12px; color: #A8857D">Sessão ativa: um comando ainda rodando no shell (build, vim, top…) ou uma conexão SSH aberta. Aba parada no prompt fecha direto.</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-closewin" style="color: #FFFFFF">Confirmar ao fechar a janela</span><span style="font-size: 12px; color: #A8857D">Se houver mais de uma aba aberta</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-closewin" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-tun" style="color: #FFFFFF">Manter túneis abertos ao fechar a aba</span><span style="font-size: 12px; color: #A8857D">O túnel continua em segundo plano</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-tun" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+        </section>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Texto e área de transferência</h2>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-copysel" style="color: #FFFFFF">Copiar ao selecionar</span><span style="font-size: 12px; color: #A8857D">Como no Linux: selecionou, copiou</span></div>
+          <button role="switch" aria-checked="false" aria-labelledby="sw-copysel" style="width: 40px; height: 22px; padding: 0; background: #2B1414; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 2px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-paste" style="color: #FFFFFF">Confirmar colagem com várias linhas</span><span style="font-size: 12px; color: #A8857D">Evita rodar comandos colados sem querer</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-paste" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-links" style="color: #FFFFFF">Links clicáveis</span><span style="font-size: 12px; color: #A8857D">Ctrl+clique abre no navegador</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-links" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Linhas no histórico da tela</span></div>
+          <input aria-label="Linhas no histórico" value="10000" style="width: 110px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+        </div>
+        </section>
+        <section style="background: #0B0606; border: 1px solid #2E1616; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 14px">
+          <h2 style="margin: 0; font-size: 12px; color: #A8857D; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600">Avançado</h2>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Renderização</span><span style="font-size: 12px; color: #A8857D">WebGL é mais rápido; Canvas é mais compatível</span></div>
+          <div role="group" aria-label="Renderização" style="display: flex; gap: 2px; padding: 3px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: #2B1414; color: #FFFFFF; font: inherit; cursor: pointer">WebGL</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Canvas</button></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Sino</span></div>
+          <div role="group" aria-label="Sino" style="display: flex; gap: 2px; padding: 3px; background: #000000; border: 1px solid #2E1616; border-radius: 8px"><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Nenhum</button><button aria-pressed="true" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: #2B1414; color: #FFFFFF; font: inherit; cursor: pointer">Visual</button><button aria-pressed="false" style="height: 28px; padding: 0 12px; border: none; border-radius: 6px; background: transparent; color: #E0B4AA; font: inherit; cursor: pointer">Som</button></div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span id="sw-shellint" style="color: #FFFFFF">Integração com o shell</span><span style="font-size: 12px; color: #A8857D">Marca cada comando: pular entre comandos, ver código de saída</span></div>
+          <button role="switch" aria-checked="true" aria-labelledby="sw-shellint" style="width: 40px; height: 22px; padding: 0; background: #D90000; border: none; border-radius: 11px; display: flex; align-items: center; cursor: pointer"><span style="width: 18px; height: 18px; border-radius: 50%; background: #FFFFFF; margin-left: 18px"></span></button>
+        </div>
+        <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 2px"><span style="color: #FFFFFF">Tipo de terminal (TERM)</span></div>
+          <input aria-label="TERM" value="xterm-256color" style="width: 170px; height: 34px; padding: 0 10px; background: #000000; color: #FFFFFF; border: 1px solid #7A5C57; border-radius: 6px; font: inherit; font-family: 'JetBrains Mono', monospace">
+        </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
