@@ -1,0 +1,26 @@
+# Dependências e builds
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Ambiente e segredos
+.env
+.env.*
+*.pem
+*.key
+
+# Editor e sistema
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Cache das ferramentas de auditoria
+.hallmark/

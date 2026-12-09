@@ -1,0 +1,488 @@
+# Hydra Shell — Planejamento
+
+> Terminal multiplataforma, mais poderoso que o cmd do Windows: abas, painéis divididos, gerenciador de conexões SSH e extensível por plugins.
+> Documento vivo: tudo o que for decidido antes de começar a desenvolver fica aqui.
+
+**Status:** pronto para começar o código (ver [COMECAR.md](COMECAR.md)) · **Última atualização:** 2026-12-07
+**Mockup:** https://claude.ai/artifact/JCfAwuSDsarJBaUoUKZuiW (privado; 36 telas em 8 grupos, janela principal = variante C)
+**Outros documentos:** [COMECAR.md](COMECAR.md) (preparar a máquina e primeira entrega) · [IDEIAS.md](IDEIAS.md) (ideias para o futuro) · [ATALHOS.md](ATALHOS.md) (atalhos de teclado) · [`config/atalhos.toml`](../config/atalhos.toml) (modelo do arquivo)
+
+### Telas do mockup (53)
+
+**Layout da janela principal (decidido): variante C.** Abas no topo agrupadas por cor (Produção, Local, Pessoal) com estado (▶ rodando, ✓ ok, ponto amarelo reconectando) · busca central Ctrl+K · trilho de ícones à esquerda (Conexões, Docker, Kubernetes, Túneis, SFTP, Requisições, Busca inteligente, Snippets, Histórico, Gravações, Configurações) · painel de hosts com grupos recolhíveis e "Recentes" · terminal clássico com marcas na margem (✓ ✕ ▶) e ações no comando com erro (Repetir, Copiar saída, Explicar erro) · barra de status com resumo.
+| Grupo | Telas |
+|---|---|
+| 1 · Janela principal | **Variante C (escolhida em 07/12/2026)** · Painéis divididos + broadcast. A e B ficam no grupo 10 só como referência |
+| 2 · Primeira execução e avisos | Boas-vindas animada (5 passos) · Confirmar fechar aba · Atualização disponível · Erros de conexão · Estados vazios |
+| 3 · Conexões e sessões | Nova conexão SSH · Conexão rápida (Ctrl+Shift+O) · Personalizar sessão · Túneis · Arquivos (SFTP) · Gravações de sessão |
+| 4 · Produtividade | Paleta de comandos (Ctrl+Shift+P) · Snippets · Histórico de comandos |
+| 5 · Requisições HTTP e busca inteligente | Requisições · Requisição em produção (confirmação) · Importar coleção · Escolher ambiente · Ambientes e variáveis · Criar e editar · Detalhes da resposta · Histórico e comparar · Salvar valor em variável · Gerar código · Enviando · Erros das requisições · Vazios e espera · Paleta (requisições) · Busca inteligente |
+| 6 · Docker e Kubernetes | Containers › Logs · Shell · Estatísticas · Inspecionar · Arquivos · Imagens/volumes/redes · Compose · Kubernetes |
+| 7 · Configurações | Aparência e temas · Terminal · Perfis locais · Conexões SSH · Atalhos · Plugins · Sincronização · Requisições HTTP · Dados e busca |
+| 8 · Ajuda | Lista rápida de atalhos (Ctrl+K) · Sobre |
+| 9 · Marca | Logos, ícones e paleta |
+
+---
+
+## 1. Visão
+
+Um único app para:
+- abrir **shells locais** (PowerShell, cmd, WSL, bash/zsh) em **abas** e **painéis divididos**;
+- **gerenciar e conectar em servidores SSH** (hosts, grupos, chaves, jump host, túneis) sem depender de PuTTY/Termius;
+- transferir arquivos (**SFTP**) ao lado do terminal;
+- ser **leve** (Tauri + Rust, não Electron) e **extensível** (temas e plugins).
+
+**Plataformas:** Windows, Linux e macOS desde o início.
+
+---
+
+## 2. Marca
+
+### Nome: **Hydra Shell** ✅ (decidido em 2026-12-07)
+- A hidra tem várias cabeças, assim como o app tem várias sessões/abas abertas ao mesmo tempo.
+- "Shell" deixa claro que é um terminal e diferencia da ferramenta THC-Hydra.
+- Nomes técnicos sugeridos: executável `hydra-shell`, pasta de config `HydraShell` / `hydra-shell`, crate `hydra-shell`.
+- ⚠️ **Risco de conflito de nome:** "Hydra" (THC-Hydra) é uma ferramenta conhecida de força bruta de senhas, inclusive para SSH. Isso pode atrapalhar buscas e passar uma imagem ruim num app de SSH.
+  - Busca: "hydra ssh" leva à ferramenta de ataque.
+  - Antivírus e políticas corporativas podem marcar um `hydra.exe` por engano.
+  - Não é impedimento legal (não é marca de produto concorrente), é risco de confusão.
+  - [x] Mitigado com o nome completo **Hydra Shell**. Sempre usar o nome completo (nunca só "Hydra") em site, executável e loja.
+  - [ ] Verificar disponibilidade: domínio, nome no GitHub, crates.io, winget/Homebrew/Flathub.
+
+### Logo
+Arquivos em [`docs/marca/`](marca/):
+
+| Arquivo | Uso |
+|---|---|
+| `hydra-logo.svg` | Original (2048×682, fundo preto) |
+| `hydra-wordmark.svg` | Dragão + HYDRA, recortado, fundo transparente — barra de título, site, README |
+| `hydra-emblem.svg` | Só o dragão, fundo transparente — diálogos, splash, ícone do app |
+| `hydra-shell-wordmark.svg` | **Logo oficial**: dragão + HYDRA + SHELL embaixo (empilhado) |
+| `hydra-shell-inline.svg` | Dragão + HYDRA SHELL em uma linha — barra de título, cabeçalhos |
+| `hydra-shell-term.svg` | Logo dentro de uma **janela de terminal** (`> hydra-shell▮`) — site, README, boas-vindas, redes sociais |
+| `hydra-shell-icon.svg` | **Ícone do app** (janela de terminal com o dragão e `>_`) — usar a partir de 64 px |
+| `hydra-shell-icon-small.svg` | Ícone simplificado (`>_` + barra vermelha) — 16 a 48 px: barra de tarefas, favicon, bandeja |
+| ~~`hydra-wordmark.svg`~~ | Versão antiga sem "SHELL" (não usar) |
+
+SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido em contorno, no degradê vermelho do dragão.
+
+- [x] Ícone simplificado para 16/32/48 px (`hydra-shell-icon-small.svg`).
+- [ ] Ideia: mostrar o logo "janela de terminal" como banner de boas-vindas na primeira aba (desligável).
+- [ ] Gerar `.ico` (Windows), `.icns` (macOS) e PNGs (Linux) — `cargo tauri icon` faz isso a partir de um PNG 1024×1024.
+
+### Paleta (extraída do logo)
+
+| Token | Cor | Uso |
+|---|---|---|
+| `brand.red.light` | `#FF4132` | Links, hover do destaque (topo do degradê do logo) |
+| `brand.red` | `#FF0808` | Cor de destaque: aba ativa, foco, seleção, linhas de realce |
+| `brand.red.dark` | `#D90000` | Fundo de botões principais (texto branco passa contraste AA) |
+| `brand.white` | `#FFFFFF` | Texto principal |
+| `brand.blush` | `#FFD2C8` | Fim do degradê do texto do logo — acentos suaves |
+| `bg.base` | `#000000` | Fundo do terminal / app |
+| `bg.titlebar` | `#070303` | Barra de título e de status |
+| `bg.sidebar` | `#0B0606` | Barra lateral |
+| `bg.panel` | `#110909` | Diálogos e cartões |
+| `bg.selected` | `#1C0E0E` | Item selecionado, chips |
+| `border` | `#2E1616` | Bordas |
+| `text.body` | `#FFE4DE` | Texto do terminal |
+| `text.secondary` | `#E0B4AA` | Rótulos, abas inativas |
+| `text.muted` | `#A8857D` | Dicas, metadados |
+| `status.ok` | `#3FB950` | Conectado / sucesso (verde de propósito: vermelho = erro) |
+| `status.warn` | `#E3B341` | Reconectando / aviso |
+
+- Efeito de **brilho vermelho** (como no logo) só em pontos de destaque: aba ativa e botão principal.
+- Cores ANSI do terminal ficam separadas da marca (tema padrão + temas customizáveis).
+- Fontes: **Inter** (interface) e **JetBrains Mono** (terminal), ambas abertas.
+
+---
+
+## 3. Referências
+
+### Produtos (ideias)
+| App | O que aproveitar |
+|---|---|
+| Windows Terminal | Abas, painéis, perfis por shell, configuração em JSON |
+| Tabby | Gerenciador SSH, SFTP, serial, layouts salvos |
+| Warp | IA no terminal, blocos de comando, sincronização |
+| Termius | Cofre de hosts/chaves, sync entre dispositivos |
+| **Hyper** | Configuração em arquivo, plugins via npm, temas como plugin, estado central com ações (Redux) |
+
+### Projetos open source na mesma stack (estudar código)
+- **Termex** — Tauri v2 + Vue 3, xterm.js WebGL, multi-abas (MIT)
+- **Luma** — Tauri + xterm.js + `russh`
+- **Kerminal** — xterm.js WebGL, `russh`, gravação de sessões, sync
+- **OxideTerm** — Tauri 2, terminal local + SSH em Rust puro
+- **Termiaxial** — Tauri v2, SSH/SFTP, multi-abas, reconexão automática (MIT)
+- **electerm** — mesma proposta em Electron (MIT), bom para comparar recursos
+
+### Ideias do Hyper que vamos adotar (com ajustes)
+1. Configuração em **arquivo de texto** versionável → para nós: **TOML/JSON com recarga ao salvar** (não JS executável).
+2. **Temas são plugins** (cores ANSI, cursor, padding, CSS).
+3. Plugins com **ganchos**: alterar config, decorar componentes (aba, terminal), interceptar ações, injetar variáveis de ambiente.
+4. **Estado central com ações** → facilita salvar/restaurar sessões e layouts.
+5. DevTools e recarregar plugins por atalho.
+
+### Onde o Hyper falha (nossa oportunidade)
+- Electron = pesado → **Tauri + Rust**.
+- Sem gerenciador SSH, cofre ou SFTP → **nosso diferencial**.
+- Plugins com acesso total ao Node → **permissões declaradas e isolamento**.
+- Sem paleta de comandos e layouts salvos nativos.
+
+---
+
+## 4. Arquitetura
+
+```
+┌──────────────────────── Frontend (WebView) ─────────────────────────┐
+│  React + TypeScript (Vite)                                          │
+│  xterm.js (+ addon WebGL, fit, search, web-links, unicode11)        │
+│  Store central (abas, painéis, sessões, hosts) dirigido por ações   │
+│  UI: barra de abas, sidebar de hosts, painéis, paleta de comandos   │
+└──────────────▲─────────────────────────────────────────┬────────────┘
+               │ eventos (dados do terminal, status)      │ comandos Tauri (invoke)
+┌──────────────┴─────────────────────────────────────────▼────────────┐
+│  Núcleo Rust (Tauri 2)                                              │
+│  ├─ pty:     portable-pty (ConPTY no Windows, PTY no Unix)          │
+│  ├─ ssh:     russh (+ russh-keys) — sessões, canais, túneis         │
+│  ├─ sftp:    russh-sftp                                             │
+│  ├─ docker:  bollard — socket local / named pipe / socket remoto    │
+│  │           encaminhado pelo SSH (direct-streamlocal)             │
+│  ├─ vault:   keyring (chaveiro do SO) + arquivo cifrado (age/AES)   │
+│  ├─ config:  serde + toml, watcher (notify) para recarga            │
+│  └─ plugins: host de plugins com permissões                         │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+### Stack proposta
+| Camada | Escolha | Observação |
+|---|---|---|
+| Shell do app | **Tauri 2** | Instaladores para Win/Linux/macOS, auto-update |
+| Linguagem núcleo | **Rust** | |
+| Terminal (render) | **xterm.js** + WebGL | Padrão de mercado (VS Code, Hyper, Tabby) |
+| PTY local | `portable-pty` | Do projeto WezTerm |
+| SSH | `russh` | Rust puro, sem depender de OpenSSH instalado |
+| SFTP | `russh-sftp` | |
+| Docker | `bollard` | API do Docker/Podman. Local: `/var/run/docker.sock` ou `npipe:////./pipe/docker_engine`. Remoto: socket encaminhado pelo túnel SSH |
+| Credenciais | `keyring` + arquivo cifrado | Nunca senha em texto puro |
+| Config | TOML (`serde`, `toml`, `notify`) | |
+| Banco embutido | **SQLite + sqlite-vec** (`rusqlite`) | Crate próprio `hydra-store`; arquivo único, sem instalação |
+| Vetores (embeddings) | `fastembed` (ONNX, local) | Modelo baixado sob demanda |
+| Cliente HTTP | `reqwest` | Conector próprio para enviar pelo canal SSH/túnel |
+| Frontend | **React + TypeScript** (Vite) | Decidido em 07/12/2026 |
+| Estado | **Zustand** (proposto) | Leve, sem boilerplate; trocar se precisar |
+
+> ✅ **Decidido (2026-12-07): Tauri 2.** O núcleo é Rust; a interface roda no WebView do sistema.
+>
+> **Electron × Tauri (revisto em 08/12/2026): continua Tauri, com ponto de decisão na semana 1.**
+> - Os dois rodam em Windows, Linux e macOS. A escolha é por leveza (~10 MB e ~80 MB de RAM, contra ~100 MB e ~250 MB do Electron) e pela segurança do Rust no núcleo.
+> - Risco: no Linux, o WebKitGTK desenha o xterm.js com WebGL mais lento em algumas placas. Mitigação: volta automática para o renderizador canvas/DOM.
+> - **Teste da semana 1** (Linux e Windows): digitação rápida, `htop`/`vim`, despejo de log grande (`cat` de ~50 MB, `yes | head -n 2000000`), redimensionar a janela, 10 abas abertas. Critério: sem travadas perceptíveis, rolagem fluida e uso de CPU razoável.
+> - **Se falhar no Linux, migrar para Electron.** A interface em React é reaproveitada inteira. Só o núcleo muda: `portable-pty` → `node-pty`, `russh` → `ssh2`, `bollard` → `dockerode`, `keyring` → `keytar`/`safeStorage`. Por isso a interface deve falar com o núcleo só por uma camada própria (`src/core/`), sem chamar a API do Tauri direto nos componentes.
+> **Decidido (07/12/2026):** interface em **TypeScript + React** (Vite), com xterm.js + addon WebGL no terminal. O núcleo (PTY, SSH, SFTP, Docker, cofre) continua em Rust, exposto por comandos e eventos do Tauri.
+
+### Como as telas do mockup viram Tauri
+| Elemento do mockup | Implementação no Tauri |
+|---|---|
+| Barra de título própria com abas | `decorations: false` + atributo `data-tauri-drag-region` na área arrastável |
+| Botões minimizar/maximizar/fechar | API `getCurrentWindow().minimize()/toggleMaximize()/close()` |
+| macOS | Usar `titleBarStyle: "Overlay"`: mantém os "semáforos" nativos à esquerda e as abas ao lado |
+| Painéis de terminal | xterm.js + addon WebGL, um por painel |
+| Barra lateral, diálogo "Nova conexão" | HTML/CSS normal (o diálogo pode ser modal na mesma janela) |
+| Logo, fontes, brilho vermelho | SVG, fontes empacotadas no app, `box-shadow` em CSS |
+
+**Pontos de atenção por sistema**
+- Windows: WebView2 (Chromium), sem problemas; o PTY usa ConPTY (Windows 10 1809+).
+- Linux: WebKitGTK tem WebGL mais lento em algumas placas; manter fallback do xterm.js para canvas.
+- macOS: WKWebView; atalhos devem usar Cmd no lugar de Ctrl.
+
+### Fluxo de dados de uma sessão
+1. UI pede `open_session(profile_id)` → Rust cria PTY local ou canal SSH e devolve `session_id`.
+2. Rust lê a saída e emite evento `session://{id}/data` → xterm.js escreve.
+3. Tecla digitada → `invoke("write", {id, data})` → Rust escreve no PTY/canal.
+4. Redimensionar painel → `invoke("resize", {id, cols, rows})`.
+5. Sessão termina/cai → evento `session://{id}/exit` (com reconexão automática se configurado).
+
+---
+
+## 5. Funcionalidades por fase
+
+### Fase 1 — MVP
+- [ ] Janela sem decoração nativa, barra de título própria com abas
+- [ ] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos)
+- [ ] Perfis locais detectados automaticamente (PowerShell, cmd, WSL, bash, zsh)
+- [ ] Arquivo de configuração com recarga ao salvar
+- [ ] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte
+
+### Fase 2 — SSH
+- [ ] Cadastro de hosts com grupos e tags
+- [ ] Autenticação: senha, chave privada, agente SSH, certificado
+- [ ] Cofre de credenciais (chaveiro do SO + arquivo cifrado)
+- [ ] Importar do `~/.ssh/config`
+- [ ] Jump host (ProxyJump), keepalive, reconexão automática
+- [ ] Verificação de fingerprint (known_hosts)
+- [ ] Botão "Testar conexão"
+
+### Fase 2b — Ícones automáticos por sistema ⭐ (pedido do usuário)
+Cada aba, host e perfil mostra o ícone do sistema operacional detectado.
+Ver detalhes na seção 6b.
+
+- [ ] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux)
+- [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`)
+- [ ] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
+- [ ] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar
+- [ ] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
+- [ ] Usuário pode trocar o ícone manualmente
+- [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
+
+### Atalhos de teclado (pedido do usuário)
+Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/atalhos.toml`.
+- [ ] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell)
+- [ ] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell
+- [ ] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos
+- [ ] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários)
+- [ ] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos
+- [ ] Avisos de conflito: entre atalhos e com o shell
+
+### Tela "Sobre"
+- [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença
+- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados)
+- [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos
+- [ ] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes)
+- [ ] Acesso: clique na versão na barra de status, menu Ajuda, Configurações
+
+### Personalizar sessão (pedido do usuário)
+Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar ícone e cor…" na conexão.
+- [ ] **Renomear sessão**: texto livre + variáveis `{usuario}`, `{host}`, `{pasta}`, `{programa}`, `{so}`
+- [ ] Opção de deixar o programa mudar o título (sequências OSC 0/2)
+- [ ] **Trocar ícone**: automático (SO detectado) · ícones de sistemas · ícones genéricos (servidor, banco, nuvem, container, roteador…) · enviar SVG/PNG próprio
+- [ ] **Cor da aba** (ex.: vermelho para produção)
+- [ ] Escopo: só esta aba · sempre para este host · todo o grupo
+- [ ] Prévia ao vivo da aba e botão "Restaurar padrão"
+- [ ] Guardar em `hosts.toml`: `nome_aba`, `icone`, `cor`
+
+### Barra lateral (pedido do usuário)
+- [ ] Seções **Conexões SSH**, **Perfis locais** e **Túneis ativos** recolhíveis, com contador de itens
+- [ ] Grupos de hosts (Produção, Staging…) também recolhíveis
+- [ ] Lista com rolagem própria; botão "Nova conexão" fixo no rodapé
+- [ ] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
+- [ ] Ao buscar host, abrir automaticamente os grupos com resultado
+- [ ] Atalho/ação "Recolher tudo" / "Expandir tudo"
+
+### Fase 2c — Docker ⭐ (pedido do usuário)
+Tela própria "Containers" + seção recolhível **Containers** na barra lateral.
+- [ ] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
+- [ ] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
+- [ ] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória
+- [ ] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
+- [ ] **Logs** ao vivo com "acompanhar" e busca
+- [ ] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador
+- [ ] Visões: Logs · Shell · Estatísticas · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (copiar de/para o container)
+- [ ] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura
+- [ ] Atalho sugerido: `Mod+D` abre a tela de containers
+
+### Fase 3 — Produtividade
+- [ ] Painéis divididos (horizontal/vertical) e redimensionáveis
+- [ ] Salvar e restaurar layouts/sessões
+- [ ] Paleta de comandos (Ctrl+Shift+P)
+- [ ] Temas (cores ANSI + interface)
+- [ ] Sugestões de comando / histórico
+
+### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
+
+**Banco embutido (`hydra-store`)**
+- [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app
+- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets
+- [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros
+- [ ] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
+- [ ] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra)
+- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar
+- [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão)
+
+**Busca inteligente**
+- [ ] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F)
+- [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data
+- [ ] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
+- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos
+
+**Cliente HTTP simples (Requisições)**
+- [ ] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
+- [ ] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
+- [ ] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador
+- [ ] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
+- [ ] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…")
+- [ ] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição)
+- [ ] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
+- [ ] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles
+- [ ] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
+- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel)
+- [ ] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
+- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir
+- [ ] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
+- [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo
+- [ ] **Histórico de requisições:** guarda as últimas 500 por coleção, filtros (erros, produção), reenviar; marcar duas e **comparar respostas** lado a lado (ex.: staging × produção)
+- [ ] **Salvar valor da resposta em variável:** clicar num valor do JSON, escolher nome e onde guardar; opção "atualizar sempre que esta requisição rodar" (ex.: `token` do Entrar) e "é segredo" (vai pro cofre)
+- [ ] **Gerar código:** curl, JavaScript (fetch), Python (requests), HTTPie e PowerShell; trocar variáveis pelos valores; segredos ficam de fora por padrão
+- [ ] **Configurações › Requisições HTTP:** tempo limite, redirecionamentos, cookies por ambiente, User-Agent, tamanho máximo, verificação TLS com exceções por host, certificado de cliente (mTLS), proxy, tamanho do histórico
+- [ ] **Enviando:** progresso (DNS, conexão, TLS, esperando), barra do tempo limite e Cancelar (Esc)
+- [ ] **Erros com diagnóstico:** tempo esgotado, endereço não encontrado (com sugestão de correção), certificado não confiável, conexão recusada (oferece túnel ou SSH), resposta grande demais, variável sem valor (não envia), SSH caiu no envio
+- [ ] **Estados vazios e de espera:** sem coleção (detecta `.http` no projeto), histórico vazio, ambiente sem variáveis, baixar modelo da busca, indexando, nada encontrado
+- [ ] Ações das Requisições e da busca na paleta de comandos
+- [ ] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas
+- [ ] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
+- [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet"
+- [ ] Respostas indexadas no `hydra-store` para a busca inteligente
+- [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
+
+### Fase 4 — Plugins
+- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env)
+- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões)
+- [ ] Plugins isolados (iframe/worker), comunicação por mensagens
+- [ ] Temas distribuídos como pacote
+
+### Fase 5 — Extras
+- [ ] SFTP com arrastar e soltar
+- [ ] Túneis (local, remoto, dinâmico/SOCKS) com painel de status
+- [ ] Gravação de sessões (formato asciinema)
+- [ ] Conexão serial
+- [ ] IA: explicar erro, sugerir comando
+- [ ] Sincronização entre dispositivos (criptografada ponta a ponta)
+
+---
+
+## 6. Configuração (rascunho)
+
+Local do arquivo:
+- Windows: `%APPDATA%\HydraShell\config.toml`
+- Linux: `~/.config/hydra-shell/config.toml`
+- macOS: `~/Library/Application Support/HydraShell/config.toml`
+
+```toml
+[aparencia]
+tema = "hydra-escuro"
+fonte = "JetBrains Mono"
+tamanho_fonte = 13
+cursor = "bloco"          # bloco | barra | sublinhado
+opacidade = 1.0
+
+[terminal]
+perfil_padrao = "powershell"
+scrollback = 10000
+copiar_ao_selecionar = false
+
+[[perfis]]
+id = "powershell"
+nome = "PowerShell 7"
+comando = "pwsh.exe"
+args = ["-NoLogo"]
+
+# atalhos ficam em arquivo próprio: atalhos.toml (ver docs/ATALHOS.md)
+
+plugins = ["hydra-tema-dracula"]
+```
+
+Hosts SSH ficam **fora** deste arquivo, em `hosts.toml`, sem segredos. Senhas e passphrases só no cofre.
+
+---
+
+## 6b. Detecção de sistema e ícones
+
+### Como detectar
+| Onde | Como | Resultado |
+|---|---|---|
+| Local (o próprio app) | `std::env::consts::OS` / crate `os_info` | windows, linux (+ distro), macos |
+| Perfil local | Tipo do perfil | PowerShell, cmd, WSL, bash, zsh, fish |
+| WSL | `wsl -l -v` + `/etc/os-release` da distro | ubuntu, debian, alpine… |
+| SSH (remoto) | Após autenticar, abrir **canal `exec` separado** com `uname -s -m; cat /etc/os-release 2>/dev/null` | Linux + `ID=ubuntu`, `VERSION_ID=24.04`; Darwin = macOS; FreeBSD… |
+| SSH em Windows (OpenSSH Server) | `uname` falha → tentar `cmd /c ver` | Windows |
+| Equipamento de rede (sem shell) | Banner do servidor SSH (`SSH-2.0-Cisco…`, `ROSSSH` = MikroTik) | Ícone genérico de roteador/switch |
+| Programa ativo (extra) | Local: processo em primeiro plano do PTY (`sysinfo`); SSH: sequências OSC do shell (título da janela) | vim, htop, docker, git… |
+
+- O canal `exec` é separado do terminal do usuário, então nada aparece na tela nem no histórico.
+- Resultado fica salvo em `hosts.toml` (`os = "ubuntu"`, `os_version = "24.04"`), e o ícone aparece mesmo offline.
+- Se a detecção falhar: ícone genérico de servidor.
+
+### Origem dos ícones
+- **Simple Icons** (simpleicons.org, licença CC0): ubuntu, debian, fedora, archlinux, alpinelinux, raspberrypi, apple, freebsd, redhat, centos, opensuse, linuxmint, docker…
+  - ⚠️ Simple Icons **não inclui logos da Microsoft** (removidos a pedido dela). Fizemos um ícone próprio de Windows (4 quadrados azuis `#3AA0F3`), usado só para identificar o sistema, também em PowerShell e cmd.
+  - Lista atual na tela "Personalizar sessão": **Windows, macOS**, Ubuntu, Debian, Fedora, Arch, Alpine, Raspberry Pi OS, FreeBSD.
+  - Os logos continuam marcas dos donos: usar só para **identificar** o sistema, sem alterar formas.
+- Ajuste de cor para tema escuro: alguns tons oficiais (Debian `#A81D33`, Alpine `#0D597F`, Raspberry `#A22846`) somem no fundo preto; usar variação mais clara (`#E0245E`, `#3FA9D9`, `#E0456A`).
+- Alternativa: fonte **Nerd Fonts** (ícones de SO e programas dentro da própria fonte do terminal).
+
+---
+
+## 7. Segurança
+
+- Segredos nunca em texto puro; usar chaveiro do SO (Windows Credential Manager, macOS Keychain, Secret Service no Linux).
+- Verificar fingerprint do host e avisar em caso de mudança (proteção contra MITM).
+- Plugins sem acesso direto ao sistema; só pelo que o manifesto declarar e o usuário aprovar.
+- Tauri: lista restrita de comandos expostos (capabilities), CSP rígida no WebView.
+- Logs não podem conter senhas, tokens ou conteúdo de sessão por padrão.
+
+---
+
+## 8. Estrutura de pastas proposta
+
+```
+novo-cmd/  (raiz do projeto)
+├─ src-tauri/           # núcleo Rust
+│  ├─ src/
+│  │  ├─ main.rs
+│  │  ├─ pty.rs         # shells locais
+│  │  ├─ ssh/           # sessões, auth, túneis, known_hosts
+│  │  ├─ sftp.rs
+│  │  ├─ docker/        # contextos, listar, exec, logs, stats (bollard)
+│  │  ├─ vault.rs       # credenciais
+│  │  ├─ http/          # cliente HTTP, importadores (Postman, Insomnia, .http, curl)
+│  │  ├─ config.rs      # leitura + watcher
+│  │  └─ plugins/
+│  ├─ icons/
+│  └─ tauri.conf.json
+├─ crates/
+│  └─ hydra-store/     # SQLite + sqlite-vec + indexação multi-vetor de JSON
+├─ src/                 # frontend
+│  ├─ core/             # única camada que fala com o núcleo (Tauri hoje; troca fácil para Electron)
+│  ├─ components/       # TabBar, Sidebar, HostList, Pane, CommandPalette…
+│  ├─ terminal/         # integração xterm.js
+│  ├─ store/
+│  └─ theme/            # tokens da paleta acima
+├─ config/
+│  └─ atalhos.toml      # modelo dos atalhos padrão
+├─ docs/
+│  ├─ PLANEJAMENTO.md
+│  ├─ COMECAR.md       # preparar máquina + primeira entrega
+│  ├─ ATALHOS.md
+│  └─ marca/
+├─ package.json / vite.config.ts / index.html
+├─ README.md
+├─ LICENSE            # GPL-3.0
+├─ .gitignore
+└─ .editorconfig
+```
+
+---
+
+## 9. Decisões em aberto
+
+- [x] **Nome final:** Hydra Shell
+- [x] **Framework do frontend:** TypeScript + React (decidido em 07/12/2026)
+- [x] **Licença:** **GPL-3.0-or-later** (decidido em 07/12/2026). Precisa ser a versão 3, porque russh e partes do Tauri são Apache-2.0, que é compatível com a GPLv3 mas não com a GPLv2. Dependências MIT, Apache-2.0 e CC0 (Simple Icons) podem ser usadas. Cada arquivo de código leva o cabeçalho `SPDX-License-Identifier: GPL-3.0-or-later`. Plugins conversam com o app só pela API em sandbox; a licença deles será definida junto com a API de plugins.
+- [ ] **Formato de config:** TOML (proposto e já usado em `config/atalhos.toml`) ou JSON
+- [ ] **Plugins:** JS/TS em sandbox, WASM, ou ambos?
+- [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado
+- [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional?
+- [ ] **Distribuição:** winget, Homebrew, Flathub, AUR, site próprio
+
+---
+
+## 10. Próximos passos
+
+Planejamento e mockup concluídos. As decisões que faltam na seção 9 não bloqueiam o MVP.
+
+1. **Preparar a máquina:** Rust, Node 22 e bibliotecas do Tauri ([COMECAR.md §1](COMECAR.md#1-preparar-a-máquina)).
+2. **Criar o esqueleto** Tauri 2 + React + TypeScript na raiz ([COMECAR.md §2](COMECAR.md#2-criar-o-esqueleto)).
+3. **MVP, semana 1:** janela no visual C, abas com shell local (`portable-pty` + xterm.js), Ctrl+W, ícones de sistema e leitura do `config.toml`/`atalhos.toml` ([COMECAR.md §3](COMECAR.md#3-primeira-entrega-mvp-semana-1)). **Fim da semana: teste de desempenho do terminal e decisão final Tauri × Electron** (seção 4).
+4. **Fase 2:** SSH com `russh` numa segunda aba, cofre de senhas e detecção do sistema remoto.
+5. **Fase 2c:** Docker com `bollard`, local e via SSH.
+6. **Fase 3b (primeira versão):** banco embutido `hydra-store`, busca inteligente e cliente HTTP simples.

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="1024"
+   height="1024"
+   viewBox="0 0 1024 1024"
+   version="1.1"
+   id="svg38"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs17">
+    <linearGradient
+       id="red"
+       x2="0.25"
+       y2="1">
+      <stop
+         stop-color="#ff4132"
+         id="stop2" />
+      <stop
+         offset="0.5"
+         stop-color="#ff0808"
+         id="stop4" />
+      <stop
+         offset="1"
+         stop-color="#d90000"
+         id="stop6" />
+    </linearGradient>
+    <linearGradient
+       id="white"
+       x2="0"
+       y2="1">
+      <stop
+         stop-color="#fff"
+         id="stop9" />
+      <stop
+         offset="1"
+         stop-color="#ffd2c8"
+         id="stop11" />
+    </linearGradient>
+    <filter
+       id="glow"
+       x="-0.099907493"
+       y="-0.082066869"
+       width="1.199815"
+       height="1.1641337">
+      <feGaussianBlur
+         stdDeviation="9"
+         id="feGaussianBlur14" />
+    </filter>
+  </defs>
+  <defs
+     id="defs22">
+    <clipPath
+       id="r">
+      <rect
+         x="40"
+         y="40"
+         width="944"
+         height="944"
+         rx="200"
+         id="rect19" />
+    </clipPath>
+  </defs>
+  <rect
+     x="40"
+     y="40"
+     width="944"
+     height="944"
+     rx="200"
+     fill="#000000"
+     id="rect24" />
+  <g
+     clip-path="url(#r)"
+     id="g28">
+    <path
+       id="rect26"
+       style="fill:#d90000"
+       d="M 40,40 H 984 V 230 H 40 Z" />
+  </g>
+  <g
+     aria-label="&gt;"
+     id="text30"
+     style="font-weight:800;font-size:470px;font-family:'JetBrainsMono Nerd Font';fill:#ff0808;filter:url(#glow)">
+    <path
+       d="m 182.9,756.97 v -63.92 l 129.72,-56.87 q 9.4,-4.23 19.74,-7.05 10.34,-2.82 16.45,-3.76 -6.11,-0.94 -16.45,-3.29 -10.34,-2.82 -19.74,-7.05 L 182.9,558.16 v -64.39 l 216.2,97.76 v 67.21 z"
+       id="path43" />
+  </g>
+  <g
+     aria-label="&gt;"
+     id="text32"
+     style="font-weight:800;font-size:470px;font-family:'JetBrainsMono Nerd Font';fill:url(#red)">
+    <path
+       d="m 182.9,756.97 v -63.92 l 129.72,-56.87 q 9.4,-4.23 19.74,-7.05 10.34,-2.82 16.45,-3.76 -6.11,-0.94 -16.45,-3.29 -10.34,-2.82 -19.74,-7.05 L 182.9,558.16 v -64.39 l 216.2,97.76 v 67.21 z"
+       id="path46" />
+  </g>
+  <rect
+     x="500"
+     y="705"
+     width="320"
+     height="70"
+     fill="#FFFFFF"
+     id="rect34" />
+  <rect
+     x="40"
+     y="40"
+     width="944"
+     height="944"
+     rx="200"
+     fill="none"
+     stroke="#2E1616"
+     stroke-width="10"
+     id="rect36" />
+</svg>

@@ -1,0 +1,108 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Hydra Shell — atalhos de teclado
+#
+#  Onde fica este arquivo no app instalado:
+#    Windows : %APPDATA%\HydraShell\atalhos.toml
+#    Linux   : ~/.config/hydra-shell/atalhos.toml
+#    macOS   : ~/Library/Application Support/HydraShell/atalhos.toml
+#
+#  Este arquivo do repositório é o MODELO com os padrões. No app, o usuário só
+#  precisa escrever o que quer MUDAR; o resto continua no padrão.
+#  O app recarrega o arquivo ao salvar. Guia completo: docs/ATALHOS.md
+# ─────────────────────────────────────────────────────────────────────────────
+#
+#  Como escrever uma combinação
+#    - Teclas separadas por "+":          "Ctrl+Shift+T", "Alt+Shift+=", "F11"
+#    - "Mod" muda conforme o sistema:     Windows/Linux = Ctrl+Shift   ·   macOS = ⌘ (Cmd)
+#    - Vários atalhos para a mesma ação:  ["Mod+W", "Ctrl+F4"]
+#    - Desativar um atalho:               ""
+#    - Nomes de teclas: A–Z, 0–9, F1–F12, Enter, Tab, Esc, Espaco, Backspace,
+#      Delete, Home, End, PageUp, PageDown, Cima, Baixo, Esquerda, Direita,
+#      e símbolos: = - , . / ; ' [ ] \ `
+#
+#  Atenção: Ctrl + letra SEM Shift também é usado pelo shell
+#    (Ctrl+C interrompe, Ctrl+R busca no histórico, Ctrl+W apaga palavra,
+#     Ctrl+K apaga até o fim da linha…). Por isso os padrões usam "Mod".
+#    Se você usar Ctrl + letra, o Hydra Shell avisa e, ao apertar o atalho
+#    duas vezes seguidas, repassa a tecla para o shell.
+
+versao = 1
+
+[atalhos]
+# ── Abas ─────────────────────────────────────────────────────────────────────
+"aba.nova"              = "Mod+T"
+"aba.fechar"            = "Ctrl+W"          # PERSONALIZADO (padrão: "Mod+W"). Conflita com o shell, ver aviso acima.
+"aba.proxima"           = "Ctrl+Tab"
+"aba.anterior"          = "Ctrl+Shift+Tab"
+"aba.ir_para"           = "Ctrl+1…9"        # Ctrl+1 vai para a aba 1, e assim por diante
+"aba.reabrir_fechada"   = "Mod+Alt+T"
+"aba.renomear"          = "F2"              # abre "Personalizar sessão"
+
+# ── Painéis ──────────────────────────────────────────────────────────────────
+"painel.dividir_lado"   = "Alt+Shift+="
+"painel.dividir_baixo"  = "Alt+Shift+-"
+"painel.foco"           = "Alt+Setas"
+"painel.redimensionar"  = "Alt+Shift+Setas"
+"painel.maximizar"      = "Mod+Enter"
+"painel.fechar"         = "Mod+Alt+W"
+
+# ── Terminal ─────────────────────────────────────────────────────────────────
+"terminal.copiar"       = "Mod+C"
+"terminal.colar"        = "Mod+V"
+"terminal.buscar"       = "Mod+F"
+"terminal.limpar"       = "Mod+L"
+"terminal.fonte_maior"  = "Ctrl+="
+"terminal.fonte_menor"  = "Ctrl+-"
+"terminal.fonte_padrao" = "Ctrl+0"
+"terminal.rolar_cima"   = "Shift+PageUp"
+"terminal.rolar_baixo"  = "Shift+PageDown"
+
+# ── SSH ──────────────────────────────────────────────────────────────────────
+"ssh.nova_conexao"      = "Mod+N"
+"ssh.conexao_rapida"    = "Mod+O"
+"ssh.sftp"              = "Mod+S"
+"ssh.reconectar"        = "Mod+R"
+
+# ── Docker ───────────────────────────────────────────────────────────────────
+"docker.painel"         = "Mod+D"           # abre a tela de containers
+"docker.shell"          = "Mod+Alt+D"       # shell no container selecionado
+"docker.logs"           = "Mod+Alt+L"       # logs do container selecionado
+
+# ── Requisições e busca ──────────────────────────────────────────────────────
+"req.painel"            = "Mod+H"           # abre a tela de Requisições
+"req.ambiente"          = "Mod+E"           # abre o seletor de ambiente; depois 1, 2, 3
+"busca.abrir"           = "Mod+Alt+F"       # busca inteligente
+# Atalhos de contexto: só valem com o foco na tela de Requisições (não vão para o shell)
+"req.enviar"            = "Ctrl+Enter"
+"req.cancelar"          = "Esc"
+"req.salvar"            = "Ctrl+S"
+"req.nova"              = "Ctrl+N"
+"req.renomear"          = "F2"
+"req.duplicar"          = ""                # sem atalho: Ctrl+D é do shell e Mod+D é do Docker
+
+# ── Aplicativo ───────────────────────────────────────────────────────────────
+"app.atalhos"           = "Ctrl+K"          # PERSONALIZADO (padrão: "Mod+K"). Conflita com o shell, ver aviso acima.
+"app.paleta"            = "Mod+P"
+"app.configuracoes"     = "Ctrl+,"
+"app.barra_lateral"     = "Mod+B"
+"app.tela_cheia"        = "F11"
+"app.sobre"             = ""                # sem atalho
+
+# ── Diferenças só no macOS (opcional) ────────────────────────────────────────
+# O que estiver aqui vale apenas no Mac e tem prioridade sobre [atalhos].
+[atalhos.macos]
+"app.tela_cheia"        = "Ctrl+Cmd+F"
+"app.configuracoes"     = "Cmd+,"
+
+# ── Macros: um atalho que digita um texto no terminal ────────────────────────
+# "\n" no fim = aperta Enter. Pode limitar a um perfil ou host com "so_em".
+[[macro]]
+teclas  = "Ctrl+Alt+1"
+nome    = "Status da API"
+enviar  = "sudo systemctl status api --no-pager\n"
+so_em   = ["host:prod-api-01"]
+
+[[macro]]
+teclas  = "Ctrl+Alt+G"
+nome    = "Git status"
+enviar  = "git status -sb\n"
