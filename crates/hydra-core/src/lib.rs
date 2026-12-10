@@ -2,6 +2,7 @@
 //! Núcleo do Hydra Shell. Tudo aqui é testável sem interface gráfica.
 
 pub mod config;
+pub mod docker;
 pub mod hosts;
 pub mod keymap;
 pub mod osinfo;
