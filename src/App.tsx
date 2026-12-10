@@ -13,7 +13,7 @@ import { Requests } from "./screens/Requests";
 import { Search } from "./screens/Search";
 import { Settings } from "./screens/Settings";
 import { useApp, type View } from "./store/app";
-import { applyOptions } from "./terminal/engine";
+import { applyOptions, reconnectLost } from "./terminal/engine";
 import { reloadPlugins } from "./terminal/plugins";
 
 const SCREENS: Record<Exclude<View, "terminal">, () => React.ReactNode> = {
@@ -39,7 +39,12 @@ export function App() {
       if (!localStorage.getItem("welcomed")) app.show({ type: "welcome" });
     });
     core.appInfo().then(setInfo).catch(() => {});
-    const exit = core.onSessionExit((id) => useApp.getState().patchSession(id, { status: "exited", running: false }));
+    const exit = core.onSessionExit((id, code) => {
+      const session = useApp.getState().sessions[id];
+      // sem código de saída num SSH quer dizer que a ligação caiu
+      if (session?.target.kind === "ssh" && session.status === "ready" && code === null) void reconnectLost(id);
+      else useApp.getState().patchSession(id, { status: "exited", running: false });
+    });
     const changed = core.onConfigChanged(() => void useApp.getState().load().then(() => applyOptions()));
     return () => {
       void exit.then((stop) => stop());

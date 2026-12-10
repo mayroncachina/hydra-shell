@@ -123,7 +123,7 @@ function trackCommands(id: string, handle: Handle) {
   });
 }
 
-function connect(id: string, handle: Handle) {
+function connect(id: string, handle: Handle, retry?: number) {
   const { term } = handle;
   const app = useApp.getState();
   const session = app.sessions[id];
@@ -147,9 +147,35 @@ function connect(id: string, handle: Handle) {
     })
     .catch((error: SshError | string) => {
       if (!useApp.getState().sessions[id]) return;
+      // na reconexão, falha de rede tenta de novo; o resto precisa da pessoa
+      if (retry !== undefined && (typeof error !== "object" || error.tipo === "other")) {
+        void reconnectLost(id, retry + 1);
+        return;
+      }
       useApp.getState().patchSession(id, { status: "error" });
       handleOpenError(id, error);
     });
+}
+
+const RETRY_SECONDS = [2, 5, 15];
+
+/** Conexão SSH que caiu: reconecta no mesmo painel, sem apagar o que está na tela. */
+export async function reconnectLost(id: string, attempt = 0) {
+  const handle = handles.get(id);
+  if (!handle || !useApp.getState().sessions[id]) return;
+  const say = (text: string) => handle.term.write(`\r\n\x1b[33m${text}\x1b[0m\r\n`);
+  const wait = RETRY_SECONDS[attempt];
+  if (wait === undefined) {
+    useApp.getState().patchSession(id, { status: "exited" });
+    say("Não foi possível reconectar.");
+    return;
+  }
+  useApp.getState().patchSession(id, { status: "connecting", running: false });
+  say(`Conexão perdida. Tentando de novo em ${wait} s…`);
+  await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+  if (!handles.has(id)) return;
+  await core.closeSession(id).catch(() => {});
+  connect(id, handle, attempt);
 }
 
 function handleOpenError(id: string, error: SshError | string) {

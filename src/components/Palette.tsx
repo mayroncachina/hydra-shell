@@ -108,6 +108,8 @@ export function CommandPalette() {
     ...Object.keys(keymap?.bindings ?? {})
       .filter((a) => ACTION_LABELS[a] && !a.startsWith("req.") && !["app.paleta", "painel.foco", "painel.redimensionar", "aba.ir_para"].includes(a))
       .map((a) => ({ label: ACTION_LABELS[a], detail: keymap?.bindings[a]?.[0], run: () => void runAction(a) })),
+    { label: "Layout: salvar abas e painéis", run: () => useApp.getState().saveLayout() },
+    { label: "Layout: abrir o salvo", run: () => useApp.getState().restoreLayout() },
     { label: "Painéis: ligar ou desligar broadcast", run: () => useApp.setState((s) => ({ broadcast: !s.broadcast })) },
     ...VIEWS.map(([view, label]) => ({ label: `Ir para ${label}`, run: () => useApp.getState().setView(view) })),
     ...snippets.map((s) => ({ label: s.nome, detail: s.comando, icon: "code", run: () => runSnippet(s) })),

@@ -11,6 +11,10 @@ export function sessionsOf(pane: Pane): string[] {
   return pane.type === "leaf" ? [pane.session] : [...sessionsOf(pane.a), ...sessionsOf(pane.b)];
 }
 
+export function mapPane(pane: Pane, f: (session: string) => string): Pane {
+  return pane.type === "leaf" ? leaf(f(pane.session)) : { ...pane, a: mapPane(pane.a, f), b: mapPane(pane.b, f) };
+}
+
 export function split(pane: Pane, target: string, dir: "row" | "column", added: string): Pane {
   if (pane.type === "leaf") {
     return pane.session === target ? { type: "split", dir, ratio: 0.5, a: pane, b: leaf(added) } : pane;

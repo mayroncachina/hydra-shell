@@ -7,6 +7,7 @@ import { comboOf } from "../lib/keys";
 import { atPath, bytes, errorText, when } from "../lib/text";
 import { Check, Empty, Field, Modal, Tabs, ask, confirmThen, run, useLoad } from "../components/ui";
 import { useApp } from "../store/app";
+import { typeInTerminal } from "./Library";
 
 const blank = (): HttpRequest => ({
   name: "Nova requisição", folder: "", method: "GET", url: "", headers: [], params: [], body: { kind: "none" }, auth: { kind: "none" },
@@ -243,6 +244,8 @@ export function Requests() {
   const [typed, setTyped] = useState("");
   const [pasted, setPasted] = useState("");
   const env = environments.find((e) => e.name === environment);
+  const stored = current && collections.find((c) => c.name === current.collection)?.requests[current.index];
+  const unsaved = stored ? JSON.stringify(stored) !== JSON.stringify(draft) : !!draft.url;
   const keymap = useApp((s) => s.keymap);
   const notify = useApp((s) => s.notify);
 
@@ -389,6 +392,7 @@ export function Requests() {
       <div className="request-main">
         <div className="row-gap">
           <h1 onDoubleClick={rename}>{draft.name}</h1>
+          {unsaved && <span className="badge warn">não salva</span>}
           <button className="button small" onClick={rename}>Renomear</button>
           <button className="button small" onClick={duplicate}>Duplicar</button>
           <div className="grow" />
@@ -456,6 +460,11 @@ export function Requests() {
       )}
       {dialog === "code" && (
         <Modal title="Gerar código" wide onClose={() => setDialog("")} footer={<>
+          <button className="button" onClick={() => run(async () => {
+            const list = await core.snippets();
+            await core.saveSnippets([...list, { id: `snip-${Date.now()}`, nome: draft.name, comando: code.text, tags: ["http"] }]);
+          }, "Salvo nos snippets")}>Salvar como snippet</button>
+          <button className="button" onClick={() => { setDialog(""); typeInTerminal(code.text); }}>Colocar no terminal</button>
           <div className="grow" /><button className="button primary" onClick={() => run(() => system.copy(code.text), "Código copiado")}>Copiar</button>
         </>}>
           <div className="row-gap">

@@ -2,7 +2,7 @@
 // Estado central. Mudanças passam pelas ações daqui.
 import { create } from "zustand";
 import { core, type AppConfig, type Host, type Keymap, type Profile, type Target } from "../core";
-import { leaf, remove, resize, sessionsOf, split, swap, type Pane } from "../lib/panes";
+import { leaf, mapPane, remove, resize, sessionsOf, split, swap, type Pane } from "../lib/panes";
 
 export type View =
   | "terminal" | "containers" | "kubernetes" | "tunnels" | "sftp" | "requests" | "search"
@@ -79,6 +79,8 @@ interface State {
   moveTab: (id: string, before: string) => void;
   patchSession: (id: string, change: Partial<Session>) => void;
   reconnect: (id: string, target?: Target) => void;
+  saveLayout: () => void;
+  restoreLayout: () => void;
 }
 
 let counter = 0;
@@ -249,6 +251,39 @@ export const useApp = create<State>((set, get) => ({
 
   patchSession: (id, change) =>
     set((s) => (s.sessions[id] ? { sessions: { ...s.sessions, [id]: { ...s.sessions[id], ...change } } } : {})),
+
+  saveLayout: () => {
+    const { tabs, sessions } = get();
+    const layout = tabs.map(({ root, title, icon, color, group }) => ({
+      title, icon, color, group,
+      // só o destino de cada painel; senha digitada nunca é gravada
+      root: mapPane(root, (id) => {
+        const target = sessions[id].target;
+        return JSON.stringify(target.kind === "ssh" ? { kind: "ssh", host: target.host } : target);
+      }),
+    }));
+    globalThis.localStorage?.setItem("layout", JSON.stringify(layout));
+    get().notify(`Layout salvo: ${layout.length} aba(s)`);
+  },
+
+  restoreLayout: () => {
+    const saved: Omit<Tab, "id" | "focus" | "maximized">[] = JSON.parse(globalThis.localStorage?.getItem("layout") ?? "[]");
+    if (!saved.length) return get().notify("Não há layout salvo.");
+    const { hosts, profiles } = get();
+    const sessions: Record<string, Session> = {};
+    const tabs = saved.map((entry) => {
+      const root = mapPane(entry.root, (json) => {
+        const target = JSON.parse(json) as Target;
+        const info = describe(target, hosts, profiles);
+        const session = newSession(target, info.title, info.icon);
+        sessions[session.id] = session;
+        return session.id;
+      });
+      const focus = sessionsOf(root)[0];
+      return { ...entry, root, focus, id: `t${focus}`, maximized: false };
+    });
+    set((s) => ({ tabs: [...s.tabs, ...tabs], sessions: { ...s.sessions, ...sessions }, activeTab: tabs[0].id, view: "terminal" }));
+  },
 
   reconnect: (id, target) => {
     const old = get().sessions[id];

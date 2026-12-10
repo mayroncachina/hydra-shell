@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { diff, pretty } from "./diff";
 import { comboOf, controlByte, expand, lookup } from "./keys";
-import { leaf, remove, resize, sessionsOf, split } from "./panes";
+import { leaf, mapPane, remove, resize, sessionsOf, split } from "./panes";
 import { atPath, decodeBase64, fill, tabTitle, variablesOf } from "./text";
 
 const key = (key: string, code: string, mods = "") => ({
@@ -35,6 +35,7 @@ describe("painéis", () => {
     expect(wider.type === "split" && wider.ratio).toBeCloseTo(0.6);
     expect(remove(remove(tree, "b")!, "c")).toEqual(leaf("a"));
     expect(remove(leaf("a"), "a")).toBeNull();
+    expect(sessionsOf(mapPane(tree, (s) => s.toUpperCase()))).toEqual(["A", "B", "C"]);
   });
 });
 
