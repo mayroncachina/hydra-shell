@@ -216,6 +216,7 @@ function ContainerList({ context }: { context: string }) {
                 <button className="button" onClick={() => confirmThen("Parar container", `Parar ${current.name}${host ? ` em ${host.nome}` : ""}?`, "Parar", () => act(current, "stop"))}>Parar</button>
               </> : <button className="button primary" onClick={() => act(current, "start")}>Iniciar</button>}
               <button className="button" onClick={() => confirmThen("Remover container", `Remover ${current.name}${host ? ` em ${host.nome}` : ""}? O que não estiver em volume se perde.`, "Remover", () => { act(current, "remove"); setSelected(""); })}>Remover</button>
+              <button className="button" onClick={() => run(() => system.copy(current.id), "ID copiado")}>Copiar ID</button>
               {current.public_port && !context && <button className="button" onClick={() => run(() => system.openUrl(`http://localhost:${current.public_port}`))}>Abrir porta {current.public_port}</button>}
             </div>
             <Tabs value={tab} onChange={setTab} options={[["logs", "Logs"], ["stats", "Stats"], ["inspect", "Inspect"], ["files", "Arquivos"]]} />

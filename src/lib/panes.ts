@@ -11,6 +11,15 @@ export function sessionsOf(pane: Pane): string[] {
   return pane.type === "leaf" ? [pane.session] : [...sessionsOf(pane.a), ...sessionsOf(pane.b)];
 }
 
+/** Muda o tamanho de uma divisão específica (arraste com o mouse). */
+export function withRatio(pane: Pane, node: Pane, ratio: number): Pane {
+  if (pane.type === "leaf") return pane;
+  if (pane === node) return { ...pane, ratio: Math.min(0.9, Math.max(0.1, ratio)) };
+  const a = withRatio(pane.a, node, ratio);
+  const b = withRatio(pane.b, node, ratio);
+  return a === pane.a && b === pane.b ? pane : { ...pane, a, b };
+}
+
 export function mapPane(pane: Pane, f: (session: string) => string): Pane {
   return pane.type === "leaf" ? leaf(f(pane.session)) : { ...pane, a: mapPane(pane.a, f), b: mapPane(pane.b, f) };
 }

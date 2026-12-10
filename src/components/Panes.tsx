@@ -97,11 +97,33 @@ function Terminal({ id, tab, alone }: { id: string; tab: Tab; alone: boolean }) 
   );
 }
 
+function Divider({ pane, tab }: { pane: Extract<Pane, { type: "split" }>; tab: Tab }) {
+  const start = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const box = e.currentTarget.parentElement!.getBoundingClientRect();
+    let node: Pane = pane;
+    const move = (event: PointerEvent) => {
+      const ratio = pane.dir === "row" ? (event.clientX - box.left) / box.width : (event.clientY - box.top) / box.height;
+      const { tabs, setRatio } = useApp.getState();
+      setRatio(tab.id, node, ratio);
+      // a árvore é imutável: acompanha o novo objeto da mesma divisão
+      const find = (p: Pane): Pane | undefined =>
+        p.type === "leaf" ? undefined : sessionsOf(p).join() === sessionsOf(pane).join() ? p : (find(p.a) ?? find(p.b));
+      node = find(useApp.getState().tabs.find((t) => t.id === tab.id)?.root ?? tabs[0].root) ?? node;
+    };
+    const stop = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", stop); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  };
+  return <div className="divider" role="separator" aria-orientation={pane.dir === "row" ? "vertical" : "horizontal"} onPointerDown={start} />;
+}
+
 function Node({ pane, tab }: { pane: Pane; tab: Tab }) {
   if (pane.type === "leaf") return <Terminal key={pane.session} id={pane.session} tab={tab} alone={sessionsOf(tab.root).length === 1} />;
   return (
     <div className={`split split-${pane.dir}`}>
       <div style={{ flex: pane.ratio }}><Node pane={pane.a} tab={tab} /></div>
+      <Divider pane={pane} tab={tab} />
       <div style={{ flex: 1 - pane.ratio }}><Node pane={pane.b} tab={tab} /></div>
     </div>
   );

@@ -83,6 +83,11 @@ function trackCommands(id: string, handle: Handle) {
     }
     return true;
   });
+  term.parser.registerOscHandler(7, (data) => {
+    const path = data.match(/^file:\/\/[^/]*(\/.*)$/)?.[1];
+    if (path) useApp.getState().patchSession(id, { cwd: path });
+    return true;
+  });
   term.parser.registerOscHandler(133, (data) => {
     const [kind, value] = data.split(";");
     if (kind === "C") {

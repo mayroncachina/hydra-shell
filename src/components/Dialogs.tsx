@@ -56,7 +56,7 @@ function Customize({ id }: { id: string }) {
   const [osc, setOsc] = useState(localStorage.getItem(`osc-title:${id}`) === "1");
   if (!tab || !session) return null;
   const title = tabTitle(name, {
-    usuario: host?.usuario ?? "", host: host?.endereco ?? "local", programa: session.title, so: session.version || session.icon, pasta: "~",
+    usuario: host?.usuario ?? "", host: host?.endereco ?? "local", programa: session.title, so: session.version || session.icon, pasta: session.cwd || "~",
   }) || session.title;
 
   const save = () => run(async () => {

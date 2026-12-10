@@ -2,7 +2,7 @@
 // Estado central. Mudanças passam pelas ações daqui.
 import { create } from "zustand";
 import { core, type AppConfig, type Host, type Keymap, type Profile, type Target } from "../core";
-import { leaf, mapPane, remove, resize, sessionsOf, split, swap, type Pane } from "../lib/panes";
+import { leaf, mapPane, remove, resize, sessionsOf, split, swap, withRatio, type Pane } from "../lib/panes";
 
 export type View =
   | "terminal" | "containers" | "kubernetes" | "tunnels" | "sftp" | "requests" | "search"
@@ -20,6 +20,8 @@ export interface Session {
   /** muda a cada reconexão, para recriar o terminal */
   attempt: number;
   version: string;
+  /** pasta atual, informada pelo shell (OSC 7) */
+  cwd: string;
 }
 
 export interface Tab {
@@ -75,6 +77,7 @@ interface State {
   reopen: () => void;
   focusPane: (session: string) => void;
   resizePane: (dir: "row" | "column", delta: number) => void;
+  setRatio: (tab: string, node: Pane, ratio: number) => void;
   updateTab: (id: string, change: Partial<Tab>) => void;
   moveTab: (id: string, before: string) => void;
   patchSession: (id: string, change: Partial<Session>) => void;
@@ -111,7 +114,7 @@ function describe(target: Target, hosts: Host[], profiles: Profile[]) {
 function newSession(target: Target, title: string, icon: string): Session {
   return {
     id: newId(), target, title, icon, status: "connecting", running: false, lastExit: null,
-    recording: false, attempt: 0, version: "",
+    recording: false, attempt: 0, version: "", cwd: "",
   };
 }
 
@@ -236,6 +239,9 @@ export const useApp = create<State>((set, get) => ({
 
   resizePane: (dir, delta) =>
     set((s) => ({ tabs: s.tabs.map((t) => (t.id === s.activeTab ? { ...t, root: resize(t.root, t.focus, dir, delta) } : t)) })),
+
+  setRatio: (id, node, ratio) =>
+    set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, root: withRatio(t.root, node, ratio) } : t)) })),
 
   updateTab: (id, change) => set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...change } : t)) })),
 
