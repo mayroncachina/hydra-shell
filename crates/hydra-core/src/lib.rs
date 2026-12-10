@@ -2,6 +2,7 @@
 //! Núcleo do Hydra Shell. Tudo aqui é testável sem interface gráfica.
 
 pub mod config;
+pub mod hosts;
 pub mod keymap;
 pub mod osinfo;
 pub mod paths;
@@ -9,4 +10,5 @@ pub mod profiles;
 pub mod pty;
 pub mod recording;
 pub mod snippets;
+pub mod ssh;
 pub mod vault;
