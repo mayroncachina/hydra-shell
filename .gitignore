@@ -24,3 +24,4 @@ npm-debug.log*
 
 # Cache das ferramentas de auditoria
 .hallmark/
+target/

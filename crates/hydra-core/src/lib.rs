@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Núcleo do Hydra Shell. Tudo aqui é testável sem interface gráfica.
+
+pub mod config;
+pub mod keymap;
+pub mod osinfo;
+pub mod paths;
+pub mod profiles;
+pub mod pty;
+pub mod recording;
+pub mod snippets;
+pub mod vault;
