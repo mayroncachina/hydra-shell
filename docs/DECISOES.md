@@ -14,3 +14,5 @@ Registro das dúvidas que surgiram e do que foi decidido sem consultar, para rev
 | 8 | `russh-keys` está parado | Usado o módulo `russh::keys` | — |
 | 9 | Docker remoto sem expor porta: como? | HTTP direto sobre o canal `direct-streamlocal` do SSH, sem porta local | — |
 | 10 | Shell dentro de container | `docker exec -it` (local ou no servidor), em vez de anexar pela API | — |
+| 11 | Qualidade da busca por significado com o `multilingual-e5-small` do plano | Mantido. Medido com o modelo real: acerta paráfrases em português, mas o exemplo do README ("timeout no pagamento" → "gateway não respondeu") ficou em 3º de 5, e "disco cheio" não achou "no space left on device". A busca por palavra continua sendo o padrão | Avaliar um modelo maior ou busca híbrida (palavra + significado) e ajustar o texto do README |
+| 12 | Modelo no instalador? | Não. Baixado só ao ligar o recurso; ocupa cerca de 460 MB em disco, e não os 118 MB previstos | Usar uma versão quantizada |
