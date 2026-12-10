@@ -4,6 +4,7 @@
 pub mod config;
 pub mod docker;
 pub mod hosts;
+pub mod http;
 pub mod keymap;
 pub mod osinfo;
 pub mod paths;
