@@ -89,37 +89,24 @@ O Rust cuida de tudo o que conversa com o sistema e com a rede. A interface só 
 
 ## Situação atual
 
-🚧 **Planejamento concluído, código prestes a começar** (veja [`docs/COMECAR.md`](docs/COMECAR.md)). Até aqui foram definidos:
+🚧 **Primeira implementação completa na branch `DEV`**, verificada em Linux. Ainda não há instaladores, e o app **não foi testado em Windows nem em macOS**.
 
-- O nome, o logo e a paleta de cores ([`docs/marca/`](docs/marca/)).
-- A arquitetura, as fases de desenvolvimento e as decisões tomadas, no [plano do projeto](docs/PLANEJAMENTO.md).
-- O mockup navegável com 53 telas, incluindo a janela principal escolhida (variante C). Capturas de todas em [`docs/TELAS.md`](docs/TELAS.md).
-- O guia de atalhos ([`docs/ATALHOS.md`](docs/ATALHOS.md)) e o modelo do arquivo de atalhos.
+Como compilar e testar: [`docs/DESENVOLVER.md`](docs/DESENVOLVER.md). O que está pronto e o que falta, item a item: [plano do projeto](docs/PLANEJAMENTO.md). Decisões tomadas na implementação: [`docs/DECISOES.md`](docs/DECISOES.md).
 
-**Ordem de desenvolvimento prevista:**
-1. **MVP:** janela, abas, shells locais e configuração.
-2. **SSH:** conexões, cofre de senhas, ícones automáticos e túneis.
-3. **Docker:** containers locais e remotos.
-4. **Requisições HTTP e busca inteligente,** que já entram na primeira versão.
-5. **Recursos avançados:** SFTP, painéis com broadcast, snippets, histórico, plugins e sincronização.
+Os recursos descritos acima são o objetivo do projeto. Ainda **não** existem: importação do Termius, botão para explicar erros, busca por significado em logs, gravações e snippets, mapa dos serviços do Compose, conexão serial e atualização automática.
 
 ## Organização da pasta
 
 ```
-novo-cmd/
-├── README.md            este texto
-├── LICENSE              GPL-3.0
-├── config/
-│   └── atalhos.toml     modelo do arquivo de atalhos
-└── docs/
-    ├── PLANEJAMENTO.md  plano completo e decisões
-    ├── COMECAR.md       preparar a máquina e primeira entrega
-    ├── IDEIAS.md        ideias para implementar no futuro
-    ├── ATALHOS.md       guia dos atalhos de teclado
-    ├── TELAS.md         capturas das 53 telas, ligadas ao plano
-    ├── telas/           as capturas (WebP, 1440 × 900)
-    ├── mockup/          fontes do mockup (.dc.html) e ícones de sistema
-    └── marca/           logos e ícones em SVG
+hydra-shell/
+├── crates/
+│   ├── hydra-core/      terminal, SSH, Docker, HTTP, cofre, configuração
+│   └── hydra-store/     histórico e busca
+├── src-tauri/           aplicativo Tauri (comandos)
+├── src/                 interface em React
+├── config/atalhos.toml  modelo do arquivo de atalhos
+├── docker/ e scripts/   ambiente de build e testes
+└── docs/                plano, guias, mockup, capturas e marca
 ```
 
 ## Licença

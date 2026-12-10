@@ -67,8 +67,8 @@ export function Search() {
               <small className="muted">{hit.item.host} · {when(hit.item.created)}</small>
             </div>
             <code className="pre">{hit.snippet}</code>
-            {hit.why && <p className="muted">{hit.why}</p>}
-            {hit.paths.length > 0 && <p className="muted">Campos: {hit.paths.slice(0, 4).map((p) => p.path).join(", ")}</p>}
+            {hit.why && <p className="muted">{hit.why}{meaning === "meaning" && ` · nota ${hit.score.toFixed(2)}`}</p>}
+            {hit.paths.length > 0 && <p className="muted">Campos: {hit.paths.slice(0, 4).map((p) => `${p.path} (${p.score.toFixed(2)})`).join(", ")}</p>}
             <div className="row-gap">
               {hit.item.source === "historico" && <button className="button small" onClick={() => typeInTerminal(hit.item.text)}>Usar no terminal</button>}
               <button className="button small" onClick={() => run(() => system.copy(hit.item.text), "Copiado")}>Copiar</button>

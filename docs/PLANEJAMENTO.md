@@ -210,25 +210,27 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 
 ## 5. Funcionalidades por fase
 
+> Situação em dezembro de 2026, branch `DEV`: **[x]** implementado; **[ ]** falta ou está parcial (ver a nota). "Implementado" foi verificado em Linux; **nada foi testado em Windows nem em macOS**.
+
 ### Fase 1 — MVP
 
 🖼️ Telas: [Janela principal](TELAS.md#mainc) · [Primeira execução · boas-vindas animada](TELAS.md#boasvindas) · [Confirmar fechar aba](TELAS.md#fecharaba) · [Estados vazios](TELAS.md#estadosvazios) · [Configurações › Terminal](TELAS.md#configterminal) · [Configurações › Perfis locais](TELAS.md#configperfis) · [Alternativa A · abas no topo + barra lateral de hosts](TELAS.md#main) · [Alternativa B · sessões na lateral + blocos de comando](TELAS.md#mainb)
-- [ ] Janela sem decoração nativa, barra de título própria com abas
-- [ ] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos)
-- [ ] Perfis locais detectados automaticamente (PowerShell, cmd, WSL, bash, zsh)
-- [ ] Arquivo de configuração com recarga ao salvar
-- [ ] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte
+- [x] Janela sem decoração nativa, barra de título própria com abas
+- [x] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos)
+- [x] Perfis locais detectados automaticamente (PowerShell, cmd, WSL, bash, zsh) — *PowerShell, cmd e WSL não foram testados num Windows*
+- [x] Arquivo de configuração com recarga ao salvar
+- [x] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte
 
 ### Fase 2 — SSH
 
 🖼️ Telas: [Erros de conexão](TELAS.md#errosconexao) · [Nova conexão SSH](TELAS.md#novaconexao) · [Conexão rápida](TELAS.md#conexaorapida) · [Configurações › Conexões SSH](TELAS.md#configssh)
-- [ ] Cadastro de hosts com grupos e tags
-- [ ] Autenticação: senha, chave privada, agente SSH, certificado
-- [ ] Cofre de credenciais (chaveiro do SO + arquivo cifrado)
-- [ ] Importar do `~/.ssh/config`
-- [ ] Jump host (ProxyJump), keepalive, reconexão automática
-- [ ] Verificação de fingerprint (known_hosts)
-- [ ] Botão "Testar conexão"
+- [x] Cadastro de hosts com grupos e tags
+- [x] Autenticação: senha, chave privada, agente SSH, certificado — *testados senha e chave; agente e certificado sem teste*
+- [x] Cofre de credenciais (chaveiro do SO + arquivo cifrado) — *chaveiro do sistema sem teste real; o container não tem um*
+- [x] Importar do `~/.ssh/config`
+- [x] Jump host (ProxyJump), keepalive, reconexão automática
+- [x] Verificação de fingerprint (known_hosts)
+- [x] Botão "Testar conexão"
 
 ### Fase 2b — Ícones automáticos por sistema ⭐ (pedido do usuário)
 
@@ -236,144 +238,144 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 Cada aba, host e perfil mostra o ícone do sistema operacional detectado.
 Ver detalhes na seção 6b.
 
-- [ ] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux)
-- [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`)
-- [ ] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
-- [ ] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar
-- [ ] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
-- [ ] Usuário pode trocar o ícone manualmente
-- [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
+- [x] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux)
+- [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`) — *não feito: o ícone do WSL vem do nome da distro*
+- [x] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
+- [x] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar
+- [x] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
+- [x] Usuário pode trocar o ícone manualmente
+- [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba — *não feito*
 
 ### Atalhos de teclado (pedido do usuário)
 
 🖼️ Telas: [Confirmar fechar aba](TELAS.md#fecharaba) · [Configurações › Atalhos de teclado](TELAS.md#configatalhos) · [Atalhos rápidos](TELAS.md#atalhosrapidos)
 Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/atalhos.toml`.
-- [ ] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell)
-- [ ] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell
-- [ ] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos
-- [ ] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários)
-- [ ] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos
-- [ ] Avisos de conflito: entre atalhos e com o shell
+- [x] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell)
+- [x] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell
+- [ ] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos — *parcial: buscar, alterar, remover e restaurar; sem filtro por categoria nem visão macOS*
+- [x] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários)
+- [x] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos — *macOS sem teste*
+- [ ] Avisos de conflito: entre atalhos e com o shell — *parcial: só conflitos entre atalhos*
 
 ### Tela "Sobre"
 
 🖼️ Telas: [Sobre o Hydra Shell](TELAS.md#sobre)
-- [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença
-- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados)
-- [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos
-- [ ] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes)
-- [ ] Acesso: clique na versão na barra de status, menu Ajuda, Configurações
+- [x] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença — *sem canal de versão*
+- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados) — *parcial: diagnóstico pronto; sem atualizador (exige chaves e servidor)*
+- [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos — *parcial: código-fonte e relatar problema*
+- [x] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes)
+- [ ] Acesso: clique na versão na barra de status, menu Ajuda, Configurações — *parcial: barra de status, paleta e atalhos; não há menu Ajuda*
 
 ### Personalizar sessão (pedido do usuário)
 
 🖼️ Telas: [Personalizar sessão — nome, ícone e cor](TELAS.md#personalizarsessao)
 Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar ícone e cor…" na conexão.
-- [ ] **Renomear sessão**: texto livre + variáveis `{usuario}`, `{host}`, `{pasta}`, `{programa}`, `{so}`
-- [ ] Opção de deixar o programa mudar o título (sequências OSC 0/2)
-- [ ] **Trocar ícone**: automático (SO detectado) · ícones de sistemas · ícones genéricos (servidor, banco, nuvem, container, roteador…) · enviar SVG/PNG próprio
-- [ ] **Cor da aba** (ex.: vermelho para produção)
-- [ ] Escopo: só esta aba · sempre para este host · todo o grupo
-- [ ] Prévia ao vivo da aba e botão "Restaurar padrão"
-- [ ] Guardar em `hosts.toml`: `nome_aba`, `icone`, `cor`
+- [x] **Renomear sessão**: texto livre + variáveis `{usuario}`, `{host}`, `{pasta}`, `{programa}`, `{so}` — *o nome é calculado ao salvar*
+- [x] Opção de deixar o programa mudar o título (sequências OSC 0/2)
+- [ ] **Trocar ícone**: automático (SO detectado) · ícones de sistemas · ícones genéricos (servidor, banco, nuvem, container, roteador…) · enviar SVG/PNG próprio — *parcial: sem enviar SVG/PNG próprio*
+- [x] **Cor da aba** (ex.: vermelho para produção)
+- [x] Escopo: só esta aba · sempre para este host · todo o grupo
+- [x] Prévia ao vivo da aba e botão "Restaurar padrão"
+- [x] Guardar em `hosts.toml`: `nome_aba`, `icone`, `cor`
 
 ### Barra lateral (pedido do usuário)
 
 🖼️ Telas: [Janela principal](TELAS.md#mainc)
-- [ ] Seções **Conexões SSH**, **Perfis locais** e **Túneis ativos** recolhíveis, com contador de itens
-- [ ] Grupos de hosts (Produção, Staging…) também recolhíveis
-- [ ] Lista com rolagem própria; botão "Nova conexão" fixo no rodapé
-- [ ] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
-- [ ] Ao buscar host, abrir automaticamente os grupos com resultado
-- [ ] Atalho/ação "Recolher tudo" / "Expandir tudo"
+- [x] Seções **Conexões SSH**, **Perfis locais** e **Túneis ativos** recolhíveis, com contador de itens
+- [x] Grupos de hosts (Produção, Staging…) também recolhíveis
+- [x] Lista com rolagem própria; botão "Nova conexão" fixo no rodapé
+- [x] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
+- [x] Ao buscar host, abrir automaticamente os grupos com resultado
+- [x] Atalho/ação "Recolher tudo" / "Expandir tudo"
 
 ### Fase 2c — Docker ⭐ (pedido do usuário)
 
 🖼️ Telas: [Containers › Logs](TELAS.md#containers) · [Containers › Shell](TELAS.md#containersshell) · [Containers › Estatísticas](TELAS.md#containersstats) · [Containers › Inspecionar](TELAS.md#containersinspect) · [Containers › Arquivos](TELAS.md#containersfiles) · [Docker › Imagens, volumes e redes](TELAS.md#dockerrecursos) · [Docker Compose](TELAS.md#dockercompose) · [Kubernetes](TELAS.md#kubernetes)
 Tela própria "Containers" + seção recolhível **Containers** na barra lateral.
-- [ ] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
-- [ ] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
-- [ ] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória
-- [ ] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
-- [ ] **Logs** ao vivo com "acompanhar" e busca
-- [ ] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador
-- [ ] Visões: Logs · Shell · Estatísticas · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (copiar de/para o container)
-- [ ] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura
-- [ ] Atalho sugerido: `Mod+D` abre a tela de containers
+- [x] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
+- [ ] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO) — *não feito*
+- [ ] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória — *parcial: sem CPU e memória na lista*
+- [x] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
+- [x] **Logs** ao vivo com "acompanhar" e busca
+- [x] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador — *porta só abre no Docker local*
+- [x] Visões: Logs · Shell · Estatísticas · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (copiar de/para o container)
+- [ ] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura — *parcial: Kubernetes feito, sem teste com cluster; Podman sem teste*
+- [x] Atalho sugerido: `Mod+D` abre a tela de containers
 
 ### Fase 3 — Produtividade
 
 🖼️ Telas: [Painéis divididos + broadcast](TELAS.md#paineisbroadcast) · [Paleta de comandos](TELAS.md#paletacomandos) · [Snippets](TELAS.md#snippets) · [Histórico de comandos](TELAS.md#historico) · [Configurações › Aparência e temas](TELAS.md#configaparencia)
-- [ ] Painéis divididos (horizontal/vertical) e redimensionáveis
-- [ ] Salvar e restaurar layouts/sessões
-- [ ] Paleta de comandos (Ctrl+Shift+P)
-- [ ] Temas (cores ANSI + interface)
-- [ ] Sugestões de comando / histórico
+- [x] Painéis divididos (horizontal/vertical) e redimensionáveis
+- [x] Salvar e restaurar layouts/sessões — *pela paleta: "Layout: salvar" e "Layout: abrir"*
+- [x] Paleta de comandos (Ctrl+Shift+P)
+- [x] Temas (cores ANSI + interface)
+- [ ] Sugestões de comando / histórico — *parcial: histórico sim; sugestões enquanto digita não*
 
 ### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
 
 🖼️ Telas: [Requisições HTTP](TELAS.md#requisicoes) · [Requisições › confirmação em produção](TELAS.md#requisicoesproducao) · [Importar coleção](TELAS.md#importarcolecao) · [Busca inteligente](TELAS.md#buscainteligente) · [Requisições › escolher ambiente](TELAS.md#ambienteseletor) · [Ambientes e variáveis](TELAS.md#ambientes) · [Requisições › criar e editar](TELAS.md#requisicaoeditar) · [Requisições › resposta: headers, cookies, tempo](TELAS.md#respostadetalhes) · [Requisições › histórico e comparar](TELAS.md#historicorequisicoes) · [Requisições › salvar valor em variável](TELAS.md#extrairvariavel) · [Requisições › gerar código](TELAS.md#gerarcodigo) · [Requisições › enviando](TELAS.md#requisicaoenviando) · [Erros das requisições](TELAS.md#errosrequisicoes) · [Vazios e espera · Requisições e busca](TELAS.md#vaziosrequisicoes) · [Paleta de comandos › requisições e busca](TELAS.md#paletarequisicoes) · [Configurações › Dados e busca](TELAS.md#configdados) · [Configurações › Requisições HTTP](TELAS.md#confighttp)
 
 **Banco embutido (`hydra-store`)**
-- [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app
-- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets
-- [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros
-- [ ] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
-- [ ] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra)
-- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar
-- [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão)
+- [x] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app
+- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets — *parcial: comandos, requisições e respostas; logs, gravações e snippets não*
+- [x] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros
+- [x] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
+- [ ] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra) — *parcial: modelo local sob demanda (~460 MB em disco); sem API externa*
+- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar — *parcial: sem limite de tamanho*
+- [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão) — *não foi preciso*
 
 **Busca inteligente**
-- [ ] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F)
-- [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data
-- [ ] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
-- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos
+- [x] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F)
+- [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data — *parcial: filtros de origem e data para o que é indexado; sem filtro de host na tela*
+- [x] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
+- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos — *parcial: usar no terminal e copiar*
 
 **Cliente HTTP simples (Requisições)**
-- [ ] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
-- [ ] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
-- [ ] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador
-- [ ] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
-- [ ] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…")
-- [ ] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição)
-- [ ] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
-- [ ] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles
-- [ ] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
-- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel)
-- [ ] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
-- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir
-- [ ] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
-- [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo
-- [ ] **Histórico de requisições:** guarda as últimas 500 por coleção, filtros (erros, produção), reenviar; marcar duas e **comparar respostas** lado a lado (ex.: staging × produção)
-- [ ] **Salvar valor da resposta em variável:** clicar num valor do JSON, escolher nome e onde guardar; opção "atualizar sempre que esta requisição rodar" (ex.: `token` do Entrar) e "é segredo" (vai pro cofre)
-- [ ] **Gerar código:** curl, JavaScript (fetch), Python (requests), HTTPie e PowerShell; trocar variáveis pelos valores; segredos ficam de fora por padrão
-- [ ] **Configurações › Requisições HTTP:** tempo limite, redirecionamentos, cookies por ambiente, User-Agent, tamanho máximo, verificação TLS com exceções por host, certificado de cliente (mTLS), proxy, tamanho do histórico
-- [ ] **Enviando:** progresso (DNS, conexão, TLS, esperando), barra do tempo limite e Cancelar (Esc)
-- [ ] **Erros com diagnóstico:** tempo esgotado, endereço não encontrado (com sugestão de correção), certificado não confiável, conexão recusada (oferece túnel ou SSH), resposta grande demais, variável sem valor (não envia), SSH caiu no envio
-- [ ] **Estados vazios e de espera:** sem coleção (detecta `.http` no projeto), histórico vazio, ambiente sem variáveis, baixar modelo da busca, indexando, nada encontrado
-- [ ] Ações das Requisições e da busca na paleta de comandos
-- [ ] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas
-- [ ] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
-- [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet"
-- [ ] Respostas indexadas no `hydra-store` para a busca inteligente
-- [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
+- [x] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
+- [x] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
+- [x] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador
+- [x] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
+- [x] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…")
+- [ ] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição) — *parcial: sem a coluna "de onde vem" na tela*
+- [x] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
+- [ ] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles — *parcial: sem botão Mostrar, de propósito: o segredo não volta para a tela*
+- [x] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
+- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — *parcial: rota por host SSH, não por túnel salvo*
+- [x] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
+- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir — *parcial: sem criar pasta, mover e rascunho*
+- [x] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
+- [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo — *parcial: corpo formatado, cabeçalhos, cookies e tempo; sem prévias, filtro e salvar em arquivo; DNS/TCP/TLS não separados*
+- [ ] **Histórico de requisições:** guarda as últimas 500 por coleção, filtros (erros, produção), reenviar; marcar duas e **comparar respostas** lado a lado (ex.: staging × produção) — *parcial: histórico, reabrir e comparar; sem filtros de erro/produção*
+- [ ] **Salvar valor da resposta em variável:** clicar num valor do JSON, escolher nome e onde guardar; opção "atualizar sempre que esta requisição rodar" (ex.: `token` do Entrar) e "é segredo" (vai pro cofre) — *parcial: pelo caminho no JSON; sem atualização automática*
+- [x] **Gerar código:** curl, JavaScript (fetch), Python (requests), HTTPie e PowerShell; trocar variáveis pelos valores; segredos ficam de fora por padrão
+- [ ] **Configurações › Requisições HTTP:** tempo limite, redirecionamentos, cookies por ambiente, User-Agent, tamanho máximo, verificação TLS com exceções por host, certificado de cliente (mTLS), proxy, tamanho do histórico — *parcial: sem cookies por ambiente e mTLS*
+- [ ] **Enviando:** progresso (DNS, conexão, TLS, esperando), barra do tempo limite e Cancelar (Esc) — *parcial: só cancelar*
+- [ ] **Erros com diagnóstico:** tempo esgotado, endereço não encontrado (com sugestão de correção), certificado não confiável, conexão recusada (oferece túnel ou SSH), resposta grande demais, variável sem valor (não envia), SSH caiu no envio — *parcial: mensagens por tipo de erro, sem sugestões de correção*
+- [ ] **Estados vazios e de espera:** sem coleção (detecta `.http` no projeto), histórico vazio, ambiente sem variáveis, baixar modelo da busca, indexando, nada encontrado — *parcial*
+- [ ] Ações das Requisições e da busca na paleta de comandos — *não feito*
+- [ ] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas — *parcial: por host SSH*
+- [x] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
+- [x] "Copiar como curl", "Rodar no terminal", "Salvar como snippet"
+- [x] Respostas indexadas no `hydra-store` para a busca inteligente
+- [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe — *fora do escopo*
 
 ### Fase 4 — Plugins
 
 🖼️ Telas: [Configurações › Plugins](TELAS.md#configplugins)
-- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env)
-- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões)
-- [ ] Plugins isolados (iframe/worker), comunicação por mensagens
-- [ ] Temas distribuídos como pacote
+- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env) — *parcial: tema, comandos e leitura/escrita da sessão; não decora a interface*
+- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões) — *parcial: permissões de tema, comandos e sessões; rede e arquivos não existem para plugins*
+- [x] Plugins isolados (iframe/worker), comunicação por mensagens
+- [x] Temas distribuídos como pacote
 
 ### Fase 5 — Extras
 
 🖼️ Telas: [Atualização disponível](TELAS.md#atualizacoes) · [Túneis](TELAS.md#tuneis) · [Arquivos · SFTP](TELAS.md#sftp) · [Gravações de sessão](TELAS.md#gravacoes) · [Configurações › Sincronização](TELAS.md#configsync)
-- [ ] SFTP com arrastar e soltar
-- [ ] Túneis (local, remoto, dinâmico/SOCKS) com painel de status
-- [ ] Gravação de sessões (formato asciinema)
-- [ ] Conexão serial
-- [ ] IA: explicar erro, sugerir comando
-- [ ] Sincronização entre dispositivos (criptografada ponta a ponta)
+- [x] SFTP com arrastar e soltar — *o arrasto de arquivos não foi testado*
+- [x] Túneis (local, remoto, dinâmico/SOCKS) com painel de status
+- [x] Gravação de sessões (formato asciinema)
+- [ ] Conexão serial — *não feito*
+- [ ] IA: explicar erro, sugerir comando — *não feito: a escolha da IA está em aberto*
+- [ ] Sincronização entre dispositivos (criptografada ponta a ponta) — *parcial: por git ou pasta, sem segredos e sem cifra própria*
 
 ---
 
