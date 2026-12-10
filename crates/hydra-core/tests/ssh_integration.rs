@@ -8,7 +8,6 @@ use hydra_core::http::{client, Request};
 use hydra_core::ssh::sftp::Sftp;
 use hydra_core::ssh::tunnel::{Tunnel, TunnelKind, TunnelSpec};
 use hydra_core::ssh::{trust_host, Hop, SshError, SshSession};
-use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -39,7 +38,7 @@ fn password_hop() -> Hop {
     }
 }
 
-async fn connect(known: &PathBuf, hop: Hop) -> SshSession {
+async fn connect(known: &std::path::Path, hop: Hop) -> SshSession {
     match SshSession::connect(&[hop_clone(&hop)], known).await {
         Err(SshError::UnknownHost {
             host, port, key, ..
