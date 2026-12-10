@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/hydra-core"]
-default-members = ["crates/hydra-core"]
+members = ["crates/hydra-core", "crates/hydra-store", "src-tauri"]
+default-members = ["crates/hydra-core", "crates/hydra-store"]
 
 [workspace.package]
 version = "0.1.0"

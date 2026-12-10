@@ -53,8 +53,7 @@ impl Sftp {
                 }
             })
             .collect();
-        entries
-            .sort_by(|a, b| (!a.dir, a.name.to_lowercase()).cmp(&(!b.dir, b.name.to_lowercase())));
+        entries.sort_by_key(|e| (!e.dir, e.name.to_lowercase()));
         Ok(entries)
     }
 
