@@ -4,6 +4,11 @@ import { errorText } from "../lib/text";
 import { useApp } from "../store/app";
 import { Icon } from "../theme/icons";
 
+/** Clicar num botão de barra não tira o foco do terminal (senão o que se digita "aperta" o botão). */
+export const keepFocus = (e: { target: EventTarget; preventDefault: () => void }) => {
+  if ((e.target as Element).closest("button")) e.preventDefault();
+};
+
 export function Modal({ title, onClose, children, footer, wide }: {
   title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean;
 }) {

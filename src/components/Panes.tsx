@@ -6,7 +6,7 @@ import { sessionsOf, type Pane } from "../lib/panes";
 import { useApp, type Tab } from "../store/app";
 import { Icon } from "../theme/icons";
 import { ensureTerminal, outputOf, sendInput, type Command } from "../terminal/engine";
-import { run } from "./ui";
+import { keepFocus, run } from "./ui";
 
 function Terminal({ id, tab, alone }: { id: string; tab: Tab; alone: boolean }) {
   const container = useRef<HTMLDivElement>(null);
@@ -57,7 +57,7 @@ function Terminal({ id, tab, alone }: { id: string; tab: Tab; alone: boolean }) 
 
   return (
     <div className={`pane${tab.focus === id && !alone ? " focused" : ""}`} onMouseDown={() => focusPane(id)}>
-      <div className="pane-head">
+      <div className="pane-head" onMouseDown={keepFocus}>
         <strong>{session.title}</strong>
         {session.version && <span className="badge"><Icon name={session.icon} size={11} /> {session.version}</span>}
         <div className="grow" />
@@ -79,7 +79,7 @@ function Terminal({ id, tab, alone }: { id: string; tab: Tab; alone: boolean }) 
       )}
       <div className="terminal-slot" ref={container} />
       {failed && session.status === "ready" && (
-        <div className="command-bar">
+        <div className="command-bar" onMouseDown={keepFocus}>
           <span className="fail">código {failed.code} · {(failed.ms / 1000).toFixed(1)} s</span>
           {failed.command && <button className="button small" onClick={() => { sendInput(id, `${failed.command}\r`); setFailed(null); }}>Repetir</button>}
           <button className="button small" onClick={() => run(() => system.copy(outputOf(id, failed)), "Saída copiada")}>Copiar saída</button>
@@ -87,7 +87,7 @@ function Terminal({ id, tab, alone }: { id: string; tab: Tab; alone: boolean }) 
         </div>
       )}
       {(session.status === "exited" || session.status === "error") && (
-        <div className="command-bar">
+        <div className="command-bar" onMouseDown={keepFocus}>
           <span>{session.status === "error" ? "A conexão falhou." : "A sessão terminou."}</span>
           <button className="button small primary" onClick={() => reconnect(id)}>Reconectar</button>
           <button className="button small" onClick={() => closePane(id)}>Fechar</button>

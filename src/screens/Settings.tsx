@@ -162,19 +162,17 @@ const PERMISSIONS: Record<string, string> = {
 };
 
 function Plugins() {
-  const config = useApp((s) => s.config);
   const [list, setList] = useState<Plugin[]>([]);
   const [error, setError] = useState("");
   const load = () => reloadPlugins().then(setList).catch((e) => setError(errorText(e)));
   useEffect(() => { void load(); }, []);
   const approve = (p: Plugin, ok: boolean) => run(async () => {
     await core.approvePlugin(p.id, ok);
-    useApp.setState({ config: await core.config() });
     await load();
   });
   return (
     <>
-      <p className="muted">Pastas em {config && "plugins/"} dentro da pasta de configuração, cada uma com um plugin.toml. Nada roda sem a sua aprovação.</p>
+      <p className="muted">Pastas em plugins/ dentro da pasta de configuração, cada uma com um plugin.toml. Nada roda sem a sua aprovação.</p>
       <Status error={error} />
       {list.length === 0 && <p>Nenhum plugin instalado.</p>}
       <ul className="cards">{list.map((p) => (

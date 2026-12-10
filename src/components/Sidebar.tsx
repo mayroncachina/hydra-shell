@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { core, type Host, type TunnelInfo } from "../core";
 import { useApp } from "../store/app";
 import { Icon } from "../theme/icons";
-import { confirmThen, run } from "./ui";
+import { confirmThen, keepFocus, run } from "./ui";
 
 const stored = () => new Set<string>(JSON.parse(localStorage.getItem("collapsed") ?? "[]"));
 
@@ -50,7 +50,7 @@ export function Sidebar() {
   );
 
   return (
-    <aside className="sidebar" aria-label="Conexões">
+    <aside className="sidebar" aria-label="Conexões" onMouseDown={keepFocus}>
       <div className="sidebar-head">
         <h2>Conexões</h2>
         <button className="icon-button" title="Recolher ou expandir tudo" aria-label="Recolher ou expandir tudo"

@@ -7,6 +7,7 @@ import { sessionsOf } from "../lib/panes";
 import { useApp, type Tab, type View } from "../store/app";
 import { Icon } from "../theme/icons";
 import { requestClose } from "./actions";
+import { keepFocus } from "./ui";
 
 export function TitleBar({ mac }: { mac: boolean }) {
   const show = useApp((s) => s.show);
@@ -73,7 +74,7 @@ export function TabBar() {
   const profile = useApp((s) => s.config?.terminal.perfil_padrao || s.profiles[0]?.id || "");
   let group: string | undefined;
   return (
-    <nav className="tabbar" aria-label="Abas" role="tablist">
+    <nav className="tabbar" aria-label="Abas" role="tablist" onMouseDown={keepFocus}>
       {tabs.map((tab) => {
         const label = tab.group !== group && tab.group ? tab.group : null;
         group = tab.group;
@@ -135,7 +136,7 @@ export function StatusBar({ version }: { version: string }) {
   const host = focused?.target.kind === "ssh" ? focused.target.host : undefined;
   const latency = connections.find((c) => c.host === host)?.latency_ms;
   return (
-    <footer className="statusbar">
+    <footer className="statusbar" onMouseDown={keepFocus}>
       <span className={connections.length ? "ok" : ""}>● {connections.length} SSH conectado{connections.length === 1 ? "" : "s"}</span>
       {focused && <span>{focused.title}{focused.version && ` · ${focused.version}`}</span>}
       {latency != null && <span>Latência {latency} ms</span>}
