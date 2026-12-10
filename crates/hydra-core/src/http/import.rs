@@ -353,6 +353,7 @@ pub fn http_file(text: &str, name: &str) -> Imported {
                 Body::Text { content }
             };
         }
+        restore_auth_and_forms(&mut request);
         if let Some((path, query)) = request.url.split_once('?') {
             request.params = query
                 .split('&')
@@ -372,6 +373,56 @@ pub fn http_file(text: &str, name: &str) -> Imported {
     out
 }
 
+fn restore_auth_and_forms(r: &mut Request) {
+    let find = |r: &Request, name: &str| {
+        r.headers
+            .iter()
+            .position(|h| h.name.eq_ignore_ascii_case(name))
+    };
+    if let Some(i) = find(r, "authorization") {
+        let words: Vec<&str> = r.headers[i].value.split_whitespace().collect();
+        let auth = match words.as_slice() {
+            ["Bearer", token] => Some(Auth::Bearer {
+                token: token.to_string(),
+            }),
+            // sintaxe do REST Client: Basic usuário senha
+            ["Basic", user, password] => Some(Auth::Basic {
+                user: user.to_string(),
+                password: password.to_string(),
+            }),
+            _ => None,
+        };
+        if let Some(auth) = auth {
+            r.auth = auth;
+            r.headers.remove(i);
+        }
+    }
+    let Some(i) = find(r, "content-type") else {
+        return;
+    };
+    let (Body::Text { content } | Body::Json { content }) = &r.body else {
+        return;
+    };
+    let kind = r.headers[i].value.to_lowercase();
+    let fields = || {
+        content
+            .split(['&', '\n'])
+            .filter(|p| !p.is_empty())
+            .map(|p| {
+                let (k, v) = p.split_once('=').unwrap_or((p, ""));
+                Pair::new(k, v)
+            })
+            .collect::<Vec<_>>()
+    };
+    if kind == "application/x-www-form-urlencoded" {
+        r.body = Body::Form { fields: fields() };
+        r.headers.remove(i);
+    } else if kind == "multipart/form-data" {
+        r.body = Body::Multipart { fields: fields() };
+        r.headers.remove(i);
+    }
+}
+
 /// Escreve a coleção como `.http` (vai bem no git).
 pub fn to_http_file(collection: &Collection) -> String {
     let mut out = String::new();
@@ -380,12 +431,20 @@ pub fn to_http_file(collection: &Collection) -> String {
         if !r.folder.is_empty() {
             out.push_str(&format!("# @folder {}\n", r.folder));
         }
-        let query: Vec<String> = r
+        let mut query: Vec<String> = r
             .params
             .iter()
             .filter(|p| !p.disabled)
             .map(|p| format!("{}={}", p.name, p.value))
             .collect();
+        if let Auth::ApiKey {
+            name,
+            value,
+            in_query: true,
+        } = &r.auth
+        {
+            query.push(format!("{name}={value}"));
+        }
         let separator = if query.is_empty() { "" } else { "?" };
         out.push_str(&format!(
             "{} {}{separator}{}\n",
@@ -412,7 +471,7 @@ pub fn to_http_file(collection: &Collection) -> String {
             Body::Json { content } | Body::Text { content } => {
                 out.push_str(&format!("\n{content}\n"))
             }
-            Body::Form { fields } | Body::Multipart { fields } => {
+            Body::Form { fields } => {
                 let joined: Vec<String> = fields
                     .iter()
                     .map(|f| format!("{}={}", f.name, f.value))
@@ -420,6 +479,16 @@ pub fn to_http_file(collection: &Collection) -> String {
                 out.push_str(&format!(
                     "Content-Type: application/x-www-form-urlencoded\n\n{}\n",
                     joined.join("&")
+                ));
+            }
+            Body::Multipart { fields } => {
+                let joined: Vec<String> = fields
+                    .iter()
+                    .map(|f| format!("{}={}", f.name, f.value))
+                    .collect();
+                out.push_str(&format!(
+                    "Content-Type: multipart/form-data\n\n{}\n",
+                    joined.join("\n")
                 ));
             }
             Body::None => {}
@@ -630,6 +699,42 @@ mod tests {
         assert_eq!(imported.variables[0].value, "http://x");
         let again = http_file(&to_http_file(&imported.collection), "api");
         assert_eq!(again.collection.requests, *reqs);
+    }
+
+    #[test]
+    fn saved_requests_keep_auth_and_forms() {
+        let original = Collection {
+            requests: vec![
+                Request {
+                    name: "a".into(),
+                    method: "POST".into(),
+                    url: "http://x".into(),
+                    auth: Auth::Basic {
+                        user: "{{u}}".into(),
+                        password: "{{p}}".into(),
+                    },
+                    body: Body::Form {
+                        fields: vec![Pair::new("k", "v"), Pair::new("z", "1")],
+                    },
+                    ..Default::default()
+                },
+                Request {
+                    name: "b".into(),
+                    method: "POST".into(),
+                    url: "http://y".into(),
+                    auth: Auth::Bearer {
+                        token: "{{t}}".into(),
+                    },
+                    body: Body::Multipart {
+                        fields: vec![Pair::new("f", "@/tmp/a b.png")],
+                    },
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let back = http_file(&to_http_file(&original), "");
+        assert_eq!(back.collection.requests, original.requests);
     }
 
     #[test]

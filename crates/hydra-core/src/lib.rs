@@ -12,6 +12,7 @@ pub mod plugins;
 pub mod profiles;
 pub mod pty;
 pub mod recording;
+pub mod shell_integration;
 pub mod snippets;
 pub mod ssh;
 pub mod sync;
