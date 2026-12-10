@@ -189,3 +189,6 @@ dl { margin: 0; } dl > div { display: grid; grid-template-columns: 110px 1fr; ga
   .request-list { width: 190px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* células continuam sendo células, senão as bordas da tabela desalinham */
+td.row-gap { display: table-cell; }
+td.row-gap > * { margin-right: 6px; vertical-align: middle; }
