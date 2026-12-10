@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydra Shell: base técnica</title>
+<meta name="claude:search" content="Resumo técnico do projeto Hydra Shell em português. Mostra a organização do repositório, a stack, a arquitetura, noções básicas de Rust, funções em JavaScript e Rust lado a lado, riscos e próximos temas. Página de referência para planejamento.">
+<style>
+/* layout: uma coluna de leitura, índice no topo, comparativos em duas colunas */
+:root{
+  --bg:#fbf8f7;--panel:#fff;--ink:#231514;--muted:#76605c;--line:#e6d9d6;--accent:#b80d0d;--code:#f5eeec;--warn:#8a5d00;--ok:#1d7a32;
+  --sans:Inter,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0606;--panel:#140b0b;--ink:#ffe4de;--muted:#b3938b;--line:#3a1e1e;--accent:#ff5a4d;--code:#000;--warn:#e3b341;--ok:#3fb950;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b0606;--panel:#140b0b;--ink:#ffe4de;--muted:#b3938b;--line:#3a1e1e;--accent:#ff5a4d;--code:#000;--warn:#e3b341;--ok:#3fb950;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans)}
+main{max-width:1040px;margin:0 auto;padding:32px 20px 80px}
+h1{font:800 2.1rem/1.15 var(--mono);margin:0 0 8px}
+h2{font-size:1.4rem;margin:56px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--accent);text-wrap:balance}
+h3{font-size:1.05rem;margin:28px 0 8px}
+p,li{max-width:75ch}
+a{color:var(--accent)}
+.sub{color:var(--muted);margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+nav a{border:1px solid var(--line);background:var(--panel);padding:4px 10px;border-radius:4px;text-decoration:none;font-size:.9rem}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;background:var(--panel);font-size:.92rem}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600}
+code{font-family:var(--mono);font-size:.88em;background:var(--code);padding:1px 4px;border-radius:3px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:4px;padding:12px;overflow-x:auto;font:13px/1.55 var(--mono);margin:0}
+pre code{padding:0;font-size:1em}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:800px){.pair{grid-template-columns:minmax(0,1fr)}}
+.lang{font:600 .75rem var(--mono);color:var(--muted);margin:0 0 4px}
+.note{border-left:3px solid var(--warn);background:var(--panel);padding:10px 14px}
+.ok{color:var(--ok)}.no{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+<h1>Hydra Shell: base técnica</h1>
+<p class="sub">Material de partida para planejar os próximos temas. Levantado em 10/12/2026, no commit <code>9d63528</code>.</p>
+<nav>
+<a href="#instrucoes">Instruções</a><a href="#repo">Repositório</a><a href="#projeto">Projeto</a><a href="#maquina">Máquina</a><a href="#rust">Rust básico</a><a href="#funcoes">JS × Rust</a><a href="#atencao">Pontos de atenção</a><a href="#temas">Próximos temas</a>
+</nav>
+
+<h2 id="instrucoes">1. CLAUDE.md e AGENTS.md</h2>
+<ul>
+<li>O repositório <strong>não tem</strong> <code>CLAUDE.md</code> nem <code>AGENTS.md</code>. Também não há pasta de agentes pessoais em <code>~/.claude/agents</code>.</li>
+<li>A única instrução ativa é a global: designs e planos de implementação são sempre entregues como página publicada (artifact).</li>
+<li>As regras de código do projeto estão em <code>docs/COMECAR.md</code>, seção 4 (resumidas abaixo). Elas são boas candidatas ao primeiro <code>CLAUDE.md</code> do repositório.</li>
+</ul>
+
+<h2 id="repo">2. Organização do repositório</h2>
+<p>Git com 3 commits (todos de 09/12/2026), branch <code>main</code>, remoto <code>github.com/mayroncachina/hydra-shell</code>. Ainda <strong>não há código</strong>: só planejamento, mockup e marca.</p>
+<pre><code>hydra-shell/
+├── README.md                 o que é o produto
+├── LICENSE                   GPL-3.0-or-later
+├── .editorconfig             LF, UTF-8, 2 espaços (4 em .rs)
+├── .gitignore                node_modules, dist, target, segredos
+├── relatorio-validacao-*.html  auditorias do mockup (08 e 09/12)
+├── config/
+│   └── atalhos.toml          modelo dos atalhos padrão
+└── docs/
+    ├── PLANEJAMENTO.md       arquitetura, fases, decisões
+    ├── COMECAR.md            preparar a máquina e 1ª entrega
+    ├── ATALHOS.md            atalhos de teclado
+    ├── IDEIAS.md             ideias futuras
+    ├── TELAS.md              índice das telas
+    ├── telas/                capturas WebP
+    ├── mockup/               fontes .dc.html e ícones de SO
+    └── marca/                logos e ícones SVG</code></pre>
+<p>Estrutura que o plano prevê quando o código começar:</p>
+<pre><code>src-tauri/src/    núcleo Rust: pty.rs, ssh/, sftp.rs, docker/, vault.rs, http/, config.rs, plugins/
+crates/hydra-store/   SQLite + sqlite-vec
+src/core/         única camada que fala com o Tauri
+src/components/   src/terminal/   src/store/   src/theme/</code></pre>
+
+<h2 id="projeto">3. O projeto</h2>
+<p>Um terminal de desktop para Windows, Linux e macOS que reúne abas e painéis, SSH, SFTP, Docker/Kubernetes, um cliente HTTP simples e busca por significado.</p>
+
+<h3>Arquitetura</h3>
+<pre><code>Interface (WebView): React + TypeScript + xterm.js
+        │  invoke("comando", args)        ▲  eventos / canais
+        ▼                                 │
+Núcleo (Rust + Tauri 2): PTY, SSH, SFTP, Docker, cofre, config, HTTP, banco</code></pre>
+<p>Fluxo de uma sessão: <code>open_session</code> cria o PTY ou canal SSH, a saída sobe para o xterm.js, <code>write</code> envia as teclas, <code>resize</code> ajusta o tamanho e um evento de saída avisa o fim.</p>
+
+<h3>Stack e versões atuais</h3>
+<p>O repositório não fixa versões. A coluna mostra a versão estável nos registros npm e crates.io em 10/12/2026.</p>
+<div class="tbl"><table>
+<tr><th>Uso</th><th>Pacote</th><th>Versão</th></tr>
+<tr><td>App de desktop</td><td>tauri / @tauri-apps/cli</td><td>2.13.0</td></tr>
+<tr><td>Interface</td><td>react · typescript · vite</td><td>19.3.1 · 7.0.2 · 8.4.2</td></tr>
+<tr><td>Terminal na tela</td><td>@xterm/xterm · addon-webgl</td><td>6.0.0 · 0.19.0</td></tr>
+<tr><td>Estado (proposto)</td><td>zustand</td><td>5.1.0</td></tr>
+<tr><td>Shell local</td><td>portable-pty</td><td>0.9.0</td></tr>
+<tr><td>SSH / SFTP</td><td>russh · russh-sftp</td><td>0.66.1 · 4.0.0</td></tr>
+<tr><td>Docker</td><td>bollard</td><td>0.22.0</td></tr>
+<tr><td>Cofre</td><td>keyring</td><td>4.2.0</td></tr>
+<tr><td>Config</td><td>toml · notify</td><td>1.2.3 · 9.0.0</td></tr>
+<tr><td>Banco e vetores</td><td>rusqlite · sqlite-vec · fastembed</td><td>0.44.0 · 0.1.9 · 7.8.2</td></tr>
+<tr><td>HTTP</td><td>reqwest</td><td>0.13.5</td></tr>
+</table></div>
+
+<h3>Regras de código já combinadas</h3>
+<ul>
+<li>Todo arquivo de código começa com <code>// SPDX-License-Identifier: GPL-3.0-or-later</code>.</li>
+<li>Interface em português; nomes de funções e variáveis em inglês.</li>
+<li>Componentes React falam com o núcleo só por <code>src/core/</code>.</li>
+<li>Senhas e chaves ficam no Rust e no cofre do sistema.</li>
+<li><code>cargo fmt</code> e <code>cargo clippy</code> sem avisos; TypeScript em modo <code>strict</code>.</li>
+<li>Commits pequenos, mensagem curta em português.</li>
+</ul>
+
+<h3>Ordem de desenvolvimento</h3>
+<div class="tbl"><table>
+<tr><th>Fase</th><th>Entrega</th></tr>
+<tr><td>1 · MVP</td><td>Janela com barra própria, abas, shells locais, <code>config.toml</code> e <code>atalhos.toml</code></td></tr>
+<tr><td>2 · 2b · 2c</td><td>SSH e cofre · ícones por sistema · Docker local e remoto</td></tr>
+<tr><td>3 · 3b</td><td>Painéis, paleta, temas · requisições HTTP e busca inteligente (entram na 1ª versão)</td></tr>
+<tr><td>4 · 5</td><td>Plugins · SFTP, túneis, gravações, serial, IA, sincronização</td></tr>
+</table></div>
+<p>No fim da semana 1 há um teste de desempenho do terminal. Se o Tauri falhar no Linux, o plano é migrar para Electron mantendo a interface React.</p>
+
+<h3>Decisões ainda abertas</h3>
+<p>Formato da config (TOML é o proposto), modelo de plugins (JS em sandbox, WASM ou ambos), sincronização, provedor de IA e canais de distribuição.</p>
+
+<h2 id="maquina">4. Esta máquina (WSL2, Ubuntu 24.04)</h2>
+<div class="tbl"><table>
+<tr><th>Item</th><th>Situação</th></tr>
+<tr><td>Node 22.14.0, npm 10.9.2, git, gcc, build-essential, libssl-dev</td><td class="ok">Instalado</td></tr>
+<tr><td>Rust (rustc, cargo)</td><td class="no">Não encontrado no WSL nem no usuário Windows</td></tr>
+<tr><td>pkg-config, libwebkit2gtk-4.1-dev, libgtk-3-dev, librsvg2-dev</td><td class="no">Faltam</td></tr>
+</table></div>
+<p>A tabela de <code>COMECAR.md</code> descreve outra situação (Node 18, GTK instalado). Para instalar o que falta:</p>
+<pre><code>sudo apt update
+sudo apt install -y pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev libssl-dev libayatana-appindicator3-dev
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh</code></pre>
+
+<h2 id="rust">5. Rust básico</h2>
+<div class="tbl"><table>
+<tr><th>Conceito</th><th>O que significa</th><th>Exemplo</th></tr>
+<tr><td>Cargo</td><td>Gerenciador de pacotes e build (o npm do Rust). Dependências em <code>Cargo.toml</code></td><td><code>cargo new</code>, <code>run</code>, <code>test</code>, <code>add</code></td></tr>
+<tr><td>Crate</td><td>Um pacote ou biblioteca</td><td><code>hydra-store</code></td></tr>
+<tr><td>Imutável por padrão</td><td>Para alterar é preciso <code>mut</code></td><td><code>let mut n = 0;</code></td></tr>
+<tr><td>Ownership</td><td>Cada valor tem um dono; quando o dono sai de escopo, a memória é liberada. Não há coletor de lixo</td><td><code>let b = a;</code> move um <code>String</code></td></tr>
+<tr><td>Empréstimo</td><td>Várias referências de leitura <em>ou</em> uma de escrita por vez</td><td><code>&amp;x</code>, <code>&amp;mut x</code></td></tr>
+<tr><td>String e &amp;str</td><td><code>String</code> é texto próprio e alterável; <code>&amp;str</code> é uma visão emprestada</td><td><code>"oi".to_string()</code></td></tr>
+<tr><td>Struct e enum</td><td>Dados agrupados; enums podem carregar valores</td><td><code>enum State { Running, Exited(i32) }</code></td></tr>
+<tr><td>match</td><td>Obriga a tratar todos os casos</td><td><code>match s { ... }</code></td></tr>
+<tr><td>Option e Result</td><td>Substituem <code>null</code> e exceções</td><td><code>Some/None</code>, <code>Ok/Err</code></td></tr>
+<tr><td>Trait</td><td>Contrato de comportamento, parecido com interface</td><td><code>impl Display for Host</code></td></tr>
+<tr><td>Macro</td><td>Gera código; o nome termina em <code>!</code></td><td><code>println!</code>, <code>vec!</code></td></tr>
+</table></div>
+<h3>Ownership em 8 linhas</h3>
+<pre><code>fn length(s: &amp;str) -&gt; usize { s.len() }   // só pega emprestado
+
+fn main() {
+    let a = String::from("prod-api-01");
+    println!("{}", length(&amp;a));            // `a` continua válido
+    let b = a;                             // o dono passa a ser `b`
+    // println!("{a}");                    // erro de compilação: `a` foi movido
+    println!("{b}");
+}</code></pre>
+
+<h2 id="funcoes">6. Funções: JavaScript × Rust</h2>
+<p class="note">Os exemplos em JavaScript foram executados no Node 22. Os em Rust <strong>não foram compilados</strong>, porque não há Rust nesta máquina.</p>
+
+<h3>Declaração e retorno</h3>
+<p>Em Rust os tipos são obrigatórios na assinatura, e a última expressão sem <code>;</code> é o retorno.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>function add(a, b) {
+  return a + b;
+}
+const double = (n) =&gt; n * 2;
+console.log(add(2, 3), double(4));</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>fn add(a: i32, b: i32) -&gt; i32 {
+    a + b
+}
+
+fn main() {
+    let double = |n: i32| n * 2;
+    println!("{} {}", add(2, 3), double(4));
+}</code></pre></div>
+</div>
+
+<h3>Parâmetro opcional</h3>
+<p>Rust não tem valor padrão em parâmetros. Usa-se <code>Option</code>.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>function connect(host, port = 22) {
+  return `${host}:${port}`;
+}
+console.log(connect("srv"), connect("srv", 2222));</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>fn connect(host: &amp;str, port: Option&lt;u16&gt;) -&gt; String {
+    format!("{host}:{}", port.unwrap_or(22))
+}
+
+// connect("srv", None);
+// connect("srv", Some(2222));</code></pre></div>
+</div>
+
+<h3>Listas: filtrar e transformar</h3>
+<p>Iteradores em Rust só trabalham quando consumidos, aqui por <code>collect</code>.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>const hosts = [
+  { name: "api", online: true },
+  { name: "db", online: false },
+];
+const up = hosts.filter((h) =&gt; h.online).map((h) =&gt; h.name);
+console.log(up);</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>struct Host {
+    name: String,
+    online: bool,
+}
+
+fn online_names(hosts: &amp;[Host]) -&gt; Vec&lt;&amp;str&gt; {
+    hosts
+        .iter()
+        .filter(|h| h.online)
+        .map(|h| h.name.as_str())
+        .collect()
+}</code></pre></div>
+</div>
+
+<h3>Erros</h3>
+<p>O erro faz parte do tipo de retorno. O <code>?</code> devolve o erro para quem chamou.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>function parsePort(text) {
+  const port = Number(text);
+  if (!Number.isInteger(port) || port &lt; 0 || port &gt; 65535) {
+    throw new Error("porta inválida");
+  }
+  return port;
+}
+try {
+  parsePort("abc");
+} catch (e) {
+  console.log(e.message);
+}</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>use std::num::ParseIntError;
+
+fn parse_port(text: &amp;str) -&gt; Result&lt;u16, ParseIntError&gt; {
+    let port = text.trim().parse::&lt;u16&gt;()?;
+    Ok(port)
+}
+
+fn main() {
+    match parse_port("abc") {
+        Ok(p) =&gt; println!("porta {p}"),
+        Err(e) =&gt; println!("erro: {e}"),
+    }
+}</code></pre></div>
+</div>
+
+<h3>Alterar um argumento</h3>
+<p>Rust exige que a alteração apareça na assinatura e na chamada.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>function addTab(tabs, name) {
+  tabs.push(name);
+}
+const tabs = [];
+addTab(tabs, "bash");
+console.log(tabs);</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>fn add_tab(tabs: &amp;mut Vec&lt;String&gt;, name: &amp;str) {
+    tabs.push(name.to_string());
+}
+
+fn main() {
+    let mut tabs = Vec::new();
+    add_tab(&amp;mut tabs, "bash");
+}</code></pre></div>
+</div>
+
+<h3>Métodos</h3>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>class Session {
+  constructor(id) {
+    this.id = id;
+    this.bytes = 0;
+  }
+  receive(data) {
+    this.bytes += data.length;
+  }
+}
+const s = new Session(1);
+s.receive("ls");
+console.log(s.bytes);</code></pre></div>
+<div><p class="lang">Rust</p><pre><code>struct Session {
+    id: u32,
+    bytes: usize,
+}
+
+impl Session {
+    fn new(id: u32) -&gt; Self {
+        Self { id, bytes: 0 }
+    }
+    fn receive(&amp;mut self, data: &amp;[u8]) {
+        self.bytes += data.len();
+    }
+}</code></pre></div>
+</div>
+
+<h3>Assíncrono</h3>
+<p>A Promise começa a rodar ao ser criada. O Future do Rust só roda com <code>.await</code> ou quando entregue a um executor, como o Tokio.</p>
+<div class="pair">
+<div><p class="lang">JavaScript</p><pre><code data-js>const wait = (ms) =&gt; new Promise((r) =&gt; setTimeout(r, ms));
+
+async function ping(host) {
+  await wait(10);
+  return `${host} ok`;
+}
+Promise.all([ping("a"), ping("b")]).then((r) =&gt; console.log(r));</code></pre></div>
+<div><p class="lang">Rust (com o crate tokio)</p><pre><code>use std::time::Duration;
+
+async fn ping(host: &amp;str) -&gt; String {
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    format!("{host} ok")
+}
+
+#[tokio::main]
+async fn main() {
+    let (a, b) = tokio::join!(ping("a"), ping("b"));
+    println!("{a} {b}");
+}</code></pre></div>
+</div>
+
+<h3>A ponte do projeto: interface chama o núcleo</h3>
+<p>Esboço no padrão do Tauri 2. O argumento <code>on_data</code> do Rust vira <code>onData</code> no JavaScript. O canal (<code>Channel</code>) serve para fluxos contínuos como a saída do terminal.</p>
+<div class="pair">
+<div><p class="lang">TypeScript · src/core/</p><pre><code>import { invoke, Channel } from "@tauri-apps/api/core";
+
+export async function openSession(
+  onText: (text: string) =&gt; void,
+): Promise&lt;number&gt; {
+  const onData = new Channel&lt;string&gt;();
+  onData.onmessage = onText;
+  return invoke&lt;number&gt;("open_session", { onData });
+}</code></pre></div>
+<div><p class="lang">Rust · src-tauri/</p><pre><code>use tauri::ipc::Channel;
+
+#[tauri::command]
+fn open_session(on_data: Channel&lt;String&gt;) -&gt; Result&lt;u32, String&gt; {
+    on_data
+        .send("pronto\r\n".into())
+        .map_err(|e| e.to_string())?;
+    Ok(1)
+}
+
+// no builder:
+// .invoke_handler(tauri::generate_handler![open_session])</code></pre></div>
+</div>
+
+<h2 id="atencao">7. Pontos de atenção antes de codar</h2>
+<div class="tbl"><table>
+<tr><th>Ponto</th><th>Detalhe</th><th>Sugestão</th></tr>
+<tr><td>Fallback de canvas do xterm.js</td><td>O plano conta com ele, mas <code>@xterm/addon-canvas</code> (0.7.0) só declara suporte ao xterm 5</td><td>Com xterm 6, o fallback é o renderizador DOM; ajustar o critério do teste Tauri × Electron</td></tr>
+<tr><td>Saída do terminal por eventos</td><td>O plano usa eventos do Tauri; a documentação do Tauri indica canais para alto volume</td><td>Usar <code>Channel</code> desde o MVP, antes do teste de desempenho</td></tr>
+<tr><td><code>russh-keys</code></td><td>Parado em 0.49.2 (01/2025), enquanto <code>russh</code> está em 0.66.1</td><td>Usar o módulo de chaves do próprio <code>russh</code></td></tr>
+<tr><td>Segredos e interface</td><td>O README diz que senhas nunca passam pela parte visual, mas há telas em que se digita ou revela segredo</td><td>Definir a regra exata antes da Fase 2</td></tr>
+<tr><td>Pasta do projeto</td><td>Está em <code>/mnt/d/Programas (instalados)/…/2A_ myProj/</code>: disco do Windows visto pelo WSL, com espaços e parênteses</td><td>Compilar a partir de uma pasta do Linux (<code>~/</code>); build no <code>/mnt</code> é bem mais lento</td></tr>
+<tr><td>Teste em Windows</td><td>App dentro do WSL é um app Linux; não valida ConPTY nem WebView2</td><td>Instalar Rust e Build Tools também no Windows</td></tr>
+<tr><td>Nome da pasta nos documentos</td><td>README e plano ainda dizem <code>novo-cmd/</code></td><td>Trocar para <code>hydra-shell/</code></td></tr>
+<tr><td>Relatórios na raiz</td><td>Dois HTML versionados, cerca de 6 MB cada</td><td>Mover para <code>docs/</code> ou tirar do git</td></tr>
+<tr><td>Mockup</td><td>Auditoria de 09/12 deu 91 (antes 74). Restavam: diálogo "Personalizar sessão" que não cabe na janela, paletas sem teclado, estados vazios e de erro, texto cortado, números que não batem</td><td>Confirmar se já foram corrigidos e tratar ao implementar cada tela</td></tr>
+<tr><td>Escopo da 1ª versão</td><td>Terminal, SSH, Docker, HTTP e busca semântica juntos</td><td>Fechar o MVP antes de detalhar o resto</td></tr>
+</table></div>
+
+<h2 id="temas">8. Próximos temas sugeridos</h2>
+<ol>
+<li><strong>Ambiente:</strong> instalar Rust e bibliotecas, decidir onde o código vai morar.</li>
+<li><strong>CLAUDE.md do projeto:</strong> levar para ele as regras de código e os comandos de build.</li>
+<li><strong>Esqueleto:</strong> Tauri 2 + React + TypeScript e a camada <code>src/core/</code>.</li>
+<li><strong>Terminal local:</strong> <code>portable-pty</code> + xterm.js + canais.</li>
+<li><strong>Teste de desempenho:</strong> decidir entre Tauri e Electron.</li>
+<li><strong>Rust na prática:</strong> ownership, <code>Result</code> e async aplicados ao <code>pty.rs</code>.</li>
+</ol>
+</main>
+</body>
+</html>
