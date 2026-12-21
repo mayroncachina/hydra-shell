@@ -222,12 +222,12 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 ### Fase 2 — SSH
 
 🖼️ Telas: [Erros de conexão](TELAS.md#errosconexao) · [Nova conexão SSH](TELAS.md#novaconexao) · [Conexão rápida](TELAS.md#conexaorapida) · [Configurações › Conexões SSH](TELAS.md#configssh)
-- [ ] Cadastro de hosts com grupos e tags
-- [ ] Autenticação: senha, chave privada, agente SSH, certificado
-- [ ] Cofre de credenciais (chaveiro do SO + arquivo cifrado)
-- [ ] Importar do `~/.ssh/config`
-- [ ] Jump host (ProxyJump), keepalive, reconexão automática
-- [ ] Verificação de fingerprint (known_hosts)
+- [x] Cadastro de hosts com grupos (`hosts.toml`), conexão rápida e nova conexão. Falta: tags
+- [x] Autenticação: senha, chave privada (com senha da chave) e agente SSH. Falta: certificado, keyboard-interactive
+- [x] Cofre de credenciais no chaveiro do SO (Gerenciador de Credenciais no Windows). Falta: arquivo cifrado
+- [x] Ler os hosts do `~/.ssh/config` (aparecem direto na lista, só leitura)
+- [ ] Jump host (ProxyJump), reconexão automática. Keepalive de 30 s já ligado
+- [x] Verificação de fingerprint (known_hosts do OpenSSH): pergunta na primeira vez, recusa com aviso se a chave mudar
 - [ ] Botão "Testar conexão"
 
 ### Fase 2b — Ícones automáticos por sistema ⭐ (pedido do usuário)
