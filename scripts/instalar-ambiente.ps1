@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Instala Node e Rust dentro de .tools/ no projeto (Windows x64), sem mexer
 # no sistema. Pré-requisitos que ficam no Windows e não dá para isolar:

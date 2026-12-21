@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Ativa o ambiente de desenvolvimento do Hydra Shell só no terminal atual.
 # Node e Rust ficam em .tools/ dentro do projeto; nada é instalado no sistema
