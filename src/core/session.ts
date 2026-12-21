@@ -22,6 +22,14 @@ export interface OpenSessionOptions {
   /** Bytes da saída do shell; o xterm.js decodifica o UTF-8. */
   onData: (bytes: Uint8Array) => void;
   onExit: (code: number | null) => void;
+  /** SSH: sistema do servidor, descoberto depois de conectar (e de cada reconexão). */
+  onInfo?: (info: RemoteInfo) => void;
+}
+
+export interface RemoteInfo {
+  /** "ubuntu", "debian", "alpine", "macos", "windows", "freebsd", "linux"… */
+  os: string;
+  osVersion: string;
 }
 
 export interface TerminalSession {
@@ -62,6 +70,10 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
       opts.onExit(e.payload.code);
     }),
   );
+  if (opts.onInfo) {
+    const onInfo = opts.onInfo;
+    unlisten.push(await listen<RemoteInfo>(`session://${id}/info`, (e) => onInfo(e.payload)));
+  }
 
   try {
     const size = { cols: opts.cols, rows: opts.rows };

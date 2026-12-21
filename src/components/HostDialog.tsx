@@ -6,13 +6,15 @@ import "./Connections.css";
 interface Props {
   initial: Host;
   groups: string[];
+  /** Nomes das outras conexões, para escolher o jump host. */
+  jumpChoices: string[];
   onSave: (host: Host, connect: boolean) => Promise<void>;
   onDelete?: (host: Host) => Promise<void>;
   onClose: () => void;
 }
 
 /** Nova conexão SSH, ou edição de uma salva no hosts.toml. */
-export function HostDialog({ initial, groups, onSave, onDelete, onClose }: Props) {
+export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onClose }: Props) {
   const [host, setHost] = useState<Host>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -147,6 +149,23 @@ export function HostDialog({ initial, groups, onSave, onDelete, onClose }: Props
               placeholder="~/.ssh/id_ed25519"
               onChange={(e) => set("identityFile", e.target.value)}
             />
+          </label>
+          <div className="form-section">Rede</div>
+          <label className="field">
+            Jump host (ProxyJump, opcional)
+            <input
+              className="mono"
+              value={host.jump}
+              list="host-jumps"
+              spellCheck={false}
+              placeholder="bastion-01 ou usuario@salto:22"
+              onChange={(e) => set("jump", e.target.value)}
+            />
+            <datalist id="host-jumps">
+              {jumpChoices.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </label>
           <p className="form-note">
             Ao conectar, tenta o agente SSH, depois a chave (ou as padrão de ~/.ssh) e por fim a senha. Senha e senha

@@ -14,6 +14,7 @@ import {
   type ShellProfile,
   type SshTarget,
   type TerminalSession,
+  targetLabel,
 } from "./core";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
@@ -41,6 +42,8 @@ export default function App() {
   const [fontDelta, setFontDelta] = useState(0);
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
   const [hosts, setHosts] = useState<Host[]>([]);
+  const hostsRef = useRef<Host[]>([]);
+  hostsRef.current = hosts;
   const [hostErrors, setHostErrors] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
@@ -119,9 +122,9 @@ export default function App() {
       const saved = await saveHost(host);
       setEditingHost(null);
       reloadHosts();
-      if (andConnect) connect(hostTarget(saved), saved.name, saved);
+      if (andConnect) connect(hostTarget(saved, hosts), saved.name, saved);
     },
-    [connect, reloadHosts],
+    [connect, reloadHosts, hosts],
   );
 
   const removeHost = useCallback(
@@ -288,7 +291,7 @@ export default function App() {
         onSelect={setActiveKey}
         onClose={(key) => void requestClose(key)}
         onNew={newTab}
-        onConnectHost={(host) => connect(hostTarget(host), host.name, host)}
+        onConnectHost={(host) => connect(hostTarget(host, hosts), host.name, host)}
         onEditHost={setEditingHost}
         onQuickConnect={() => setQuickOpen(true)}
         onNewHost={() => setEditingHost(emptyHost())}
@@ -306,6 +309,16 @@ export default function App() {
                 else sessions.current.delete(tab.key);
               }}
               onTitle={(title) => updateTab(tab.key, { title: cleanTitle(title, tab.title) })}
+              onInfo={(info) => {
+                updateTab(tab.key, { icon: info.os });
+                // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
+                const host = hostsRef.current.find((h) => h.id === tab.hostId);
+                if (host?.source === "hydra" && (host.os !== info.os || host.osVersion !== info.osVersion)) {
+                  saveHost({ ...host, os: info.os, osVersion: info.osVersion })
+                    .then(reloadHosts)
+                    .catch(() => {});
+                }
+              }}
               onExit={(code) => {
                 // Saída normal fecha a aba; com erro, ela fica aberta para ler a mensagem.
                 if (code === 0) removeTab(tab.key);
@@ -353,11 +366,12 @@ export default function App() {
                 port: target.port ?? null,
                 user: target.user ?? "",
                 identityFile: target.identityFile ?? "",
+                jump: target.jump ? targetLabel(target.jump) : "",
               };
               saveHost(toSave)
                 .then((saved) => {
                   reloadHosts();
-                  connect(hostTarget(saved), saved.name, saved);
+                  connect(hostTarget(saved, hosts), saved.name, saved);
                 })
                 .catch((err) => setHostErrors([`hosts.toml: ${String(err)}`]));
             } else {
@@ -370,6 +384,7 @@ export default function App() {
         <HostDialog
           initial={editingHost}
           groups={[...new Set(hosts.filter((h) => h.source === "hydra" && h.group).map((h) => h.group))]}
+          jumpChoices={hosts.filter((h) => h.id !== editingHost.id).map((h) => h.name)}
           onSave={saveAndMaybeConnect}
           onDelete={removeHost}
           onClose={() => setEditingHost(null)}

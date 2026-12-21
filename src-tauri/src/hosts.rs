@@ -47,6 +47,8 @@ struct Entry {
     /// Sistema detectado na última conexão, para mostrar o ícone antes de conectar.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     os: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    os_version: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -68,6 +70,7 @@ pub struct Host {
     pub identity_file: String,
     pub jump: String,
     pub os: String,
+    pub os_version: String,
     /// "hydra" (hosts.toml) ou "ssh_config" (só leitura).
     pub source: String,
 }
@@ -105,6 +108,7 @@ impl From<Entry> for Host {
             identity_file: e.chave,
             jump: e.salto,
             os: e.os,
+            os_version: e.os_version,
             source: "hydra".into(),
         }
     }
@@ -122,6 +126,7 @@ impl From<&Host> for Entry {
             chave: h.identity_file.trim().into(),
             salto: h.jump.trim().into(),
             os: h.os.clone(),
+            os_version: h.os_version.clone(),
         }
     }
 }
@@ -240,6 +245,7 @@ pub fn parse_ssh_config(text: &str) -> Vec<Host> {
                     .unwrap_or_default(),
                 jump: block.jump.clone().unwrap_or_default(),
                 os: String::new(),
+                os_version: String::new(),
                 source: "ssh_config".into(),
             });
         }

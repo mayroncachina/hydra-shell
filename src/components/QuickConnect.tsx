@@ -18,7 +18,7 @@ export function QuickConnect({ hosts, shortcut, onConnect, onClose }: Props) {
   const [save, setSave] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const parsed = useMemo(() => parseSshCommand(text), [text]);
+  const parsed = useMemo(() => parseSshCommand(text, hosts), [text, hosts]);
   const matches = useMemo(() => {
     const words = text.toLowerCase().replace(/^ssh\s+/, "").split(/\s+/).filter(Boolean);
     const list = words.length
@@ -33,7 +33,7 @@ export function QuickConnect({ hosts, shortcut, onConnect, onClose }: Props) {
   useEffect(() => inputRef.current?.focus(), []);
   useEffect(() => setSelected(0), [text]);
 
-  const pick = (host: Host) => onConnect(hostTarget(host), host.name, false, host);
+  const pick = (host: Host) => onConnect(hostTarget(host, hosts), host.name, false, host);
   const submit = () => {
     // Com uma conexão salva na lista, Enter abre ela; senão, o que foi digitado.
     const host = matches[selected];
@@ -61,6 +61,7 @@ export function QuickConnect({ hosts, shortcut, onConnect, onClose }: Props) {
         ["host", parsed.host],
         ["porta", parsed.port],
         ["chave", parsed.identityFile?.split(/[\\/]/).pop()],
+        ["salto", parsed.jump ? targetLabel(parsed.jump) : null],
       ]
     : [];
 

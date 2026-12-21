@@ -8,6 +8,8 @@ export interface SshTarget {
   port?: number | null;
   user?: string | null;
   identityFile?: string | null;
+  /** Servidor por onde passar antes (ProxyJump). */
+  jump?: SshTarget | null;
 }
 
 export interface Host {
@@ -20,6 +22,7 @@ export interface Host {
   identityFile: string;
   jump: string;
   os: string;
+  osVersion: string;
   /** "hydra" (hosts.toml, editável) ou "ssh_config" (só leitura). */
   source: "hydra" | "ssh_config";
 }
@@ -52,17 +55,47 @@ export function emptyHost(): Host {
     identityFile: "",
     jump: "",
     os: "",
+    osVersion: "",
     source: "hydra",
   };
 }
 
-export function hostTarget(host: Host): SshTarget {
+/**
+ * Para onde conectar, com os saltos resolvidos. `jump` pode ser o nome (ou id) de
+ * outra conexão, `usuario@host:porta`, ou uma lista separada por vírgulas, como
+ * no ProxyJump do OpenSSH (o primeiro da lista é o primeiro a conectar).
+ */
+export function hostTarget(host: Host, hosts: Host[] = [], depth = 0): SshTarget {
   return {
     host: host.address,
     port: host.port,
     user: host.user || null,
     identityFile: host.identityFile || null,
+    jump: resolveJump(host.jump, hosts, depth),
   };
+}
+
+export function resolveJump(jump: string, hosts: Host[], depth = 0): SshTarget | null {
+  const parts = jump
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && p.toLowerCase() !== "none");
+  if (!parts.length || depth > 8) return null;
+  let chain: SshTarget | null = null;
+  for (const part of parts) {
+    const saved = hosts.find((h) => h.id === part || h.name === part);
+    const hop = saved ? hostTarget(saved, hosts, depth + 1) : parseSshCommand(part);
+    if (!hop) continue;
+    // O salto anterior da lista vem antes deste (e depois dos saltos do próprio host).
+    chain = chain ? { ...hop, jump: appendJump(hop.jump ?? null, chain) } : hop;
+  }
+  return chain;
+}
+
+/** Põe `first` no fim da cadeia de saltos de `target` (o mais de fora). */
+function appendJump(target: SshTarget | null, first: SshTarget): SshTarget {
+  if (!target) return first;
+  return { ...target, jump: appendJump(target.jump ?? null, first) };
 }
 
 /** `usuario@host` (com `:porta` se não for a 22). */
@@ -74,13 +107,15 @@ export function targetLabel(target: SshTarget): string {
 
 /**
  * Entende o que se digita na conexão rápida, como no comando `ssh`:
- * `deploy@10.0.2.15 -p 2222 -i ~/.ssh/id_ed25519`, `ssh host:2222`, `-l usuario host`.
+ * `deploy@10.0.2.15 -p 2222 -i ~/.ssh/id_ed25519`, `ssh host:2222`, `-l usuario host`,
+ * `-J bastiao@salto host`.
  * Devolve null enquanto não houver um host.
  */
-export function parseSshCommand(text: string): SshTarget | null {
+export function parseSshCommand(text: string, hosts: Host[] = []): SshTarget | null {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words[0] === "ssh") words.shift();
   const target: SshTarget = { host: "" };
+  let jumpText = "";
   for (let i = 0; i < words.length; i++) {
     const word = words[i];
     const next = () => words[++i] ?? "";
@@ -89,11 +124,13 @@ export function parseSshCommand(text: string): SshTarget | null {
       if (Number.isInteger(port) && port > 0 && port < 65536) target.port = port;
     } else if (word === "-i") {
       target.identityFile = next() || null;
+    } else if (word === "-J") {
+      jumpText = next();
     } else if (word === "-l") {
       target.user = next() || null;
     } else if (word.startsWith("-")) {
       // Outras opções do ssh ainda não são usadas; as que levam valor pulam o valor.
-      if (/^-[bcDEeFIJLmOoQRSWw]$/.test(word)) next();
+      if (/^-[bcDEeFILmOoQRSWw]$/.test(word)) next();
     } else if (!target.host) {
       let rest = word;
       const at = rest.lastIndexOf("@");
@@ -113,5 +150,6 @@ export function parseSshCommand(text: string): SshTarget | null {
       target.host = rest.replace(/^\[|\]$/g, "");
     }
   }
+  if (jumpText) target.jump = resolveJump(jumpText, hosts);
   return target.host ? target : null;
 }
