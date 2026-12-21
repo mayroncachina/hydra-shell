@@ -223,10 +223,10 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 
 🖼️ Telas: [Erros de conexão](TELAS.md#errosconexao) · [Nova conexão SSH](TELAS.md#novaconexao) · [Conexão rápida](TELAS.md#conexaorapida) · [Configurações › Conexões SSH](TELAS.md#configssh)
 - [x] Cadastro de hosts com grupos (`hosts.toml`), conexão rápida e nova conexão. Falta: tags
-- [x] Autenticação: senha, chave privada (com senha da chave) e agente SSH. Falta: certificado, keyboard-interactive
+- [x] Autenticação: senha, keyboard-interactive, chave privada (com senha da chave) e agente SSH. Falta: certificado
 - [x] Cofre de credenciais no chaveiro do SO (Gerenciador de Credenciais no Windows). Falta: arquivo cifrado
 - [x] Ler os hosts do `~/.ssh/config` (aparecem direto na lista, só leitura)
-- [ ] Jump host (ProxyJump), reconexão automática. Keepalive de 30 s já ligado
+- [x] Jump host (ProxyJump, também em cadeia e com `-J` na conexão rápida), keepalive de 30 s e reconexão automática (2 s, 4 s… até 30 s; Enter tenta na hora)
 - [x] Verificação de fingerprint (known_hosts do OpenSSH): pergunta na primeira vez, recusa com aviso se a chave mudar
 - [ ] Botão "Testar conexão"
 
@@ -238,8 +238,8 @@ Ver detalhes na seção 6b.
 
 - [ ] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux)
 - [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`)
-- [ ] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
-- [ ] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar
+- [x] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
+- [x] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar (só nas conexões do `hosts.toml`)
 - [ ] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
 - [ ] Usuário pode trocar o ícone manualmente
 - [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
