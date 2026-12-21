@@ -1,0 +1,65 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: var(--titlebar-height);
+  background: var(--bg-titlebar);
+  border-bottom: 1px solid var(--border);
+}
+
+.titlebar__logo {
+  height: 18px;
+  margin: 0 12px;
+  pointer-events: none;
+}
+
+.titlebar__drag {
+  flex: 1;
+  height: 100%;
+}
+
+.titlebar__search {
+  width: 320px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.titlebar__search kbd {
+  margin-left: auto;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.titlebar__buttons {
+  display: flex;
+  height: 100%;
+}
+
+.titlebar__button {
+  width: 46px;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: default;
+}
+
+.titlebar__button:hover {
+  background: var(--bg-selected);
+  color: var(--brand-white);
+}
+
+.titlebar__button--close:hover {
+  background: var(--brand-red-dark);
+}

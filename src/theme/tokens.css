@@ -1,0 +1,50 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Tokens da marca (docs/PLANEJAMENTO.md, seção 2). */
+:root {
+  --brand-red-light: #ff4132;
+  --brand-red: #ff0808;
+  --brand-red-dark: #d90000;
+  --brand-white: #ffffff;
+  --brand-blush: #ffd2c8;
+
+  --bg-base: #000000;
+  --bg-titlebar: #070303;
+  --bg-sidebar: #0b0606;
+  --bg-panel: #110909;
+  --bg-selected: #1c0e0e;
+  --border: #2e1616;
+
+  --text-body: #ffe4de;
+  --text-secondary: #e0b4aa;
+  --text-muted: #a8857d;
+
+  --status-ok: #3fb950;
+  --status-warn: #e3b341;
+
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+
+  --titlebar-height: 36px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--text-body);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+}
