@@ -94,12 +94,31 @@ abaixo é custo da interface.
 - **Eco de 48 ms** com qualquer renderizador: perceptível para quem digita rápido.
 - **Uso normal** (digitar, comandos curtos) fica aceitável; despejos grandes travam a janela.
 
+### Com a GPU liberada (render e video)
+
+Depois de pôr o usuário nos grupos `render` e `video`, o Mesa ainda não conseguiu usar o
+`/dev/dri` do WSL. Forçando o driver da GPU pelo DirectX (`GALLIUM_DRIVER=d3d12`,
+`WEBKIT_DISABLE_DMABUF_RENDERER=1`), a CPU do despejo caiu de 12 % para 3,5 %, sinal de que
+a placa passou a desenhar, mas a tela continuou entre **15 e 17 fps** e o eco de tecla em
+**48 ms**, os mesmos valores de antes:
+
+| Teste | WebGL pela GPU (d3d12) |
+|---|---|
+| `yes \| head -n 2000000` | 10,4 s · 15 fps · pior quadro 2,5 s · CPU 3,5 % |
+| `seq 1 1000000` | 4,7 s · 15 fps · 1,2 s |
+| `cat` de log de 50 MB | 4,0 s · 17 fps · 0,8 s |
+| Eco de tecla | 48 ms |
+
+Com a CPU quase parada e a taxa de quadros presa perto de 20 fps em todos os testes, o
+limite é **a forma como o WSLg leva a janela para o Windows**, não o WebKitGTK nem o Tauri.
+O WSLg não serve para decidir.
+
 ### Ainda não dá para decidir
 
 Este teste não separa o que é do WebKitGTK do que é da falta de GPU no WSL. Próximos passos,
 do mais barato para o mais caro:
 
-1. Liberar a GPU no WSL (`sudo usermod -aG render,video $USER` e `wsl --shutdown`) e medir de novo.
+1. ~~Liberar a GPU no WSL e medir de novo~~: feito, o WSLg limita a ~20 fps (acima).
 2. Medir num Linux de verdade (máquina ou VM com aceleração), que é o caso do usuário final.
 3. Se continuar ruim: um protótipo mínimo em Electron (mesmo xterm.js) medido no mesmo
    ambiente, para comparar lado a lado antes de trocar o núcleo.
