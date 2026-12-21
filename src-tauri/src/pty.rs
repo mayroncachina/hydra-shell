@@ -14,7 +14,7 @@ use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::sync::{Arc, Mutex, mpsc};
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// Maior lote de saída enviado de uma vez para a tela.
 const MAX_BATCH: usize = 1024 * 1024;
@@ -365,13 +365,16 @@ fn running_children(pid: u32) -> Vec<String> {
 }
 
 #[tauri::command]
-pub fn close_session(sessions: State<'_, Sessions>, id: String) {
+pub fn close_session(app: AppHandle, sessions: State<'_, Sessions>, id: String) {
     match sessions.map.lock().unwrap().remove(&id) {
         Some(Session::Local(mut local)) => {
             let _ = local.killer.kill();
         }
         Some(Session::Ssh(remote)) => {
             let _ = remote.tx.send(ssh::Cmd::Close);
+            tauri::async_runtime::spawn(async move {
+                crate::sftp::forget(&app.state::<crate::sftp::SftpState>(), &id).await;
+            });
         }
         None => {}
     }

@@ -84,6 +84,8 @@ pub enum Cmd {
     Close,
     /// Roda um comando num canal separado da mesma conexão (não aparece no terminal).
     Exec(ExecRequest, oneshot::Sender<Result<ExecOutput, String>>),
+    /// Abre um subsistema (ex.: "sftp") num canal separado da mesma conexão.
+    Subsystem(String, oneshot::Sender<Result<Channel<Msg>, String>>),
 }
 
 /// Comando para [`Cmd::Exec`], com o que mandar na entrada dele.
@@ -165,6 +167,9 @@ impl Term {
                 Cmd::Exec(_, reply) => {
                     let _ = reply.send(Err(NOT_CONNECTED.into()));
                 }
+                Cmd::Subsystem(_, reply) => {
+                    let _ = reply.send(Err(NOT_CONNECTED.into()));
+                }
                 Cmd::Resize(cols, rows) => {
                     self.cols = cols;
                     self.rows = rows;
@@ -235,6 +240,9 @@ impl Term {
                 cmd = rx.recv() => match cmd {
                     None | Some(Cmd::Close) => return false,
                     Some(Cmd::Exec(_, reply)) => {
+                        let _ = reply.send(Err(NOT_CONNECTED.into()));
+                    }
+                    Some(Cmd::Subsystem(_, reply)) => {
                         let _ = reply.send(Err(NOT_CONNECTED.into()));
                     }
                     Some(Cmd::Resize(cols, rows)) => {
@@ -1050,6 +1058,16 @@ async fn session(
                         }
                     }
                 }
+                Some(Cmd::Subsystem(name, reply)) => {
+                    let opened = match handle.channel_open_session().await {
+                        Ok(ch) => match ch.request_subsystem(true, name.as_str()).await {
+                            Ok(()) => Ok(ch),
+                            Err(e) => Err(format!("O servidor não aceitou {name}: {e}")),
+                        },
+                        Err(e) => Err(format!("O servidor não abriu o canal: {e}")),
+                    };
+                    let _ = reply.send(opened);
+                }
                 Some(Cmd::Close) | None => break Ended::Closed,
             },
         }
@@ -1225,6 +1243,54 @@ mod live {
         let mut run = Run::start(with_command, known);
         run.wait_for("/dev/pts").await;
         assert_eq!(run.task.await.unwrap(), 5);
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_sftp_on_same_connection() {
+        use russh_sftp::client::SftpSession;
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let known = temp_known_hosts("sftp");
+        let mut run = Run::start(target(2222, Some(test_key())), known);
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        let (reply, answer) = oneshot::channel();
+        run.tx.send(Cmd::Subsystem("sftp".into(), reply)).unwrap();
+        let channel = answer.await.unwrap().unwrap();
+        let sftp = SftpSession::new(channel.into_stream()).await.unwrap();
+        let home = sftp.canonicalize(".").await.unwrap();
+        let dir = format!("{home}/hydra-sftp-teste");
+        let _ = sftp.remove_file(format!("{dir}/a.bin")).await;
+        let _ = sftp.remove_dir(dir.clone()).await;
+        sftp.create_dir(dir.clone()).await.unwrap();
+        let data: Vec<u8> = (0..700_000u32).map(|i| (i % 251) as u8).collect();
+        let mut f = sftp.create(format!("{dir}/a.bin")).await.unwrap();
+        f.write_all(&data).await.unwrap();
+        f.shutdown().await.unwrap();
+        let mut back = Vec::new();
+        sftp.open(format!("{dir}/a.bin"))
+            .await
+            .unwrap()
+            .read_to_end(&mut back)
+            .await
+            .unwrap();
+        assert_eq!(back, data);
+        let names: Vec<String> = sftp
+            .read_dir(dir.clone())
+            .await
+            .unwrap()
+            .map(|e| e.file_name())
+            .collect();
+        assert!(names.contains(&"a.bin".to_string()));
+        sftp.remove_file(format!("{dir}/a.bin")).await.unwrap();
+        sftp.remove_dir(dir).await.unwrap();
+        // O terminal continua funcionando na mesma conexão.
+        run.clear();
+        run.send("echo ainda-$((1+1))\r");
+        run.wait_for("ainda-2").await;
+        run.tx.send(Cmd::Close).unwrap();
+        run.task.await.unwrap();
     }
 
     #[tokio::test]

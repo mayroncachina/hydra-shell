@@ -165,7 +165,7 @@ fn explain(output: &ExecOutput) -> String {
     err.lines().take(6).collect::<Vec<_>>().join("\n")
 }
 
-fn ssh_sender(
+pub(crate) fn ssh_sender(
     sessions: &Sessions,
     session_id: &str,
 ) -> Result<tokio::sync::mpsc::UnboundedSender<ssh::Cmd>, String> {

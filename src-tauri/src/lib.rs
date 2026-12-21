@@ -10,6 +10,7 @@ mod pty;
 mod requests;
 mod search;
 mod semantic;
+mod sftp;
 mod shells;
 mod ssh;
 mod workspace;
@@ -28,6 +29,7 @@ pub fn run() {
         .manage(search::SearchState::default())
         .manage(semantic::SemanticState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
+        .manage(sftp::SftpState::default())
         .setup(|app| {
             config::watch(app.handle().clone());
             Ok(())
@@ -63,6 +65,17 @@ pub fn run() {
             requests::req_save_environment,
             requests::req_delete_environment,
             requests::req_reveal_secret,
+            sftp::sftp_open,
+            sftp::sftp_list,
+            sftp::sftp_mkdir,
+            sftp::sftp_rename,
+            sftp::sftp_remove,
+            sftp::sftp_transfer,
+            sftp::sftp_cancel,
+            sftp::local_home,
+            sftp::local_list,
+            sftp::local_mkdir,
+            sftp::local_rename,
             plugins::plugins_list,
             plugins::plugins_set,
             plugins::plugins_open_folder,

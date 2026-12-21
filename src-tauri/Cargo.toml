@@ -56,6 +56,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 sha2 = "0.11"
 fastembed = { version = "8", default-features = false, features = ["onnx", "ort-download-binaries-native-tls", "fancy-regex"] }
 tauri-plugin-clipboard-manager = "2"
+russh-sftp = "4"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

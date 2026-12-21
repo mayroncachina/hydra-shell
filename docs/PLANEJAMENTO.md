@@ -373,7 +373,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 ### Fase 5 — Extras
 
 🖼️ Telas: [Atualização disponível](TELAS.md#atualizacoes) · [Túneis](TELAS.md#tuneis) · [Arquivos · SFTP](TELAS.md#sftp) · [Gravações de sessão](TELAS.md#gravacoes) · [Configurações › Sincronização](TELAS.md#configsync)
-- [ ] SFTP com arrastar e soltar
+- [ ] SFTP com arrastar e soltar — **feito em parte:** núcleo pronto (SFTP pela mesma conexão SSH da aba, listar, criar pasta, renomear, apagar, enviar e baixar pastas inteiras com progresso e cancelar; testado no container de teste); falta a tela
 - [ ] Túneis (local, remoto, dinâmico/SOCKS) com painel de status
 - [ ] Gravação de sessões (formato asciinema)
 - [ ] Conexão serial
