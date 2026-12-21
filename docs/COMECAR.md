@@ -64,14 +64,14 @@ Depois:
 
 Meta: **uma janela com abas abrindo o shell local**, já no visual da janela C.
 
-- [ ] Esqueleto Tauri 2 + React + TypeScript rodando (`npm run tauri dev`)
-- [ ] Tokens de cor da marca em `src/theme/` (ver PLANEJAMENTO, seção 2)
-- [ ] Barra de título própria: logo, busca (só visual), botões da janela, área arrastável
-- [ ] `src-tauri/src/pty.rs` com `portable-pty`: comandos `open_session`, `write`, `resize`, `close` e eventos `session://{id}/data` e `session://{id}/exit`
-- [ ] Componente de terminal com xterm.js + addons `fit` e `webgl` (com volta para canvas se o WebGL falhar)
-- [ ] Abas: nova, fechar com **Ctrl+W** (confirmação se tiver processo rodando), trocar com Ctrl+Tab e Ctrl+1…9
-- [ ] Detectar shells locais (PowerShell, cmd, WSL, bash, zsh) e mostrar o ícone do sistema na aba
-- [ ] Ler `config.toml` e `atalhos.toml` (modelo em `config/`)
+- [x] Esqueleto Tauri 2 + React + TypeScript rodando (`npm run tauri dev`)
+- [x] Tokens de cor da marca em `src/theme/` (ver PLANEJAMENTO, seção 2)
+- [x] Barra de título própria: logo, busca (só visual), botões da janela, área arrastável
+- [x] `src-tauri/src/pty.rs` com `portable-pty`: comandos `open_session`, `write`, `resize`, `close` e eventos `session://{id}/data` e `session://{id}/exit`
+- [x] Componente de terminal com xterm.js + addons `fit` e `webgl` (com volta para canvas se o WebGL falhar)
+- [x] Abas: nova, fechar com **Ctrl+W** (confirmação se tiver processo rodando), trocar com Ctrl+Tab e Ctrl+1…9
+- [x] Detectar shells locais (PowerShell, cmd, WSL, bash, zsh) e mostrar o ícone do sistema na aba
+- [x] Ler `config.toml` e `atalhos.toml` (modelo em `config/`)
 - [ ] Testar nos 3 sistemas, ou pelo menos Linux e Windows
 
 ### ⚖️ Ponto de decisão: Tauri ou Electron (fim da semana 1)

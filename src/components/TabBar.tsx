@@ -16,12 +16,13 @@ interface Props {
   tabs: Tab[];
   activeKey: string | null;
   shells: ShellProfile[];
+  newTabHint: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
   onNew: (shellId?: string) => void;
 }
 
-export function TabBar({ tabs, activeKey, shells, onSelect, onClose, onNew }: Props) {
+export function TabBar({ tabs, activeKey, shells, newTabHint, onSelect, onClose, onNew }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -67,7 +68,7 @@ export function TabBar({ tabs, activeKey, shells, onSelect, onClose, onNew }: Pr
         </div>
       ))}
       <div className="tabbar__new" ref={menuRef}>
-        <button className="tabbar__plus" aria-label="Nova aba" title="Nova aba (Ctrl+Shift+T)" onClick={() => onNew()}>
+        <button className="tabbar__plus" aria-label="Nova aba" title={newTabHint ? `Nova aba (${newTabHint})` : "Nova aba"} onClick={() => onNew()}>
           +
         </button>
         <button

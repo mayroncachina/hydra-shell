@@ -1,0 +1,361 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Leitura de `config.toml` e `atalhos.toml`, com recarga ao salvar.
+//!
+//! Os arquivos ficam na pasta de configuração do usuário:
+//! - Windows: `%APPDATA%\HydraShell`
+//! - Linux: `~/.config/hydra-shell`
+//! - macOS: `~/Library/Application Support/HydraShell`
+//!
+//! O `atalhos.toml` do usuário só precisa ter o que muda: o resto vem do
+//! modelo `config/atalhos.toml`, embutido no app.
+
+use notify::{RecursiveMode, Watcher};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+const DEFAULT_SHORTCUTS: &str = include_str!("../../config/atalhos.toml");
+pub const CONFIG_FILE: &str = "config.toml";
+pub const SHORTCUTS_FILE: &str = "atalhos.toml";
+pub const CHANGED_EVENT: &str = "config://changed";
+
+// ── config.toml ────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+#[derive(Default)]
+pub struct Config {
+    #[serde(rename(deserialize = "aparencia"))]
+    pub appearance: Appearance,
+    #[serde(rename(deserialize = "terminal"))]
+    pub terminal: TerminalConfig,
+    #[serde(rename(deserialize = "perfis"))]
+    pub profiles: Vec<ProfileConfig>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct Appearance {
+    #[serde(rename(deserialize = "fonte"))]
+    pub font: String,
+    #[serde(rename(deserialize = "tamanho_fonte"))]
+    pub font_size: f32,
+    /// "bloco", "barra" ou "sublinhado".
+    #[serde(rename(deserialize = "cursor"))]
+    pub cursor: String,
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Self {
+            font: "JetBrains Mono".into(),
+            font_size: 13.0,
+            cursor: "bloco".into(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct TerminalConfig {
+    #[serde(rename(deserialize = "perfil_padrao"))]
+    pub default_profile: Option<String>,
+    #[serde(rename(deserialize = "scrollback"))]
+    pub scrollback: u32,
+    /// "ativa" (só com programa rodando), "sempre" ou "nunca".
+    #[serde(rename(deserialize = "confirmar_fechar"))]
+    pub confirm_close: String,
+}
+
+impl Default for TerminalConfig {
+    fn default() -> Self {
+        Self {
+            default_profile: None,
+            scrollback: 10_000,
+            confirm_close: "ativa".into(),
+        }
+    }
+}
+
+/// Perfil local criado pelo usuário em `[[perfis]]`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all(serialize = "camelCase"))]
+pub struct ProfileConfig {
+    pub id: String,
+    #[serde(rename(deserialize = "nome"))]
+    pub name: String,
+    #[serde(rename(deserialize = "comando"))]
+    pub command: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default, rename(deserialize = "icone"))]
+    pub icon: Option<String>,
+}
+
+// ── atalhos.toml ───────────────────────────────────────────────────────────
+
+#[derive(Debug, Default, Deserialize)]
+struct ShortcutsFile {
+    #[serde(default)]
+    atalhos: toml::Table,
+    #[serde(default, rename = "macro")]
+    macros: Vec<Macro>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all(serialize = "camelCase"))]
+pub struct Macro {
+    #[serde(rename(deserialize = "teclas"))]
+    pub keys: String,
+    #[serde(default, rename(deserialize = "nome"))]
+    pub name: String,
+    #[serde(rename(deserialize = "enviar"))]
+    pub send: String,
+    /// Limita a macro a perfis ou hosts: `"perfil:wsl"`, `"host:prod-api-01"`.
+    #[serde(default, rename(deserialize = "so_em"))]
+    pub only_in: Vec<String>,
+}
+
+/// Tudo o que a interface precisa, já com os padrões aplicados.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Settings {
+    pub config: Config,
+    /// Ação → combinações (vazio = sem atalho).
+    pub shortcuts: BTreeMap<String, Vec<String>>,
+    pub macros: Vec<Macro>,
+    pub dir: String,
+    /// Problemas ao ler os arquivos. A parte com erro fica no padrão.
+    pub errors: Vec<String>,
+}
+
+pub struct SettingsState(pub Mutex<Settings>);
+
+pub fn config_dir() -> PathBuf {
+    let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    if cfg!(any(windows, target_os = "macos")) {
+        base.join("HydraShell")
+    } else {
+        base.join("hydra-shell")
+    }
+}
+
+fn read_optional(path: &Path) -> Result<Option<String>, String> {
+    match std::fs::read_to_string(path) {
+        Ok(s) => Ok(Some(s)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}
+
+/// Um valor de atalho pode ser texto ("Mod+T") ou lista (["Mod+W", "Ctrl+F4"]).
+fn combos(value: &toml::Value) -> Option<Vec<String>> {
+    match value {
+        toml::Value::String(s) if s.is_empty() => Some(Vec::new()),
+        toml::Value::String(s) => Some(vec![s.clone()]),
+        toml::Value::Array(items) => Some(
+            items
+                .iter()
+                .filter_map(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect(),
+        ),
+        _ => None,
+    }
+}
+
+fn apply_shortcuts(target: &mut BTreeMap<String, Vec<String>>, table: &toml::Table) {
+    for (action, value) in table {
+        if let Some(list) = combos(value) {
+            target.insert(action.clone(), list);
+        }
+    }
+    if cfg!(target_os = "macos")
+        && let Some(toml::Value::Table(mac)) = table.get("macos")
+    {
+        apply_shortcuts(target, mac);
+    }
+}
+
+pub fn parse_config(text: &str) -> Result<Config, String> {
+    toml::from_str(text).map_err(|e| e.to_string())
+}
+
+/// Junta os atalhos do modelo com os do usuário.
+pub fn merge_shortcuts(
+    user: Option<&str>,
+) -> (BTreeMap<String, Vec<String>>, Vec<Macro>, Option<String>) {
+    let defaults: ShortcutsFile =
+        toml::from_str(DEFAULT_SHORTCUTS).expect("config/atalhos.toml do repositório é inválido");
+    let mut shortcuts = BTreeMap::new();
+    apply_shortcuts(&mut shortcuts, &defaults.atalhos);
+    // As macros do modelo são só exemplos: valem apenas as do arquivo do usuário.
+    let mut macros = Vec::new();
+    let mut error = None;
+
+    if let Some(text) = user {
+        match toml::from_str::<ShortcutsFile>(text) {
+            Ok(file) => {
+                apply_shortcuts(&mut shortcuts, &file.atalhos);
+                macros = file.macros;
+            }
+            Err(e) => error = Some(e.to_string()),
+        }
+    }
+    (shortcuts, macros, error)
+}
+
+pub fn load() -> Settings {
+    let dir = config_dir();
+    let mut errors = Vec::new();
+
+    let config_path = dir.join(CONFIG_FILE);
+    let config = match read_optional(&config_path) {
+        Ok(Some(text)) => parse_config(&text).unwrap_or_else(|e| {
+            errors.push(format!("{}: {e}", file_name(&config_path)));
+            Config::default()
+        }),
+        Ok(None) => Config::default(),
+        Err(e) => {
+            errors.push(e);
+            Config::default()
+        }
+    };
+
+    let shortcuts_path = dir.join(SHORTCUTS_FILE);
+    let user_shortcuts = match read_optional(&shortcuts_path) {
+        Ok(t) => t,
+        Err(e) => {
+            errors.push(e);
+            None
+        }
+    };
+    let (shortcuts, macros, error) = merge_shortcuts(user_shortcuts.as_deref());
+    if let Some(e) = error {
+        errors.push(format!("{}: {e}", file_name(&shortcuts_path)));
+    }
+
+    Settings {
+        config,
+        shortcuts,
+        macros,
+        dir: dir.to_string_lossy().into_owned(),
+        errors,
+    }
+}
+
+/// Observa a pasta de configuração e avisa a interface quando um dos arquivos muda.
+pub fn watch(app: AppHandle) {
+    let dir = config_dir();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        eprintln!("não foi possível criar {}: {e}", dir.display());
+        return;
+    }
+    std::thread::spawn(move || {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut watcher = match notify::recommended_watcher(tx) {
+            Ok(w) => w,
+            Err(e) => {
+                eprintln!("recarga da configuração desligada: {e}");
+                return;
+            }
+        };
+        if let Err(e) = watcher.watch(&dir, RecursiveMode::NonRecursive) {
+            eprintln!("recarga da configuração desligada: {e}");
+            return;
+        }
+        let relevant = |event: &notify::Event| {
+            event.paths.iter().any(|p| {
+                let name = file_name(p);
+                name == CONFIG_FILE || name == SHORTCUTS_FILE
+            })
+        };
+        while let Ok(result) = rx.recv() {
+            let Ok(event) = result else { continue };
+            if !relevant(&event) {
+                continue;
+            }
+            // Editores salvam em várias etapas; espera assentar e descarta o resto.
+            std::thread::sleep(Duration::from_millis(150));
+            while rx.try_recv().is_ok() {}
+            let settings = load();
+            *app.state::<SettingsState>().0.lock().unwrap() = settings.clone();
+            let _ = app.emit(CHANGED_EVENT, settings);
+        }
+    });
+}
+
+#[tauri::command]
+pub fn get_settings(state: tauri::State<'_, SettingsState>) -> Settings {
+    state.0.lock().unwrap().clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn repository_model_has_tab_shortcuts() {
+        let (shortcuts, macros, error) = merge_shortcuts(None);
+        assert!(error.is_none());
+        assert_eq!(shortcuts["aba.nova"], vec!["Mod+T"]);
+        assert_eq!(shortcuts["aba.fechar"], vec!["Ctrl+W"]);
+        assert!(shortcuts["app.sobre"].is_empty());
+        assert!(!shortcuts.contains_key("macos"));
+        assert!(macros.is_empty(), "exemplos do modelo não viram macros");
+    }
+
+    #[test]
+    fn user_file_only_overrides_what_it_names() {
+        let user = r#"
+            [atalhos]
+            "aba.fechar" = ["Mod+W", "Ctrl+F4"]
+        "#;
+        let (shortcuts, _, error) = merge_shortcuts(Some(user));
+        assert!(error.is_none());
+        assert_eq!(shortcuts["aba.fechar"], vec!["Mod+W", "Ctrl+F4"]);
+        assert_eq!(shortcuts["aba.nova"], vec!["Mod+T"]);
+    }
+
+    #[test]
+    fn invalid_user_file_keeps_defaults() {
+        let (shortcuts, _, error) = merge_shortcuts(Some("[atalhos\n"));
+        assert!(error.is_some());
+        assert_eq!(shortcuts["aba.nova"], vec!["Mod+T"]);
+    }
+
+    #[test]
+    fn reads_config_in_portuguese() {
+        let config = parse_config(
+            r#"
+            [aparencia]
+            tamanho_fonte = 15
+
+            [terminal]
+            perfil_padrao = "wsl"
+            confirmar_fechar = "sempre"
+
+            [[perfis]]
+            id = "node"
+            nome = "Node REPL"
+            comando = "node.exe"
+            "#,
+        )
+        .unwrap();
+        assert_eq!(config.appearance.font_size, 15.0);
+        assert_eq!(config.appearance.font, "JetBrains Mono");
+        assert_eq!(config.terminal.default_profile.as_deref(), Some("wsl"));
+        assert_eq!(config.terminal.confirm_close, "sempre");
+        assert_eq!(config.profiles[0].name, "Node REPL");
+    }
+}

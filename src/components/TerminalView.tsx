@@ -4,24 +4,43 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { openSession, type TerminalSession } from "../core";
-import { terminalFont, terminalTheme } from "../theme/terminal";
+import { terminalTheme } from "../theme/terminal";
+
+export interface TerminalAppearance {
+  fontFamily: string;
+  fontSize: number;
+  cursor: string;
+  scrollback: number;
+}
 
 interface Props {
   shellId: string;
   active: boolean;
+  appearance: TerminalAppearance;
+  onSession: (session: TerminalSession | null) => void;
   onTitle: (title: string) => void;
   onExit: (code: number | null) => void;
 }
 
 const isWindows = navigator.userAgent.includes("Windows");
 
-export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
+const CURSOR: Record<string, "block" | "bar" | "underline"> = {
+  bloco: "block",
+  barra: "bar",
+  sublinhado: "underline",
+};
+
+function fontStack(family: string) {
+  return `"${family}", "JetBrains Mono", "Cascadia Mono", Consolas, monospace`;
+}
+
+export function TerminalView({ shellId, active, appearance, onSession, onTitle, onExit }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
-  // Guarda os callbacks mais recentes sem reabrir a sessão.
-  const callbacks = useRef({ onTitle, onExit });
-  callbacks.current = { onTitle, onExit };
+  // Guarda os valores mais recentes sem reabrir a sessão.
+  const latest = useRef({ onSession, onTitle, onExit, appearance });
+  latest.current = { onSession, onTitle, onExit, appearance };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -29,13 +48,15 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
 
     let disposed = false;
     let session: TerminalSession | null = null;
+    const look = latest.current.appearance;
 
     const term = new Terminal({
-      fontFamily: terminalFont.family,
-      fontSize: terminalFont.size,
+      fontFamily: fontStack(look.fontFamily),
+      fontSize: look.fontSize,
+      cursorStyle: CURSOR[look.cursor] ?? "block",
+      scrollback: look.scrollback,
       theme: terminalTheme,
       cursorBlink: true,
-      scrollback: 10000,
       allowProposedApi: true,
       windowsPty: isWindows ? { backend: "conpty" } : undefined,
     });
@@ -46,7 +67,7 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
 
     const start = async () => {
       // A fonte precisa estar carregada antes de medir as células.
-      await document.fonts.load(`${terminalFont.size}px "JetBrains Mono"`).catch(() => {});
+      await document.fonts.load(`${look.fontSize}px "${look.fontFamily}"`).catch(() => {});
       if (disposed) return;
 
       term.open(host);
@@ -67,7 +88,8 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
           onData: (text) => term.write(text),
           onExit: (code) => {
             term.write(`\r\n\x1b[90m[processo encerrado${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);
-            callbacks.current.onExit(code);
+            latest.current.onSession(null);
+            latest.current.onExit(code);
           },
         });
         if (disposed) {
@@ -75,6 +97,7 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
           return;
         }
         session = s;
+        latest.current.onSession(s);
       } catch (err) {
         term.write(`\x1b[31mNão foi possível abrir o shell: ${String(err)}\x1b[0m\r\n`);
         return;
@@ -82,7 +105,7 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
 
       term.onData((data) => session?.write(data));
       term.onResize(({ cols, rows }) => session?.resize(cols, rows));
-      term.onTitleChange((title) => callbacks.current.onTitle(title));
+      term.onTitleChange((title) => latest.current.onTitle(title));
       term.focus();
     };
     void start();
@@ -94,11 +117,24 @@ export function TerminalView({ shellId, active, onTitle, onExit }: Props) {
       disposed = true;
       observer.disconnect();
       session?.close();
+      latest.current.onSession(null);
       term.dispose();
       termRef.current = null;
       fitRef.current = null;
     };
   }, [shellId]);
+
+  // Aparência mudou (config.toml salvo ou zoom da fonte): aplica sem reabrir.
+  const { fontFamily, fontSize, cursor, scrollback } = appearance;
+  useEffect(() => {
+    const term = termRef.current;
+    if (!term) return;
+    term.options.fontFamily = fontStack(fontFamily);
+    term.options.fontSize = fontSize;
+    term.options.cursorStyle = CURSOR[cursor] ?? "block";
+    term.options.scrollback = scrollback;
+    if (fitRef.current) safeFit(fitRef.current);
+  }, [fontFamily, fontSize, cursor, scrollback]);
 
   useEffect(() => {
     if (!active) return;

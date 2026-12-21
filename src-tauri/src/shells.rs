@@ -137,6 +137,32 @@ pub fn detect() -> Vec<ShellProfile> {
     found
 }
 
+/// Shells detectados mais os perfis do `config.toml`. Um perfil com o mesmo id
+/// substitui o detectado, e o `perfil_padrao` vai para o começo da lista.
+pub fn profiles(config: &crate::config::Config) -> Vec<ShellProfile> {
+    let mut list = detect();
+    for p in &config.profiles {
+        let profile = ShellProfile {
+            id: p.id.clone(),
+            name: p.name.clone(),
+            program: p.command.clone(),
+            args: p.args.clone(),
+            icon: p.icon.clone().unwrap_or_else(|| "terminal".into()),
+        };
+        match list.iter_mut().find(|s| s.id == p.id) {
+            Some(existing) => *existing = profile,
+            None => list.push(profile),
+        }
+    }
+    if let Some(default) = &config.terminal.default_profile
+        && let Some(pos) = list.iter().position(|s| &s.id == default)
+    {
+        let item = list.remove(pos);
+        list.insert(0, item);
+    }
+    list
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

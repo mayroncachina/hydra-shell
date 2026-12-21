@@ -45,3 +45,30 @@
   font: inherit;
   box-shadow: 0 0 16px rgb(255 8 8 / 0.35);
 }
+
+.app__config-error {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  max-width: 520px;
+  padding: 12px 14px;
+  border: 1px solid var(--brand-red-dark);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  color: var(--text-secondary);
+  font-size: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.6);
+}
+
+.app__config-error strong {
+  color: var(--brand-white);
+  font-weight: 500;
+}
+
+.app__config-error pre {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-body);
+}

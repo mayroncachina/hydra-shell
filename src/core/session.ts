@@ -24,6 +24,8 @@ export interface TerminalSession {
   readonly id: string;
   write(data: string): void;
   resize(cols: number, rows: number): void;
+  /** Programas rodando dentro do shell (vazio = parado no prompt). */
+  busy(): Promise<string[]>;
   /** Encerra o processo e para de ouvir os eventos. Pode ser chamado mais de uma vez. */
   close(): void;
 }
@@ -65,6 +67,10 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
     },
     resize(cols, rows) {
       if (!closed) invoke("resize_session", { id, cols, rows }).catch(() => {});
+    },
+    busy() {
+      if (closed) return Promise.resolve([]);
+      return invoke<string[]>("session_busy", { id }).catch(() => []);
     },
     close() {
       if (closed) return;
