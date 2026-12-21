@@ -3,6 +3,7 @@
 mod bench;
 mod config;
 mod docker;
+mod history;
 mod hosts;
 mod pty;
 mod shells;
@@ -17,6 +18,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(pty::Sessions::default())
         .manage(bench::BenchState::default())
+        .manage(history::HistoryState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .setup(|app| {
             config::watch(app.handle().clone());
@@ -41,6 +43,11 @@ pub fn run() {
             docker::docker_upload,
             docker::docker_resources,
             docker::docker_resource_action,
+            history::history_list,
+            history::history_add,
+            history::history_favorite,
+            history::history_remove,
+            history::history_clear,
             hosts::list_hosts,
             hosts::save_host,
             hosts::delete_host,

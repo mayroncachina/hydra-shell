@@ -312,7 +312,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Salvar e restaurar layouts/sessões (`sessoes.json`; sem senha nem conteúdo; containers não voltam)
 - [x] Paleta de comandos (Ctrl+Shift+P): ">" para ações; sem ">", abas abertas, conexões e perfis. A busca da barra de título abre a paleta
 - [x] Temas (cores ANSI + interface): Hydra, Grafite, Oceano e Claro; troca pela paleta e grava no config.toml
-- [ ] Sugestões de comando / histórico
+- [x] Sugestões de comando / histórico: tela de histórico (`Mod+Alt+H`) com busca, filtros, rodar de novo, copiar e favoritos; sugestão apagada depois do cursor, aceita com `Mod+Espaco`. Guardado cifrado (AES-256-GCM, chave no cofre), senhas e tokens viram ••••, comando com espaço na frente não entra. Sem integração com o shell, o comando é lido da linha do prompt; código de saída e duração ficam para depois
 
 ### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
 

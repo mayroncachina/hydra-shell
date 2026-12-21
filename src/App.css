@@ -158,8 +158,21 @@
 }
 
 .terminal-view {
+  position: relative;
   width: 100%;
   height: 100%;
+}
+
+/* Sugestão do histórico, depois do cursor. */
+.terminal-ghost {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  white-space: pre;
+  color: var(--text-muted);
+  opacity: 0.75;
+  font-family: var(--font-mono);
+  pointer-events: none;
 }
 
 .app__empty {

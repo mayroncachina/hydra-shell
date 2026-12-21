@@ -57,6 +57,7 @@ versao = 1
 "terminal.fonte_padrao" = "Ctrl+0"
 "terminal.rolar_cima"   = "Shift+PageUp"
 "terminal.rolar_baixo"  = "Shift+PageDown"
+"terminal.sugestao"     = "Mod+Espaco"      # aceita a sugestão do histórico (texto apagado depois do cursor)
 
 # ── SSH ──────────────────────────────────────────────────────────────────────
 "ssh.nova_conexao"      = "Mod+N"
@@ -84,6 +85,7 @@ versao = 1
 # ── Aplicativo ───────────────────────────────────────────────────────────────
 "app.atalhos"           = "Ctrl+K"          # PERSONALIZADO (padrão: "Mod+K"). Conflita com o shell, ver aviso acima.
 "app.paleta"            = "Mod+P"
+"app.historico"         = "Mod+Alt+H"       # histórico de comandos
 "app.configuracoes"     = "Ctrl+,"
 "app.barra_lateral"     = "Mod+B"
 "app.tela_cheia"        = "F11"

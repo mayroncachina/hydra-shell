@@ -12,6 +12,12 @@ import {
   saveHost,
   saveWorkspace,
   setTheme,
+  addHistory,
+  clearHistory,
+  listHistory,
+  removeHistory,
+  setHistoryFavorite,
+  type HistoryEntry,
   type Container,
   type DockerSession,
   type Host,
@@ -29,6 +35,7 @@ import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
+import { HistoryPanel } from "./components/HistoryPanel";
 import { compile, findAction, label } from "./shortcuts";
 import {
   compute,
@@ -108,6 +115,10 @@ export default function App() {
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
   const [palette, setPalette] = useState<string | null>(null);
+  const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const historyRef = useRef<HistoryEntry[]>([]);
+  historyRef.current = history;
+  const [historyOpen, setHistoryOpen] = useState(false);
   const sessions = useRef(new Map<string, TerminalSession>());
 
   const group = groups.find((g) => g.key === activeGroup) ?? null;
@@ -152,6 +163,58 @@ export default function App() {
   }, [settings, fontDelta, theme]);
 
   const bindings = useMemo(() => compile(settings?.shortcuts ?? {}), [settings]);
+  const bindingsRef = useRef(bindings);
+  bindingsRef.current = bindings;
+
+  useEffect(() => {
+    listHistory()
+      .then(setHistory)
+      .catch(() => {});
+  }, []);
+
+  /** Nome do lugar onde o comando rodou, como aparece no histórico. */
+  const placeOf = useCallback(
+    (tab: Tab): string => {
+      if (tab.ssh) return hostsRef.current.find((h) => h.id === tab.hostId)?.name ?? targetLabel(tab.ssh);
+      if (tab.docker) return tab.title;
+      return shells.find((s) => s.id === tab.shellId)?.name ?? tab.title;
+    },
+    [shells],
+  );
+
+  const recordCommand = useCallback(
+    (tab: Tab, command: string) => {
+      addHistory(command, placeOf(tab), tab.icon)
+        .then((entry) => {
+          if (!entry) return;
+          setHistory((h) => [...h.filter((e) => e.id !== entry.id), entry]);
+        })
+        .catch(() => {});
+    },
+    [placeOf],
+  );
+
+  /** Comando mais recente que começa com o que foi digitado; o do mesmo lugar vem antes. */
+  const suggestFor = useCallback(
+    (tab: Tab, typed: string): string | null => {
+      const list = historyRef.current;
+      const place = placeOf(tab);
+      let other: string | null = null;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const c = list[i].command;
+        if (c.length <= typed.length || !c.startsWith(typed) || c.includes("••••")) continue;
+        if (list[i].place === place) return c;
+        other ??= c;
+      }
+      return other;
+    },
+    [placeOf],
+  );
+
+  const isAcceptKey = useCallback(
+    (e: KeyboardEvent) => findAction(bindingsRef.current, e)?.action === "terminal.sugestao",
+    [],
+  );
 
   const updateGroup = useCallback((key: string, change: (g: Group) => Group) => {
     setGroups((current) => current.map((g) => (g.key === key ? change(g) : g)));
@@ -398,7 +461,7 @@ export default function App() {
   }, [groups, tabs, activeGroup, restoreOn]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null;
+  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null || historyOpen;
   const state = useRef({
     tabs,
     groups,
@@ -543,6 +606,9 @@ export default function App() {
         case "app.paleta":
           setPalette(">");
           break;
+        case "app.historico":
+          setHistoryOpen(true);
+          break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
           return;
@@ -605,6 +671,7 @@ export default function App() {
     items.push(
       { id: "ssh.rapida", group: "Conexões", label: "Conexão rápida", ...key("ssh.conexao_rapida"), icon: "ssh", run: () => setQuickOpen(true) },
       { id: "ssh.nova", group: "Conexões", label: "Nova conexão SSH", ...key("ssh.nova_conexao"), icon: "ssh", run: () => setEditingHost(emptyHost()) },
+      { id: "app.historico", group: "Histórico", label: "Histórico de comandos", ...key("app.historico"), run: () => setHistoryOpen(true) },
       { id: "docker.painel", group: "Docker", label: "Docker: abrir tela de containers", ...key("docker.painel"), icon: "docker", run: () => setContainersOpen(true) },
       { id: "fonte.maior", group: "Terminal", label: "Aumentar a fonte", ...key("terminal.fonte_maior"), run: () => setFontDelta((d) => d + 1) },
       { id: "fonte.menor", group: "Terminal", label: "Diminuir a fonte", ...key("terminal.fonte_menor"), run: () => setFontDelta((d) => d - 1) },
@@ -756,6 +823,9 @@ export default function App() {
                                   }
                                 : undefined
                             }
+                            onCommand={tab.docker?.mode === "shell" || !tab.docker ? (command) => recordCommand(tab, command) : undefined}
+                            suggest={tab.docker && tab.docker.mode !== "shell" ? undefined : (typed) => suggestFor(tab, typed)}
+                            isAcceptKey={isAcceptKey}
                             onSession={(session) => {
                               if (session) sessions.current.set(tab.key, session);
                               else sessions.current.delete(tab.key);
@@ -816,6 +886,29 @@ export default function App() {
           closeShortcut={closeLabel}
           onConfirm={() => removePanes(pendingClose.keys)}
           onCancel={cancelClose}
+        />
+      )}
+      {historyOpen && (
+        <HistoryPanel
+          entries={history}
+          shortcut={label(shortcuts, "app.historico")}
+          onUse={(command, run) => {
+            setHistoryOpen(false);
+            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
+          }}
+          onFavorite={(entry) => {
+            setHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, favorite: !e.favorite } : e)));
+            void setHistoryFavorite(entry.id, !entry.favorite).catch(() => {});
+          }}
+          onRemove={(entry) => {
+            setHistory((h) => h.filter((e) => e.id !== entry.id));
+            void removeHistory(entry.id).catch(() => {});
+          }}
+          onClear={(keepFavorites) => {
+            setHistory((h) => (keepFavorites ? h.filter((e) => e.favorite) : []));
+            void clearHistory(keepFavorites).catch(() => {});
+          }}
+          onClose={() => setHistoryOpen(false)}
         />
       )}
       {palette !== null && (

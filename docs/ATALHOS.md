@@ -147,6 +147,7 @@ O app também avisa quando dois atalhos usam a mesma combinação.
 | Aumentar / diminuir fonte | `terminal.fonte_maior` / `terminal.fonte_menor` | `Ctrl+=` / `Ctrl+-` |
 | Fonte padrão | `terminal.fonte_padrao` | `Ctrl+0` |
 | Rolar uma página | `terminal.rolar_cima` / `terminal.rolar_baixo` | `Shift+PageUp` / `Shift+PageDown` |
+| Aceitar a sugestão do histórico | `terminal.sugestao` | `Mod+Espaco` |
 
 ### SSH
 | Ação | ID | Padrão |
@@ -187,6 +188,7 @@ O app também avisa quando dois atalhos usam a mesma combinação.
 |---|---|---|
 | Lista de atalhos | `app.atalhos` | `Mod+K` (configurado: **`Ctrl+K`**) |
 | Paleta de comandos | `app.paleta` | `Mod+P` |
+| Histórico de comandos | `app.historico` | `Mod+Alt+H` |
 | Configurações | `app.configuracoes` | `Ctrl+,` (macOS: `Cmd+,`) |
 | Mostrar / ocultar barra lateral | `app.barra_lateral` | `Mod+B` |
 | Tela cheia | `app.tela_cheia` | `F11` (macOS: `Ctrl+Cmd+F`) |

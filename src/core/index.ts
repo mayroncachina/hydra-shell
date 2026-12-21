@@ -41,3 +41,5 @@ export type {
   ResourceAction,
   ResourceKind,
 } from "./docker";
+export { addHistory, clearHistory, listHistory, removeHistory, setHistoryFavorite } from "./history";
+export type { HistoryEntry } from "./history";

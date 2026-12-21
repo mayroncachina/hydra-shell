@@ -105,7 +105,11 @@ export function compile(shortcuts: Record<string, string[]>): Binding[] {
 const ARROWS: Record<string, Arrow> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
 
 export function matchCombo(combo: Combo, e: KeyboardEvent): number | Arrow | true | false {
-  if (combo.ctrl !== e.ctrlKey || combo.shift !== e.shiftKey || combo.alt !== e.altKey || combo.meta !== e.metaKey) {
+  // No Windows, Ctrl+Alt vira AltGr em teclados como o ABNT2 (AltGr+W escreve "?"): conta como Ctrl+Alt.
+  const altGr = e.getModifierState?.("AltGraph") ?? false;
+  const ctrl = e.ctrlKey || altGr;
+  const alt = e.altKey || altGr;
+  if (combo.ctrl !== ctrl || combo.shift !== e.shiftKey || combo.alt !== alt || combo.meta !== e.metaKey) {
     return false;
   }
   if (combo.code === "digit1-9") {

@@ -11,6 +11,7 @@ import {
   type SshTarget,
   type TerminalSession,
 } from "../core";
+import { splitPrompt } from "../prompt";
 
 export interface TerminalAppearance {
   fontFamily: string;
@@ -45,6 +46,12 @@ interface Props {
   onState?: (state: ConnectionState) => void;
   /** O que for digitado passa por aqui (broadcast) em vez de ir direto para a sessão. */
   onInput?: (data: string) => void;
+  /** Um comando foi rodado (Enter numa linha com prompt). */
+  onCommand?: (command: string) => void;
+  /** Sugestão para o que está digitado (comando inteiro), ou null. */
+  suggest?: (typed: string) => string | null;
+  /** A tecla que aceita a sugestão. */
+  isAcceptKey?: (e: KeyboardEvent) => boolean;
 }
 
 const isWindows = navigator.userAgent.includes("Windows");
@@ -74,13 +81,17 @@ export function TerminalView({
   onInfo,
   onState,
   onInput,
+  onCommand,
+  suggest,
+  isAcceptKey,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onInput, onOutput, onReady, appearance, ssh, docker });
-  latest.current = { onSession, onTitle, onExit, onInfo, onState, onInput, onOutput, onReady, appearance, ssh, docker };
+  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker });
+  latest.current = { onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker };
+  const ghostRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -132,7 +143,64 @@ export function TerminalView({
         if (input) input(data);
         else session?.write(data);
       };
+      // Sugestão do histórico: o resto do comando aparece apagado depois do cursor.
+      let ghost = "";
+      const showGhost = (text: string) => {
+        ghost = text;
+        const el = ghostRef.current;
+        if (!el) return;
+        if (!text) {
+          el.hidden = true;
+          return;
+        }
+        const screen = host.querySelector<HTMLElement>(".xterm-screen");
+        if (!screen) return;
+        const box = screen.getBoundingClientRect();
+        const origin = host.getBoundingClientRect();
+        const w = box.width / term.cols;
+        const h = box.height / term.rows;
+        const buf = term.buffer.active;
+        el.textContent = text;
+        el.style.fontSize = `${term.options.fontSize}px`;
+        el.style.fontFamily = term.options.fontFamily ?? "";
+        el.style.left = `${box.left - origin.left + buf.cursorX * w}px`;
+        el.style.top = `${box.top - origin.top + buf.cursorY * h}px`;
+        el.style.height = `${h}px`;
+        el.style.lineHeight = `${h}px`;
+        el.style.maxWidth = `${(term.cols - buf.cursorX) * w}px`;
+        el.hidden = false;
+      };
+      const refreshGhost = () => {
+        const suggestFn = latest.current.suggest;
+        const line = suggestFn ? readInput(term) : null;
+        const typed = line && !line.after && !line.predicted ? splitPrompt(line.before)?.command : undefined;
+        if (!suggestFn || typed === undefined || typed.trim().length < 2) {
+          showGhost("");
+          return;
+        }
+        const found = suggestFn(typed);
+        showGhost(found && found.length > typed.length && found.startsWith(typed) ? found.slice(typed.length) : "");
+      };
+      term.onWriteParsed(refreshGhost);
+      term.textarea?.addEventListener("blur", () => showGhost(""));
+      term.attachCustomKeyEventHandler((e) => {
+        if (e.type === "keydown" && ghost && latest.current.isAcceptKey?.(e)) {
+          e.preventDefault();
+          const rest = ghost;
+          showGhost("");
+          send(rest);
+          return false;
+        }
+        return true;
+      });
+
       term.onData((data) => {
+        if (data === "\r") {
+          const line = latest.current.onCommand ? readInput(term) : null;
+          const parsed = line ? splitPrompt(line.before + line.after) : null;
+          if (parsed && parsed.command.trim()) latest.current.onCommand?.(parsed.command);
+        }
+        if (ghost) showGhost("");
         if (session) send(data);
         else early.push(data);
       });
@@ -220,7 +288,11 @@ export function TerminalView({
     termRef.current?.focus();
   }, [active]);
 
-  return <div className="terminal-view" ref={hostRef} />;
+  return (
+    <div className="terminal-view" ref={hostRef}>
+      <div className="terminal-ghost" ref={ghostRef} hidden aria-hidden />
+    </div>
+  );
 }
 
 /** O fit falha com o elemento escondido (aba inativa); nesse caso não faz nada. */
@@ -231,4 +303,42 @@ function safeFit(fit: FitAddon) {
   } catch {
     // ignorado
   }
+}
+
+/**
+ * A linha do cursor (juntando as quebradas), dividida no cursor. `after` fica vazio quando o
+ * que vem depois do cursor é só espaço ou texto apagado (a previsão do próprio shell).
+ */
+function readInput(term: Terminal): { before: string; after: string; predicted: boolean } | null {
+  const buf = term.buffer.active;
+  if (buf.type !== "normal") return null;
+  const y = buf.baseY + buf.cursorY;
+  let start = y;
+  while (start > 0 && buf.getLine(start)?.isWrapped) start--;
+  let text = "";
+  for (let i = start; i < y; i++) text += buf.getLine(i)?.translateToString(false) ?? "";
+  const line = buf.getLine(y);
+  if (!line) return null;
+  const before = text + line.translateToString(false, 0, buf.cursorX);
+  let after = "";
+  let end = y;
+  while (buf.getLine(end + 1)?.isWrapped) end++;
+  const cell = buf.getNullCell();
+  for (let i = y; i <= end; i++) {
+    const l = buf.getLine(i);
+    if (!l) break;
+    for (let x = i === y ? buf.cursorX : 0; x < term.cols; x++) {
+      const c = l.getCell(x, cell);
+      if (!c) break;
+      const ch = c.getChars();
+      if (!ch || ch === " ") {
+        after += ch || " ";
+        continue;
+      }
+      // Previsão do shell (PSReadLine, zsh-autosuggestions): texto apagado ou cinza.
+      if (c.isDim() || (c.isFgPalette() && c.getFgColor() === 8)) return { before, after: after.trimEnd(), predicted: true };
+      after += ch;
+    }
+  }
+  return { before, after: after.trimEnd(), predicted: false };
 }
