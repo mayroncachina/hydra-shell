@@ -62,6 +62,8 @@ pub fn run() {
             requests::req_save_environment,
             requests::req_delete_environment,
             requests::req_reveal_secret,
+            requests::req_save_draft,
+            requests::req_load_draft,
             requests::http_send,
             requests::http_cancel,
             search::search_query,

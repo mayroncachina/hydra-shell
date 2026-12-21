@@ -115,6 +115,38 @@ pub fn req_delete_collection(name: String) -> Result<(), String> {
     std::fs::remove_file(dir().join(format!("{name}.http"))).map_err(|e| e.to_string())
 }
 
+// ── Rascunho ───────────────────────────────────────────────────────────────
+//
+// O que não foi salvo nas coleções fica guardado aqui, cifrado com a chave do histórico,
+// para não se perder se o app fechar. Um arquivo só, trocado a cada mudança.
+
+const DRAFT: &str = ".rascunho.dat";
+
+#[tauri::command]
+pub fn req_save_draft(content: Option<String>) -> Result<(), String> {
+    let path = dir().join(DRAFT);
+    let Some(content) = content else {
+        let _ = std::fs::remove_file(&path);
+        return Ok(());
+    };
+    let data = crate::history::seal(&crate::history::key()?, content.as_bytes())?;
+    std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
+    let tmp = dir().join(format!("{DRAFT}.tmp"));
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn req_load_draft() -> Result<Option<String>, String> {
+    let Ok(data) = std::fs::read(dir().join(DRAFT)) else {
+        return Ok(None);
+    };
+    let plain = crate::history::open(&crate::history::key()?, &data)?;
+    String::from_utf8(plain)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
+
 // ── Ambientes ──────────────────────────────────────────────────────────────
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

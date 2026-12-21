@@ -5,6 +5,8 @@ import {
   deleteCollection,
   GLOBALS,
   listCollections,
+  loadDraft,
+  saveDraft,
   listEnvironments,
   saveCollection,
   saveEnvironment,
@@ -77,6 +79,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const [confirmClose, setConfirmClose] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
+  const draftReady = useRef(false);
+  const folderRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
 
   const reloadEnvs = useCallback(() => {
@@ -86,9 +90,19 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   }, []);
 
   useEffect(() => {
-    listCollections()
-      .then((list) => {
-        const loaded = list.map((c) => ({ ...parseHttpFile(c.name, c.content), saved: c.name, dirty: false }));
+    Promise.all([listCollections(), loadDraft().catch(() => null)])
+      .then(([list, draft]) => {
+        let loaded: Col[] = list.map((c) => ({ ...parseHttpFile(c.name, c.content), saved: c.name, dirty: false }));
+        // Rascunho: o que ficou sem salvar quando o app fechou volta como "não salva".
+        const drafts = parseDraft(draft);
+        for (const d of drafts) {
+          const col: Col = { ...parseHttpFile(d.name, d.content), saved: d.saved, dirty: true };
+          const at = loaded.findIndex((c) => c.saved !== null && c.saved === d.saved);
+          if (at >= 0) loaded[at] = col;
+          else loaded = [...loaded, col];
+        }
+        if (drafts.length) showNotice("Rascunho recuperado: o que não foi salvo voltou");
+        draftReady.current = true;
         setCols(loaded);
         setSelected((s) => s ?? loaded[0]?.items[0]?.id ?? null);
       })
@@ -100,6 +114,27 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     if (envName) localStorage.setItem(ENV_KEY, envName);
     else localStorage.removeItem(ENV_KEY);
   }, [envName]);
+
+  // Guarda o rascunho do que não foi salvo (cifrado no núcleo), um pouco depois de cada mudança.
+  useEffect(() => {
+    if (!draftReady.current) return;
+    const t = window.setTimeout(() => {
+      const pending = cols.filter((c) => c.dirty).map((c) => ({ name: c.name, saved: c.saved, content: serializeHttpFile(c) }));
+      void saveDraft(pending.length ? JSON.stringify(pending) : null).catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [cols]);
+  // Ao fechar a tela, grava o estado final na hora (sem esperar o intervalo).
+  const colsRef = useRef(cols);
+  colsRef.current = cols;
+  useEffect(
+    () => () => {
+      if (!draftReady.current) return;
+      const pending = colsRef.current.filter((c) => c.dirty).map((c) => ({ name: c.name, saved: c.saved, content: serializeHttpFile(c) }));
+      void saveDraft(pending.length ? JSON.stringify(pending) : null).catch(() => {});
+    },
+    [],
+  );
 
   const env = envs.find((e) => e.name === envName && e.name !== GLOBALS) ?? null;
   const scope = useMemo(() => scopeFor(envs, env?.name ?? null), [envs, env]);
@@ -143,9 +178,9 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     return true;
   };
 
-  const addRequest = (colName?: string, base?: RequestItem) => {
+  const addRequest = (colName?: string, base?: RequestItem, folder?: string) => {
     const target = colName ?? found?.col.name ?? cols[0]?.name ?? "Minhas requisições";
-    const fresh = base ? { ...base, id: newId(), name: `${base.name} (cópia)` } : emptyRequest("Nova requisição", found?.item.folder ?? "");
+    const fresh = base ? { ...base, id: newId(), name: `${base.name} (cópia)` } : emptyRequest("Nova requisição", folder ?? found?.item.folder ?? "");
     setCols((list) => {
       if (!list.some((c) => c.name === target)) return [...list, { name: target, saved: null, items: [fresh], dirty: true }];
       return list.map((c) => {
@@ -158,7 +193,28 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     });
     setSelected(fresh.id);
     setReqTab("body");
-    window.setTimeout(() => (base ? nameRef.current?.select() : urlRef.current?.focus()), 30);
+    window.setTimeout(() => (base ? nameRef.current?.select() : folder !== undefined ? folderRef.current?.select() : urlRef.current?.focus()), 30);
+  };
+
+  /** Nova pasta: as pastas do .http existem pelas requisições, então já nasce com uma. */
+  const addFolder = (colName: string) => {
+    const col = cols.find((c) => c.name === colName);
+    let name = "Nova pasta";
+    for (let n = 2; col?.items.some((i) => i.folder === name); n++) name = `Nova pasta ${n}`;
+    addRequest(colName, undefined, name);
+  };
+
+  /** Move a requisição para outra coleção (fica na mesma pasta). */
+  const moveToCollection = (id: string, target: string) => {
+    const moving = cols.flatMap((c) => c.items).find((i) => i.id === id);
+    if (!moving) return;
+    setCols((list) =>
+      list.map((c) => {
+        if (c.name === target) return c.items.some((i) => i.id === id) ? c : { ...c, items: [...c.items, moving], dirty: true };
+        return c.items.some((i) => i.id === id) ? { ...c, items: c.items.filter((i) => i.id !== id), dirty: true } : c;
+      }),
+    );
+    showNotice(`Movida para ${target}`);
   };
 
   const removeRequest = (id: string) => {
@@ -353,6 +409,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
                   visible={visible}
                   onSelect={setSelected}
                   onAdd={() => addRequest(c.name)}
+                  onAddFolder={() => addFolder(c.name)}
                   onRename={(name) => renameCollection(c, name)}
                   onRemove={() => void removeCollection(c)}
                 />
@@ -378,13 +435,36 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
                 <div className="req__title">
                   <input ref={nameRef} value={item.name} onChange={(e) => update(item.id, { name: e.target.value })} aria-label="Nome da requisição" spellCheck={false} />
                   <input
+                    ref={folderRef}
                     className="req__folder"
+                    list="req-folders"
+                    title="Pasta: escreva outro nome para mover"
                     value={item.folder}
                     onChange={(e) => update(item.id, { folder: e.target.value })}
                     placeholder="pasta"
                     aria-label="Pasta"
                     spellCheck={false}
                   />
+                  <datalist id="req-folders">
+                    {[...new Set(found?.col.items.map((i) => i.folder).filter(Boolean))].map((f) => (
+                      <option key={f} value={f} />
+                    ))}
+                  </datalist>
+                  {cols.length > 1 && found && (
+                    <select
+                      className="req__move"
+                      value={found.col.name}
+                      onChange={(e) => moveToCollection(item.id, e.target.value)}
+                      aria-label="Coleção"
+                      title="Mover para outra coleção"
+                    >
+                      {cols.map((c) => (
+                        <option key={c.name} value={c.name}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div className="req__line">
                   <select className={`req__method m-${item.method}`} value={item.method} onChange={(e) => update(item.id, { method: e.target.value })} aria-label="Método">
@@ -507,7 +587,13 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
                 <button className="row-btn" onClick={() => setConfirmClose(false)}>
                   Cancelar
                 </button>
-                <button className="row-btn row-btn--quiet-danger" onClick={onClose}>
+                <button
+                  className="row-btn row-btn--quiet-danger"
+                  onClick={() => {
+                    draftReady.current = false;
+                    void saveDraft(null).finally(onClose);
+                  }}
+                >
                   Descartar
                 </button>
                 <button className="row-btn row-btn--danger" autoFocus onClick={() => void save().then((ok) => ok && onClose())}>
@@ -585,6 +671,7 @@ function CollectionTree(props: {
   visible: (i: RequestItem) => boolean;
   onSelect: (id: string) => void;
   onAdd: () => void;
+  onAddFolder: () => void;
   onRename: (name: string) => void;
   onRemove: () => void;
 }) {
@@ -635,6 +722,9 @@ function CollectionTree(props: {
           <span className="req-col__actions">
             <button className="row-btn" onClick={props.onAdd} aria-label="Nova requisição nesta coleção" title="Nova requisição aqui">
               +
+            </button>
+            <button className="row-btn" onClick={props.onAddFolder} aria-label="Nova pasta nesta coleção" title="Nova pasta">
+              ▤+
             </button>
             <button className="row-btn" onClick={() => setRenaming(true)} aria-label="Renomear coleção" title="Renomear">
               ✎
@@ -1122,4 +1212,18 @@ function ImportDialog(props: {
       </div>
     </div>
   );
+}
+
+function parseDraft(text: string | null): { name: string; saved: string | null; content: string }[] {
+  if (!text) return [];
+  try {
+    const list = JSON.parse(text) as unknown;
+    if (!Array.isArray(list)) return [];
+    return list.filter(
+      (d): d is { name: string; saved: string | null; content: string } =>
+        !!d && typeof d.name === "string" && typeof d.content === "string" && (d.saved === null || typeof d.saved === "string"),
+    );
+  } catch {
+    return [];
+  }
 }

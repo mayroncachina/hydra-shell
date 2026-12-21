@@ -345,7 +345,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
 - [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — **feito em parte:** confirmação, destaque e só leitura; falta a rota padrão
 - [x] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
-- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir — **feito em parte:** nova requisição, salvar (Ctrl+S), marca de não salva, renomear (F2), duplicar (Ctrl+D), copiar como curl, gerar código e excluir; faltam nova pasta, mover e rascunho ao fechar
+- [x] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir — nova pasta (botão ▤+), mover pela pasta ou pelo seletor de coleção, rascunho cifrado que volta ao abrir
 - [ ] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
 - [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo
 - [ ] **Histórico de requisições:** guarda as últimas 500 por coleção, filtros (erros, produção), reenviar; marcar duas e **comparar respostas** lado a lado (ex.: staging × produção)

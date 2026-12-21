@@ -80,6 +80,15 @@ export function deleteCollection(name: string): Promise<void> {
   return invoke("req_delete_collection", { name });
 }
 
+/** Rascunho do que não foi salvo (guardado cifrado no núcleo). `null` apaga. */
+export function saveDraft(content: string | null): Promise<void> {
+  return invoke("req_save_draft", { content });
+}
+
+export function loadDraft(): Promise<string | null> {
+  return invoke<string | null>("req_load_draft");
+}
+
 export function listEnvironments(): Promise<Environment[]> {
   return invoke<Environment[]>("req_list_environments");
 }

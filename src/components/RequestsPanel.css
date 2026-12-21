@@ -1013,3 +1013,23 @@ input[type="checkbox"] {
   white-space: pre;
   user-select: text;
 }
+
+.req__title select.req__move {
+  flex: 0 0 auto;
+  max-width: 160px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.req__title select.req__move:hover,
+.req__title select.req__move:focus {
+  border-color: var(--border);
+  color: var(--text-body);
+}
