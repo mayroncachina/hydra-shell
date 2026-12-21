@@ -1,17 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  deleteHost,
+  emptyHost,
   getSettings,
+  hostTarget,
+  listHosts,
   listShells,
   onSettingsChanged,
+  saveHost,
+  type Host,
   type Settings,
   type ShellProfile,
+  type SshTarget,
   type TerminalSession,
 } from "./core";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
 import { TerminalView, type TerminalAppearance } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
+import { QuickConnect } from "./components/QuickConnect";
+import { HostDialog } from "./components/HostDialog";
 import { compile, findAction, label } from "./shortcuts";
 import "./App.css";
 
@@ -31,7 +40,20 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [fontDelta, setFontDelta] = useState(0);
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
+  const [hosts, setHosts] = useState<Host[]>([]);
+  const [hostErrors, setHostErrors] = useState<string[]>([]);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [editingHost, setEditingHost] = useState<Host | null>(null);
   const sessions = useRef(new Map<string, TerminalSession>());
+
+  const reloadHosts = useCallback(() => {
+    listHosts()
+      .then((list) => {
+        setHosts(list.hosts);
+        setHostErrors(list.errors);
+      })
+      .catch((err) => setHostErrors([String(err)]));
+  }, []);
 
   // Configuração: carrega e recarrega quando um dos arquivos é salvo.
   useEffect(() => {
@@ -40,11 +62,12 @@ export default function App() {
       listShells()
         .then(setShells)
         .catch((err) => setError(String(err)));
+      reloadHosts();
     };
     getSettings().then(load).catch((err) => setError(String(err)));
     const off = onSettingsChanged(load);
     return () => void off.then((fn) => fn());
-  }, []);
+  }, [reloadHosts]);
 
   const appearance: TerminalAppearance = useMemo(() => {
     const look = settings?.config.appearance;
@@ -74,6 +97,40 @@ export default function App() {
       setActiveKey(tab.key);
     },
     [shells],
+  );
+
+  /** Abre uma aba SSH. */
+  const connect = useCallback((target: SshTarget, title: string, host?: Host) => {
+    const tab: Tab = {
+      key: `tab-${++tabCounter}`,
+      shellId: "",
+      title,
+      icon: host?.os || "ssh",
+      exited: false,
+      ssh: target,
+      hostId: host?.id,
+    };
+    setTabs((t) => [...t, tab]);
+    setActiveKey(tab.key);
+  }, []);
+
+  const saveAndMaybeConnect = useCallback(
+    async (host: Host, andConnect: boolean) => {
+      const saved = await saveHost(host);
+      setEditingHost(null);
+      reloadHosts();
+      if (andConnect) connect(hostTarget(saved), saved.name, saved);
+    },
+    [connect, reloadHosts],
+  );
+
+  const removeHost = useCallback(
+    async (host: Host) => {
+      await deleteHost(host.id);
+      setEditingHost(null);
+      reloadHosts();
+    },
+    [reloadHosts],
   );
 
   const removeTab = useCallback((key: string) => {
@@ -127,11 +184,14 @@ export default function App() {
   }, [shells, newTab]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const state = useRef({ tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose });
-  state.current = { tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose };
+  const dialogOpen = quickOpen || editingHost !== null;
+  const state = useRef({ tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen });
+  state.current = { tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = state.current;
+      // Com a conexão rápida ou o cadastro aberto, as teclas são deles.
+      if (s.dialogOpen) return;
       const match = findAction(s.bindings, e);
       const macro =
         !match &&
@@ -139,7 +199,9 @@ export default function App() {
           const found = findAction(compile({ macro: [m.keys] }), e);
           if (!found) return false;
           const tab = s.tabs.find((t) => t.key === s.activeKey);
-          return m.onlyIn.length === 0 || (tab && m.onlyIn.includes(`perfil:${tab.shellId}`));
+          if (m.onlyIn.length === 0 || !tab) return m.onlyIn.length === 0;
+          const scope = tab.hostId ? `host:${tab.hostId}` : `perfil:${tab.shellId}`;
+          return m.onlyIn.includes(scope);
         });
       if (!match && !macro) return;
       const stop = () => {
@@ -190,6 +252,12 @@ export default function App() {
         case "terminal.fonte_padrao":
           setFontDelta(0);
           break;
+        case "ssh.conexao_rapida":
+          setQuickOpen(true);
+          break;
+        case "ssh.nova_conexao":
+          setEditingHost(emptyHost());
+          break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
           return;
@@ -200,7 +268,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
-  const closeLabel = label(settings?.shortcuts ?? {}, "aba.fechar");
+  const shortcuts = settings?.shortcuts ?? {};
+  const closeLabel = label(shortcuts, "aba.fechar");
   const cancelClose = useCallback(() => {
     setPendingClose(null);
   }, []);
@@ -212,17 +281,25 @@ export default function App() {
         tabs={tabs}
         activeKey={activeKey}
         shells={shells}
-        newTabHint={label(settings?.shortcuts ?? {}, "aba.nova")}
+        hosts={hosts}
+        newTabHint={label(shortcuts, "aba.nova")}
+        quickConnectHint={label(shortcuts, "ssh.conexao_rapida")}
+        newHostHint={label(shortcuts, "ssh.nova_conexao")}
         onSelect={setActiveKey}
         onClose={(key) => void requestClose(key)}
         onNew={newTab}
+        onConnectHost={(host) => connect(hostTarget(host), host.name, host)}
+        onEditHost={setEditingHost}
+        onQuickConnect={() => setQuickOpen(true)}
+        onNewHost={() => setEditingHost(emptyHost())}
       />
       <main className="app__body">
         {tabs.map((tab) => (
           <div key={tab.key} className={`app__pane${tab.key === activeKey ? " app__pane--active" : ""}`}>
             <TerminalView
               shellId={tab.shellId}
-              active={tab.key === activeKey && !pendingClose}
+              ssh={tab.ssh}
+              active={tab.key === activeKey && !pendingClose && !dialogOpen}
               appearance={appearance}
               onSession={(session) => {
                 if (session) sessions.current.set(tab.key, session);
@@ -243,10 +320,10 @@ export default function App() {
             {shells.length > 0 && <button onClick={() => newTab()}>Nova aba</button>}
           </div>
         )}
-        {settings && settings.errors.length > 0 && (
+        {settings && settings.errors.length + hostErrors.length > 0 && (
           <div className="app__config-error" role="status">
             <strong>Problema na configuração</strong> (o resto continua no padrão)
-            {settings.errors.map((e) => (
+            {[...settings.errors, ...hostErrors].map((e) => (
               <pre key={e}>{e}</pre>
             ))}
           </div>
@@ -259,6 +336,43 @@ export default function App() {
           closeShortcut={closeLabel}
           onConfirm={() => removeTab(pendingClose.key)}
           onCancel={cancelClose}
+        />
+      )}
+      {quickOpen && (
+        <QuickConnect
+          hosts={hosts}
+          shortcut={label(shortcuts, "ssh.conexao_rapida")}
+          onClose={() => setQuickOpen(false)}
+          onConnect={(target, title, save, host) => {
+            setQuickOpen(false);
+            if (save && !host) {
+              const toSave: Host = {
+                ...emptyHost(),
+                name: title,
+                address: target.host,
+                port: target.port ?? null,
+                user: target.user ?? "",
+                identityFile: target.identityFile ?? "",
+              };
+              saveHost(toSave)
+                .then((saved) => {
+                  reloadHosts();
+                  connect(hostTarget(saved), saved.name, saved);
+                })
+                .catch((err) => setHostErrors([`hosts.toml: ${String(err)}`]));
+            } else {
+              connect(target, title, host);
+            }
+          }}
+        />
+      )}
+      {editingHost && (
+        <HostDialog
+          initial={editingHost}
+          groups={[...new Set(hosts.filter((h) => h.source === "hydra" && h.group).map((h) => h.group))]}
+          onSave={saveAndMaybeConnect}
+          onDelete={removeHost}
+          onClose={() => setEditingHost(null)}
         />
       )}
     </div>

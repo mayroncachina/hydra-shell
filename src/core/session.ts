@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Sessões de terminal locais. Única porta de entrada da interface para o pty do núcleo.
+// Sessões de terminal (locais e SSH). Única porta de entrada da interface para elas.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { SshTarget } from "./hosts";
 
 export interface ShellProfile {
   id: string;
@@ -14,6 +15,8 @@ export interface ShellProfile {
 
 export interface OpenSessionOptions {
   shellId?: string;
+  /** Com isto, abre uma sessão SSH em vez de um shell local. */
+  ssh?: SshTarget;
   cols: number;
   rows: number;
   /** Bytes da saída do shell; o xterm.js decodifica o UTF-8. */
@@ -25,7 +28,7 @@ export interface TerminalSession {
   readonly id: string;
   write(data: string): void;
   resize(cols: number, rows: number): void;
-  /** Programas rodando dentro do shell (vazio = parado no prompt). */
+  /** Programas rodando no shell, ou a conexão SSH aberta (vazio = fecha sem perguntar). */
   busy(): Promise<string[]>;
   /** Encerra o processo e para de ouvir os eventos. Pode ser chamado mais de uma vez. */
   close(): void;
@@ -61,13 +64,12 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
   );
 
   try {
-    await invoke("open_session", {
-      id,
-      shellId: opts.shellId || null,
-      cols: opts.cols,
-      rows: opts.rows,
-      onData: channel,
-    });
+    const size = { cols: opts.cols, rows: opts.rows };
+    if (opts.ssh) {
+      await invoke("open_ssh_session", { id, target: opts.ssh, ...size, onData: channel });
+    } else {
+      await invoke("open_session", { id, shellId: opts.shellId || null, ...size, onData: channel });
+    }
   } catch (err) {
     stopListening();
     throw err;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { ShellProfile } from "../core";
+import type { Host, ShellProfile, SshTarget } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./TabBar.css";
 
@@ -10,19 +10,45 @@ export interface Tab {
   title: string;
   icon: string;
   exited: boolean;
+  /** Conexão SSH desta aba (sem ela, é um shell local). */
+  ssh?: SshTarget;
+  /** Id da conexão salva, para macros com `so_em = ["host:..."]`. */
+  hostId?: string;
 }
 
 interface Props {
   tabs: Tab[];
   activeKey: string | null;
   shells: ShellProfile[];
+  hosts: Host[];
   newTabHint: string;
+  quickConnectHint: string;
+  newHostHint: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
   onNew: (shellId?: string) => void;
+  onConnectHost: (host: Host) => void;
+  onEditHost: (host: Host) => void;
+  onQuickConnect: () => void;
+  onNewHost: () => void;
 }
 
-export function TabBar({ tabs, activeKey, shells, newTabHint, onSelect, onClose, onNew }: Props) {
+export function TabBar({
+  tabs,
+  activeKey,
+  shells,
+  hosts,
+  newTabHint,
+  quickConnectHint,
+  newHostHint,
+  onSelect,
+  onClose,
+  onNew,
+  onConnectHost,
+  onEditHost,
+  onQuickConnect,
+  onNewHost,
+}: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -73,7 +99,7 @@ export function TabBar({ tabs, activeKey, shells, newTabHint, onSelect, onClose,
         </button>
         <button
           className="tabbar__chevron"
-          aria-label="Escolher o shell"
+          aria-label="Escolher o shell ou a conexão"
           aria-expanded={menuOpen}
           onClick={() => setMenuOpen((v) => !v)}
         >
@@ -81,6 +107,7 @@ export function TabBar({ tabs, activeKey, shells, newTabHint, onSelect, onClose,
         </button>
         {menuOpen && (
           <div className="tabbar__menu" role="menu">
+            <div className="tabbar__menu-section">Shells locais</div>
             {shells.map((s) => (
               <button
                 key={s.id}
@@ -95,6 +122,58 @@ export function TabBar({ tabs, activeKey, shells, newTabHint, onSelect, onClose,
                 {s.name}
               </button>
             ))}
+            <div className="tabbar__menu-sep" />
+            <div className="tabbar__menu-section">Conexões SSH</div>
+            {hosts.map((h) => (
+              <div key={h.id} className="tabbar__menu-row">
+                <button
+                  role="menuitem"
+                  className="tabbar__menu-item"
+                  title={`${h.user ? `${h.user}@` : ""}${h.address}${h.port && h.port !== 22 ? `:${h.port}` : ""}`}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onConnectHost(h);
+                  }}
+                >
+                  <ShellIcon icon={h.os || "ssh"} />
+                  {h.name}
+                  {h.group && <span className="tabbar__menu-meta">{h.group}</span>}
+                </button>
+                <button
+                  className="tabbar__menu-edit"
+                  aria-label={`Editar ${h.name}`}
+                  title="Editar"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    onEditHost(h);
+                  }}
+                >
+                  ✎
+                </button>
+              </div>
+            ))}
+            <button
+              role="menuitem"
+              className="tabbar__menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onQuickConnect();
+              }}
+            >
+              Conexão rápida…
+              {quickConnectHint && <span className="tabbar__menu-kbd">{quickConnectHint}</span>}
+            </button>
+            <button
+              role="menuitem"
+              className="tabbar__menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onNewHost();
+              }}
+            >
+              Nova conexão…
+              {newHostHint && <span className="tabbar__menu-kbd">{newHostHint}</span>}
+            </button>
           </div>
         )}
       </div>

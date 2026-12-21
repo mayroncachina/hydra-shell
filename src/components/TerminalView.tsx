@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { openSession, type TerminalSession } from "../core";
+import { openSession, type SshTarget, type TerminalSession } from "../core";
 import { terminalTheme } from "../theme/terminal";
 
 export interface TerminalAppearance {
@@ -21,6 +21,8 @@ export interface TerminalHandle {
 
 interface Props {
   shellId: string;
+  /** Sessão SSH no lugar do shell local. Lido só ao abrir a aba. */
+  ssh?: SshTarget;
   active: boolean;
   appearance: TerminalAppearance;
   /** "dom" desliga o WebGL (para comparar no modo de medição). */
@@ -47,6 +49,7 @@ function fontStack(family: string) {
 
 export function TerminalView({
   shellId,
+  ssh,
   active,
   appearance,
   renderer = "webgl",
@@ -60,8 +63,8 @@ export function TerminalView({
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, onOutput, onReady, appearance });
-  latest.current = { onSession, onTitle, onExit, onOutput, onReady, appearance };
+  const latest = useRef({ onSession, onTitle, onExit, onOutput, onReady, appearance, ssh });
+  latest.current = { onSession, onTitle, onExit, onOutput, onReady, appearance, ssh };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -108,6 +111,7 @@ export function TerminalView({
       try {
         const s = await openSession({
           shellId,
+          ssh: latest.current.ssh,
           cols: term.cols,
           rows: term.rows,
           onData: (bytes) => {
@@ -115,7 +119,8 @@ export function TerminalView({
             term.write(bytes);
           },
           onExit: (code) => {
-            term.write(`\r\n\x1b[90m[processo encerrado${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);
+            const what = latest.current.ssh ? "conexão encerrada" : "processo encerrado";
+            term.write(`\r\n\x1b[90m[${what}${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);
             latest.current.onSession(null);
             latest.current.onExit(code);
           },
@@ -128,7 +133,7 @@ export function TerminalView({
         latest.current.onSession(s);
         latest.current.onReady?.({ term, session: s, renderer: used });
       } catch (err) {
-        term.write(`\x1b[31mNão foi possível abrir o shell: ${String(err)}\x1b[0m\r\n`);
+        term.write(`\x1b[31mNão foi possível abrir a sessão: ${String(err)}\x1b[0m\r\n`);
         return;
       }
 

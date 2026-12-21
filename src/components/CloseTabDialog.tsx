@@ -56,12 +56,21 @@ export function CloseTabDialog({ title, running, closeShortcut, onConfirm, onCan
                 <span className="dialog__play" aria-hidden>
                   ▶
                 </span>
-                <div>
+                {name.startsWith("ssh ") ? (
                   <div>
-                    Comando rodando: <code>{name}</code>
+                    <div>
+                      Conexão SSH aberta: <code>{name.slice(4)}</code>
+                    </div>
+                    <small>Será desconectada junto com a aba</small>
                   </div>
-                  <small>Será encerrado junto com a aba</small>
-                </div>
+                ) : (
+                  <div>
+                    <div>
+                      Comando rodando: <code>{name}</code>
+                    </div>
+                    <small>Será encerrado junto com a aba</small>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

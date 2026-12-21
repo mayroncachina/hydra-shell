@@ -90,6 +90,16 @@
   color: var(--brand-red-light);
 }
 
+.shell-icon--server rect {
+  fill: none;
+  stroke: var(--brand-red-light);
+  stroke-width: 1.3;
+}
+
+.shell-icon--server circle {
+  fill: var(--brand-red-light);
+}
+
 .tabbar__new {
   position: relative;
   display: flex;
@@ -152,6 +162,71 @@
 
 .tabbar__menu-item:hover {
   background: var(--bg-selected);
+}
+
+.tabbar__menu {
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
+.tabbar__menu-section {
+  padding: 8px 10px 4px;
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tabbar__menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+
+.tabbar__menu-row {
+  display: flex;
+  align-items: center;
+}
+
+.tabbar__menu-row .tabbar__menu-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.tabbar__menu-meta {
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.tabbar__menu-edit {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0;
+}
+
+.tabbar__menu-row:hover .tabbar__menu-edit {
+  opacity: 1;
+}
+
+.tabbar__menu-edit:hover {
+  background: var(--bg-selected);
+  color: var(--brand-white);
+}
+
+.tabbar__menu-kbd {
+  margin-left: auto;
+  padding-left: 16px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
 }
 
 .tabbar__drag {

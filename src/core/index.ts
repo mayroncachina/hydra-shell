@@ -4,3 +4,13 @@ export { listShells, openSession } from "./session";
 export type { ShellProfile, TerminalSession } from "./session";
 export { getSettings, onSettingsChanged } from "./settings";
 export type { Settings } from "./settings";
+export {
+  deleteHost,
+  emptyHost,
+  hostTarget,
+  listHosts,
+  parseSshCommand,
+  saveHost,
+  targetLabel,
+} from "./hosts";
+export type { Host, HostList, SshTarget } from "./hosts";

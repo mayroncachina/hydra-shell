@@ -1,0 +1,261 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Conexão rápida e Nova conexão SSH (usa o .dialog do CloseTabDialog.css). */
+@import "./CloseTabDialog.css";
+
+.dialog-backdrop--top {
+  place-items: start center;
+  padding-top: 110px;
+}
+
+kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-selected);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ── Conexão rápida ─────────────────────────────────────────────────────── */
+
+.quick {
+  width: 620px;
+  max-width: calc(100vw - 40px);
+  background: var(--bg-panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 0 40px rgb(255 8 8 / 0.12), 0 24px 60px rgb(0 0 0 / 0.7);
+}
+
+.quick__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 18px 10px;
+}
+
+.quick__head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand-white);
+}
+
+.quick__input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 18px;
+  padding: 0 14px;
+  height: 46px;
+  border: 1px solid var(--brand-red-dark);
+  border-radius: 7px;
+  background: var(--bg-base);
+  box-shadow: 0 0 0 3px rgb(255 8 8 / 0.08);
+}
+
+.quick__input span {
+  color: var(--brand-red-light);
+  font-family: var(--font-mono);
+}
+
+.quick__input input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--brand-white);
+  font-family: var(--font-mono);
+  font-size: 15px;
+  user-select: text;
+}
+
+.quick__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 18px 0;
+}
+
+.chip {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-selected);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.chip b {
+  margin-left: 4px;
+  color: var(--text-body);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.quick__section {
+  margin-top: 14px;
+  padding: 12px 18px 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.quick__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 8px 8px;
+}
+
+.quick__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 2px solid transparent;
+  border-radius: 5px;
+  cursor: default;
+}
+
+.quick__item--selected {
+  border-left-color: var(--brand-red);
+  background: var(--bg-selected);
+}
+
+.quick__name {
+  color: var(--brand-white);
+  font-family: var(--font-mono);
+}
+
+.quick__meta {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.quick__foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.quick__keys {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.quick__keys kbd {
+  margin-left: 8px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-body);
+}
+
+.check input {
+  accent-color: var(--brand-red);
+}
+
+/* ── Nova conexão ───────────────────────────────────────────────────────── */
+
+.host-dialog {
+  width: 640px;
+}
+
+.host-dialog__body {
+  display: grid;
+  gap: 10px;
+  padding: 0 22px 18px;
+}
+
+.form-section {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.form-row--server {
+  grid-template-columns: 2fr 0.7fr 1.3fr;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.field input {
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-base);
+  color: var(--brand-white);
+  font: inherit;
+  font-size: 13px;
+  user-select: text;
+}
+
+.field input.mono {
+  font-family: var(--font-mono);
+}
+
+.field input:focus {
+  outline: 0;
+  border-color: var(--brand-red-dark);
+  box-shadow: 0 0 0 3px rgb(255 8 8 / 0.08);
+}
+
+.field input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+
+.form-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.form-error {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--brand-red-dark);
+  border-radius: 6px;
+  color: var(--brand-blush);
+}
+
+.dialog__button:disabled {
+  opacity: 0.5;
+}
+
+.dialog__button--quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.dialog__button--quiet:hover {
+  color: var(--brand-red-light);
+}
