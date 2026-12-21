@@ -73,6 +73,11 @@ export {
   listPlugins,
   openPluginsFolder,
   PERMISSION_LABEL,
+  pluginDataDelete,
+  pluginDataList,
+  pluginDataRead,
+  pluginDataWrite,
+  pluginFetch,
   setPluginEnabled,
 } from "./plugins";
 export type { PluginInfo, PluginTheme } from "./plugins";

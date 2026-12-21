@@ -2,15 +2,19 @@
 import { useEffect, useState } from "react";
 import { appWindow } from "../core";
 import logo from "../logo-inline.svg";
+import type { PluginStatus } from "../plugins/host";
 import "./TitleBar.css";
 
 interface Props {
   /** Clique na busca: abre a paleta. */
   onSearch?: () => void;
   searchHint?: string;
+  /** Itens que os plugins põem na barra. */
+  pluginStatus?: PluginStatus[];
+  onPluginStatus?: (item: PluginStatus) => void;
 }
 
-export function TitleBar({ onSearch, searchHint }: Props) {
+export function TitleBar({ onSearch, searchHint, pluginStatus = [], onPluginStatus }: Props) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -30,6 +34,21 @@ export function TitleBar({ onSearch, searchHint }: Props) {
         {searchHint && <kbd>{searchHint}</kbd>}
       </button>
       <div className="titlebar__drag" data-tauri-drag-region />
+      {pluginStatus.length > 0 && (
+        <div className="titlebar__plugins">
+          {pluginStatus.map((s) => (
+            <button
+              key={s.plugin}
+              className="titlebar__plugin"
+              title={`${s.pluginName}${s.command ? " (clique para abrir)" : ""}`}
+              disabled={!s.command}
+              onClick={() => onPluginStatus?.(s)}
+            >
+              {s.text}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="titlebar__buttons">
         <button className="titlebar__button" aria-label="Minimizar" onClick={() => appWindow.minimize()}>
           <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor" /></svg>

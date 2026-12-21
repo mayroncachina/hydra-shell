@@ -38,3 +38,29 @@ hydra.on("comando", ({ comando }) => {
     hydra.notify(`Cuidado: "${comando}" pode apagar dados.`);
   }
 });
+
+// Contador de comandos na barra de título, guardado num arquivo do próprio plugin.
+let total = 0;
+const mostrar = () => hydra.status.set(`⌘ ${total}`, "zerar");
+hydra.arquivos.ler("contador.txt").then((t) => {
+  total = Number(t) || 0;
+  mostrar();
+});
+hydra.on("comando", () => {
+  total += 1;
+  mostrar();
+  void hydra.arquivos.gravar("contador.txt", String(total));
+});
+hydra.commands.register("zerar", "Zerar o contador de comandos", () => {
+  total = 0;
+  mostrar();
+  void hydra.arquivos.gravar("contador.txt", "0");
+});
+
+// Colagem segura: tira a quebra de linha do fim, para o comando não rodar sozinho.
+hydra.intercept("colar", (texto) => {
+  if (/\r?\n$/.test(texto) && !/\n[^\n]/.test(texto.trimEnd())) {
+    hydra.notify("Tirei a quebra de linha do fim: confira e aperte Enter.");
+    return texto.replace(/\r?\n$/, "");
+  }
+});

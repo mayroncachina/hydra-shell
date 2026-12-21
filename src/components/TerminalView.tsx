@@ -65,6 +65,21 @@ export type TerminalAction = "terminal.copiar" | "terminal.colar" | "terminal.bu
 export const TERMINAL_ACTION_EVENT = "hydra:terminal";
 
 /** Manda uma ação para o terminal com foco. */
+/** Filtro de colagem (os plugins podem mudar ou barrar o texto). `null` cancela. */
+export type PasteFilter = (text: string) => Promise<string | null>;
+let pasteFilter: PasteFilter | null = null;
+export function setPasteFilter(filter: PasteFilter | null) {
+  pasteFilter = filter;
+}
+async function filterPaste(text: string): Promise<string | null> {
+  if (!pasteFilter) return text;
+  try {
+    return await pasteFilter(text);
+  } catch {
+    return text;
+  }
+}
+
 export function sendTerminalAction(action: TerminalAction) {
   window.dispatchEvent(new CustomEvent<TerminalAction>(TERMINAL_ACTION_EVENT, { detail: action }));
 }
@@ -155,6 +170,18 @@ export function TerminalView({
       if (disposed) return;
 
       term.open(host);
+      // Colar pelo menu ou Ctrl+V do sistema também passa pelo filtro.
+      host.addEventListener(
+        "paste",
+        (e) => {
+          const text = e.clipboardData?.getData("text/plain");
+          if (!text || !pasteFilter) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          void filterPaste(text).then((t) => t && term.paste(t));
+        },
+        true,
+      );
       let used: "webgl" | "dom" = "dom";
       if (renderer === "webgl") {
         try {
@@ -328,7 +355,10 @@ export function TerminalView({
           break;
         }
         case "terminal.colar":
-          void readText().then((text) => text && term.paste(text)).catch(() => {});
+          void readText()
+            .then((text) => (text ? filterPaste(text) : null))
+            .then((text) => text && term.paste(text))
+            .catch(() => {});
           break;
         case "terminal.buscar": {
           const selected = term.getSelection();

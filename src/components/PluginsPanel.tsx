@@ -109,6 +109,14 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
                       {perm}
                     </span>
                   ))}
+                  {p.network.length > 0 && (
+                    <span
+                      className="plugin__perm"
+                      title="Endereços que ele pode chamar"
+                    >
+                      {p.network.join(", ")}
+                    </span>
+                  )}
                   {p.themes.length > 0 && (
                     <span className="plugin__perm">
                       {p.themes.length === 1
@@ -136,8 +144,9 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
           ))}
           <p className="plugins__hint">
             Plugins rodam isolados: sem rede, sem acesso aos seus arquivos e sem
-            acesso ao Hydra. Só fazem o que cada permissão libera, e uma
-            permissão nova precisa da sua aprovação antes de ligar.
+            acesso ao Hydra. Só fazem o que cada permissão libera. Se o plugin
+            passar a pedir uma permissão, um endereço ou uma variável nova, ele
+            fica desligado até você aprovar de novo.
           </p>
         </div>
         {asking && (
@@ -152,6 +161,18 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
                 {asking.permissions.map((perm) => (
                   <li key={perm}>
                     <b>{perm}</b>: {PERMISSION_LABEL[perm] ?? perm}
+                    {perm === "rede" && (
+                      <code className="plugins__scope">
+                        {asking.network.join(", ")}
+                      </code>
+                    )}
+                    {perm === "ambiente" && (
+                      <code className="plugins__scope">
+                        {Object.entries(asking.env)
+                          .map(([k, v]) => `${k}=${v}`)
+                          .join("  ")}
+                      </code>
+                    )}
                   </li>
                 ))}
               </ul>

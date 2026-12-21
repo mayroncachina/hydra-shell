@@ -32,6 +32,7 @@ import { TabBar, type Tab } from "./components/TabBar";
 import {
   sendTerminalAction,
   TerminalView,
+  setPasteFilter,
   type TerminalAppearance,
 } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
@@ -62,7 +63,11 @@ import {
   type Rect,
 } from "./layout";
 import { applyTheme, findTheme, THEMES, type Theme } from "./theme/themes";
-import { PluginHost, type PluginCommand } from "./plugins/host";
+import {
+  PluginHost,
+  type PluginCommand,
+  type PluginStatus,
+} from "./plugins/host";
 import { PluginsPanel } from "./components/PluginsPanel";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
@@ -140,6 +145,7 @@ export default function App() {
   const [pluginsOpen, setPluginsOpen] = useState(false);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginCommands, setPluginCommands] = useState<PluginCommand[]>([]);
+  const [pluginStatus, setPluginStatus] = useState<PluginStatus[]>([]);
   const [toasts, setToasts] = useState<
     { id: number; from: string; text: string }[]
   >([]);
@@ -255,11 +261,21 @@ export default function App() {
         if (key) sessions.current.get(key)?.write(text);
       },
       commandsChanged: setPluginCommands,
+      statusChanged: setPluginStatus,
       log: (p, text) => console.info(`[plugin ${p.id}] ${text}`),
     });
     hostRef.current = host;
     reloadPlugins();
+    // Colar no terminal passa pelos plugins que interceptam "colar".
+    setPasteFilter(async (text) => {
+      if (!host.intercepts("colar")) return text;
+      const r = await host.intercept("colar", text);
+      if (r.cancel)
+        toast(r.by ?? "Plugin", "A colagem foi barrada por este plugin.");
+      return r.cancel ? null : r.value;
+    });
     return () => {
+      setPasteFilter(null);
       host.dispose();
       hostRef.current = null;
     };
@@ -1091,6 +1107,10 @@ export default function App() {
   return (
     <div className="app">
       <TitleBar
+        pluginStatus={pluginStatus}
+        onPluginStatus={(s) =>
+          s.command && hostRef.current?.runCommand(s.plugin, s.command)
+        }
         onSearch={() => setPalette("")}
         searchHint={label(shortcuts, "app.paleta")}
       />
@@ -1366,7 +1386,22 @@ export default function App() {
       )}
       {palette !== null && (
         <CommandPalette
-          commands={paletteCommands()}
+          commands={paletteCommands().map((item) => ({
+            ...item,
+            // Ações da paleta passam pelos plugins que interceptam "acao".
+            run: () => {
+              const host = hostRef.current;
+              if (!host?.intercepts("acao")) return item.run();
+              void host.intercept("acao", item.id).then((r) => {
+                if (r.cancel)
+                  toast(
+                    r.by ?? "Plugin",
+                    `A ação "${item.label}" foi barrada por este plugin.`,
+                  );
+                else item.run();
+              });
+            },
+          }))}
           places={palettePlaces()}
           initial={palette}
           shortcut={label(shortcuts, "app.paleta")}

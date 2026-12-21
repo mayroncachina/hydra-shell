@@ -130,6 +130,9 @@ pub(crate) fn spawn_local(
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "HydraShell");
+    for (k, v) in crate::plugins::shell_env() {
+        cmd.env(k, v);
+    }
     if let Some(home) = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         cmd.cwd(home);
     }

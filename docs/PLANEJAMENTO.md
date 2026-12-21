@@ -365,8 +365,8 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 ### Fase 4 — Plugins
 
 🖼️ Telas: [Configurações › Plugins](TELAS.md#configplugins)
-- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env) — **feito em parte:** comandos na paleta, avisos, escrever no terminal e ouvir os comandos rodados; faltam decorar a interface, interceptar ações e injetar variáveis de ambiente
-- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões) — **feito em parte:** `plugin.json` com permissões aprovadas ao ligar (e de novo se o plugin pedir uma nova), tela Plugins; hoje existem `sessoes` e `notificacoes`, faltam rede e arquivos
+- [x] API inspirada no Hyper (config, decorar UI, interceptar ações, env) — comandos na paleta, avisos, item na barra de título, interceptar colagem e ações da paleta, variáveis de ambiente nos shells locais, ouvir os comandos rodados
+- [x] Manifesto com **permissões declaradas** (rede, arquivos, sessões) — `plugin.json` com `sessoes`, `notificacoes`, `rede` (só endereços listados), `arquivos` (pasta própria) e `ambiente`; o núcleo confere de novo cada pedido e o plugin desliga se pedir algo novo
 - [x] Plugins isolados (iframe/worker), comunicação por mensagens — iframe sem origem com CSP sem rede; conferido no app que rede, armazenamento, janela e núcleo ficam bloqueados
 - [x] Temas distribuídos como pacote — `temas` no `plugin.json`, aparecem na paleta; exemplo em `exemplos/plugins/tema-neon`
 

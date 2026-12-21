@@ -70,3 +70,36 @@
 .titlebar__button--close:hover {
   background: var(--brand-red-dark);
 }
+
+/* Itens dos plugins (decorar a interface) */
+.titlebar__plugins {
+  display: flex;
+  gap: 4px;
+  margin-right: 8px;
+}
+
+.titlebar__plugin {
+  max-width: 220px;
+  overflow: hidden;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: 12px "JetBrains Mono", Consolas, monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titlebar__plugin:not(:disabled) {
+  cursor: pointer;
+}
+
+.titlebar__plugin:not(:disabled):hover {
+  border-color: var(--brand-red);
+  color: var(--text-body);
+}
+
+.titlebar__plugin:disabled {
+  cursor: default;
+}

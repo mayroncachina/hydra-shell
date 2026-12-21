@@ -1,0 +1,9 @@
+{
+  "id": "status-github",
+  "nome": "Status do GitHub",
+  "versao": "1.0.0",
+  "descricao": "Mostra na barra se o GitHub está com problemas",
+  "permissoes": ["rede"],
+  "rede": ["www.githubstatus.com"],
+  "principal": "main.js"
+}
