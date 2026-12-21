@@ -13,10 +13,21 @@ export interface TerminalAppearance {
   scrollback: number;
 }
 
+export interface TerminalHandle {
+  term: Terminal;
+  session: TerminalSession;
+  renderer: "webgl" | "dom";
+}
+
 interface Props {
   shellId: string;
   active: boolean;
   appearance: TerminalAppearance;
+  /** "dom" desliga o WebGL (para comparar no modo de medição). */
+  renderer?: "webgl" | "dom";
+  /** Recebe cada pedaço de saída antes de ir para a tela (modo de medição). */
+  onOutput?: (text: string) => void;
+  onReady?: (handle: TerminalHandle) => void;
   onSession: (session: TerminalSession | null) => void;
   onTitle: (title: string) => void;
   onExit: (code: number | null) => void;
@@ -34,13 +45,23 @@ function fontStack(family: string) {
   return `"${family}", "JetBrains Mono", "Cascadia Mono", Consolas, monospace`;
 }
 
-export function TerminalView({ shellId, active, appearance, onSession, onTitle, onExit }: Props) {
+export function TerminalView({
+  shellId,
+  active,
+  appearance,
+  renderer = "webgl",
+  onOutput,
+  onReady,
+  onSession,
+  onTitle,
+  onExit,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, appearance });
-  latest.current = { onSession, onTitle, onExit, appearance };
+  const latest = useRef({ onSession, onTitle, onExit, onOutput, onReady, appearance });
+  latest.current = { onSession, onTitle, onExit, onOutput, onReady, appearance };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -71,12 +92,16 @@ export function TerminalView({ shellId, active, appearance, onSession, onTitle, 
       if (disposed) return;
 
       term.open(host);
-      try {
-        const webgl = new WebglAddon();
-        webgl.onContextLoss(() => webgl.dispose());
-        term.loadAddon(webgl);
-      } catch {
-        // Sem WebGL: o xterm.js continua com o renderizador padrão.
+      let used: "webgl" | "dom" = "dom";
+      if (renderer === "webgl") {
+        try {
+          const webgl = new WebglAddon();
+          webgl.onContextLoss(() => webgl.dispose());
+          term.loadAddon(webgl);
+          used = "webgl";
+        } catch {
+          // Sem WebGL: o xterm.js continua com o renderizador padrão (DOM).
+        }
       }
       safeFit(fit);
 
@@ -85,7 +110,10 @@ export function TerminalView({ shellId, active, appearance, onSession, onTitle, 
           shellId,
           cols: term.cols,
           rows: term.rows,
-          onData: (text) => term.write(text),
+          onData: (text) => {
+            latest.current.onOutput?.(text);
+            term.write(text);
+          },
           onExit: (code) => {
             term.write(`\r\n\x1b[90m[processo encerrado${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);
             latest.current.onSession(null);
@@ -98,6 +126,7 @@ export function TerminalView({ shellId, active, appearance, onSession, onTitle, 
         }
         session = s;
         latest.current.onSession(s);
+        latest.current.onReady?.({ term, session: s, renderer: used });
       } catch (err) {
         term.write(`\x1b[31mNão foi possível abrir o shell: ${String(err)}\x1b[0m\r\n`);
         return;
@@ -122,7 +151,7 @@ export function TerminalView({ shellId, active, appearance, onSession, onTitle, 
       termRef.current = null;
       fitRef.current = null;
     };
-  }, [shellId]);
+  }, [shellId, renderer]);
 
   // Aparência mudou (config.toml salvo ou zoom da fonte): aplica sem reabrir.
   const { fontFamily, fontSize, cursor, scrollback } = appearance;

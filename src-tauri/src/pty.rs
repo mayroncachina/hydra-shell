@@ -316,3 +316,121 @@ mod live {
         assert!(busy.iter().any(|n| n.eq_ignore_ascii_case("ping")));
     }
 }
+
+/// Linha de base sem interface: quanto o pty entrega sozinho.
+/// `cargo test --release -- --ignored raw_pty_baseline --nocapture`
+/// (`HYDRA_BENCH_SHELL` escolhe o programa; padrão: wsl no Windows, bash fora dele)
+#[cfg(test)]
+mod baseline {
+    use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+    use std::io::{Read, Write};
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    fn strip(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut chars = s.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '\x1b' {
+                if chars.peek() == Some(&'[') {
+                    chars.next();
+                    for c in chars.by_ref() {
+                        if ('@'..='~').contains(&c) {
+                            break;
+                        }
+                    }
+                } else {
+                    chars.next();
+                }
+            } else if c != '\r' && c != '\n' {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    #[test]
+    #[ignore]
+    fn raw_pty_baseline() {
+        let program = std::env::var("HYDRA_BENCH_SHELL")
+            .unwrap_or_else(|_| if cfg!(windows) { "wsl.exe" } else { "bash" }.into());
+        let pair = native_pty_system()
+            .openpty(PtySize {
+                rows: 42,
+                cols: 179,
+                pixel_width: 0,
+                pixel_height: 0,
+            })
+            .unwrap();
+        let mut child = pair
+            .slave
+            .spawn_command(CommandBuilder::new(&program))
+            .unwrap();
+        drop(pair.slave);
+        let mut reader = pair.master.try_clone_reader().unwrap();
+        let mut writer = pair.master.take_writer().unwrap();
+        let (tx, rx) = mpsc::channel::<Vec<u8>>();
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 16 * 1024];
+            while let Ok(n) = reader.read(&mut buf) {
+                if n == 0 || tx.send(buf[..n].to_vec()).is_err() {
+                    break;
+                }
+            }
+        });
+        writer.write_all(b"\x1b[1;1R").unwrap();
+        std::thread::sleep(Duration::from_secs(4));
+        while rx.try_recv().is_ok() {}
+
+        // Eco de tecla.
+        let mut echo = Vec::new();
+        for _ in 0..30 {
+            let t0 = Instant::now();
+            writer.write_all(b"a").unwrap();
+            writer.flush().unwrap();
+            rx.recv_timeout(Duration::from_secs(2)).unwrap();
+            echo.push(t0.elapsed().as_secs_f64() * 1000.0);
+            std::thread::sleep(Duration::from_millis(30));
+            while rx.try_recv().is_ok() {}
+        }
+        writer.write_all(b"\x15").unwrap();
+        echo.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        println!(
+            "{program}: eco de tecla mediana {:.1} ms, pior {:.1} ms",
+            echo[15], echo[29]
+        );
+
+        for (n, cmd) in [(1, "yes | head -n 2000000"), (2, "seq 1 1000000")] {
+            std::thread::sleep(Duration::from_millis(500));
+            while rx.try_recv().is_ok() {}
+            let marker = format!("__HB_{n}_FIM__");
+            let t0 = Instant::now();
+            writer
+                .write_all(format!("{cmd}; echo __HB_$(({n}))_FIM__\r").as_bytes())
+                .unwrap();
+            writer.flush().unwrap();
+            let mut bytes = 0usize;
+            let mut tail = String::new();
+            loop {
+                let chunk = rx
+                    .recv_timeout(Duration::from_secs(120))
+                    .expect("sem saída");
+                bytes += chunk.len();
+                tail.push_str(&String::from_utf8_lossy(&chunk));
+                if tail.len() > 4096 {
+                    tail = tail[tail.len() - 2048..].to_string();
+                }
+                if strip(&tail).contains(&marker) {
+                    break;
+                }
+            }
+            let secs = t0.elapsed().as_secs_f64();
+            println!(
+                "{program}: {cmd}: {secs:.2} s, {:.1} MB, {:.1} MB/s",
+                bytes as f64 / 1e6,
+                bytes as f64 / 1e6 / secs
+            );
+        }
+        let _ = child.kill();
+    }
+}

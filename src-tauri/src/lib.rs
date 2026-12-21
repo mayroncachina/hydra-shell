@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod bench;
 mod config;
 mod pty;
 mod shells;
@@ -11,12 +12,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(pty::Sessions::default())
+        .manage(bench::BenchState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .setup(|app| {
             config::watch(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            bench::bench_settings,
+            bench::app_stats,
+            bench::bench_finish,
             config::get_settings,
             pty::list_shells,
             pty::open_session,
