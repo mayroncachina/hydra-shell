@@ -15,5 +15,5 @@ Copy-Item (Join-Path $PSScriptRoot 'Dockerfile') $ctx
 Copy-Item "$chave.pub" (Join-Path $ctx 'chave-teste.pub')
 docker build -q -t hydra-ssh-teste $ctx
 docker rm -f hydra-ssh-teste 2>$null | Out-Null
-docker run -d --name hydra-ssh-teste -p 127.0.0.1:2222:22 hydra-ssh-teste | Out-Null
-Write-Host 'Servidor de teste em 127.0.0.1:2222 (usuário hydra)'
+docker run -d --name hydra-ssh-teste -p 127.0.0.1:2222:22 -p 127.0.0.1:2223:2223 hydra-ssh-teste | Out-Null
+Write-Host 'Servidor de teste em 127.0.0.1:2222, e 127.0.0.1:2223 só com keyboard-interactive (usuário hydra)'

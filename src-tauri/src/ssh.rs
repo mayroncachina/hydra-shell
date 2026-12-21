@@ -5,14 +5,16 @@
 //! interface e manda a saída pelo mesmo canal de bytes das sessões locais.
 //! As perguntas da conexão (confiar no servidor, senha, senha da chave)
 //! acontecem dentro do próprio terminal, como no `ssh` do OpenSSH.
+//! Também: saltos (ProxyJump), reconexão quando a conexão cai e detecção do
+//! sistema do servidor por um canal à parte.
 //!
 //! Senhas e chaves ficam só aqui no Rust e no cofre do sistema. Nada disso
 //! vai para a interface nem para os logs.
 
-use russh::client::{self, AuthResult, Handle};
+use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh::{ChannelMsg, Disconnect};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
@@ -24,6 +26,10 @@ const KEYRING_SERVICE: &str = "Hydra Shell";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
 /// Código de saída quando a conexão nem chega a abrir o shell (o mesmo do `ssh`).
 pub const FAILED: u32 = 255;
+/// Limite de saltos encadeados (evita ProxyJump em círculo).
+const MAX_JUMPS: usize = 8;
+/// Tentativas de reconexão seguidas antes de desistir.
+const MAX_RETRIES: u32 = 8;
 
 const RED: &str = "\x1b[31m";
 const BOLD_RED: &str = "\x1b[1;31m";
@@ -39,6 +45,9 @@ pub struct SshTarget {
     pub user: Option<String>,
     /// Chave privada. Sem ela, tenta as padrão de `~/.ssh`.
     pub identity_file: Option<PathBuf>,
+    /// Servidor por onde passar antes (ProxyJump). Pode ter o seu próprio salto.
+    #[serde(default)]
+    pub jump: Option<Box<SshTarget>>,
 }
 
 impl SshTarget {
@@ -83,6 +92,15 @@ pub struct Options {
     pub known_hosts: Option<PathBuf>,
     /// Não usa o agente nem o cofre (testes não mexem no que é do usuário).
     pub isolated: bool,
+    /// Primeira espera antes de reconectar (dobra a cada tentativa, até 30 s). Padrão: 2 s.
+    pub retry_base: Option<Duration>,
+}
+
+impl Options {
+    fn retry_delay(&self, attempt: u32) -> Duration {
+        let base = self.retry_base.unwrap_or(Duration::from_secs(2));
+        (base * 2u32.saturating_pow(attempt)).min(Duration::from_secs(30))
+    }
 }
 
 /// O terminal da sessão enquanto ela conecta: escreve mensagens e lê respostas.
@@ -155,6 +173,40 @@ impl Term {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Espera antes de reconectar. `false` se a pessoa desistiu (Ctrl+C) ou fechou a aba.
+    async fn wait_retry(&mut self, delay: Duration) -> bool {
+        self.print(&format!(
+            "{DIM}Reconectando em {} s. Enter tenta agora, Ctrl+C desiste.{RESET}\n",
+            delay.as_secs().max(1)
+        ));
+        let sleep = tokio::time::sleep(delay);
+        tokio::pin!(sleep);
+        loop {
+            let Some(rx) = self.rx.as_mut() else {
+                return false;
+            };
+            tokio::select! {
+                _ = &mut sleep => return true,
+                cmd = rx.recv() => match cmd {
+                    None | Some(Cmd::Close) => return false,
+                    Some(Cmd::Resize(cols, rows)) => {
+                        self.cols = cols;
+                        self.rows = rows;
+                    }
+                    Some(Cmd::Input(bytes)) => {
+                        if bytes.contains(&0x03) {
+                            self.print("^C\n");
+                            return false;
+                        }
+                        if bytes.contains(&b'\r') {
+                            return true;
+                        }
+                    }
+                },
             }
         }
     }
@@ -345,7 +397,7 @@ async fn try_key_files(
     target: &SshTarget,
     user: &str,
     hash: Option<HashAlg>,
-) -> Result<bool, String> {
+) -> Result<bool, Fail> {
     for path in identity_files(target) {
         let key = match keys::load_secret_key(&path, None) {
             Ok(key) => Some(key),
@@ -354,7 +406,7 @@ async fn try_key_files(
                 for _ in 0..3 {
                     let question = format!("Senha da chave {}: ", path.display());
                     let Some(pass) = term.lock().await.ask(&question, false).await else {
-                        return Err("Conexão cancelada.".into());
+                        return Err(Fail::cancelled());
                     };
                     if pass.is_empty() {
                         break;
@@ -388,18 +440,39 @@ async fn try_key_files(
     Ok(false)
 }
 
+/// Pergunta se guarda a senha no cofre, depois de um login que deu certo.
+async fn offer_save(term: &SharedTerm, entry: &keyring::Entry, pass: &str) {
+    let mut term = term.lock().await;
+    if term
+        .confirm("Salvar a senha no cofre do sistema? (s/n) ")
+        .await
+        == Some(true)
+    {
+        match entry.set_password(pass) {
+            Ok(()) => term.print(&format!("{DIM}Senha salva no cofre.{RESET}\n")),
+            Err(e) => term.print(&format!(
+                "{RED}Não foi possível salvar no cofre: {e}{RESET}\n"
+            )),
+        }
+    }
+}
+
+fn vault(target: &SshTarget, options: &Options) -> Option<keyring::Entry> {
+    if options.isolated {
+        None
+    } else {
+        keyring_entry(target)
+    }
+}
+
 async fn try_password(
     handle: &mut Handle<Client>,
     term: &SharedTerm,
     target: &SshTarget,
     user: &str,
     options: &Options,
-) -> Result<bool, String> {
-    let entry = if options.isolated {
-        None
-    } else {
-        keyring_entry(target)
-    };
+) -> Result<bool, Fail> {
+    let entry = vault(target, options);
     if let Some(saved) = entry.as_ref().and_then(|e| e.get_password().ok()) {
         match handle.authenticate_password(user, saved).await {
             Ok(AuthResult::Success) => return Ok(true),
@@ -407,55 +480,348 @@ async fn try_password(
                 .lock()
                 .await
                 .print("A senha salva no cofre não foi aceita.\n"),
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(Fail::lost(e)),
         }
     }
 
     let question = format!("Senha de {}: ", target.label());
     for attempt in 0..3 {
         let Some(pass) = term.lock().await.ask(&question, false).await else {
-            return Err("Conexão cancelada.".into());
+            return Err(Fail::cancelled());
         };
         match handle.authenticate_password(user, pass.clone()).await {
             Ok(AuthResult::Success) => {
                 if let Some(entry) = &entry {
-                    let mut term = term.lock().await;
-                    if term
-                        .confirm("Salvar a senha no cofre do sistema? (s/n) ")
-                        .await
-                        == Some(true)
-                    {
-                        match entry.set_password(&pass) {
-                            Ok(()) => term.print(&format!("{DIM}Senha salva no cofre.{RESET}\n")),
-                            Err(e) => term.print(&format!(
-                                "{RED}Não foi possível salvar no cofre: {e}{RESET}\n"
-                            )),
-                        }
-                    }
+                    offer_save(term, entry, &pass).await;
                 }
                 return Ok(true);
             }
-            Ok(AuthResult::Failure {
-                remaining_methods, ..
-            }) => {
-                if !remaining_methods.contains(&russh::MethodKind::Password) {
-                    term.lock()
-                        .await
-                        .print("O servidor não aceita login por senha.\n");
-                    return Ok(false);
-                }
+            Ok(AuthResult::Failure { .. }) => {
                 if attempt < 2 {
                     term.lock().await.print("Senha incorreta, tente de novo.\n");
                 }
             }
-            Err(e) => return Err(e.to_string()),
+            Err(e) => return Err(Fail::lost(e)),
         }
     }
     Ok(false)
 }
 
-/// Conecta, autentica e roda o shell remoto até ele terminar.
-/// Devolve o código de saída do shell, ou [`FAILED`] se nem chegou a abrir.
+/// Login em que o servidor faz as perguntas (comum com PAM, códigos de 2 fatores etc.).
+async fn try_keyboard_interactive(
+    handle: &mut Handle<Client>,
+    term: &SharedTerm,
+    target: &SshTarget,
+    user: &str,
+    options: &Options,
+) -> Result<bool, Fail> {
+    let entry = vault(target, options);
+    // A senha do cofre responde a primeira pergunta escondida que vier sozinha.
+    let mut saved = entry.as_ref().and_then(|e| e.get_password().ok());
+    for attempt in 0..3 {
+        let mut typed: Option<String> = None;
+        let mut reply = handle
+            .authenticate_keyboard_interactive_start(user, None)
+            .await
+            .map_err(Fail::lost)?;
+        loop {
+            match reply {
+                KeyboardInteractiveAuthResponse::Success => {
+                    if let (Some(entry), Some(pass)) = (&entry, &typed) {
+                        offer_save(term, entry, pass).await;
+                    }
+                    return Ok(true);
+                }
+                KeyboardInteractiveAuthResponse::Failure { .. } => break,
+                KeyboardInteractiveAuthResponse::InfoRequest {
+                    name,
+                    instructions,
+                    prompts,
+                } => {
+                    let mut answers = Vec::with_capacity(prompts.len());
+                    {
+                        let mut term = term.lock().await;
+                        for text in [&name, &instructions] {
+                            if !text.trim().is_empty() {
+                                term.print(&format!("{}\n", text.trim_end()));
+                            }
+                        }
+                        let single = prompts.len() == 1;
+                        for prompt in &prompts {
+                            if single
+                                && !prompt.echo
+                                && let Some(pass) = saved.take()
+                            {
+                                answers.push(pass);
+                                continue;
+                            }
+                            let Some(answer) = term.ask(&prompt.prompt, prompt.echo).await else {
+                                return Err(Fail::cancelled());
+                            };
+                            if single && !prompt.echo {
+                                typed = Some(answer.clone());
+                            }
+                            answers.push(answer);
+                        }
+                    }
+                    reply = handle
+                        .authenticate_keyboard_interactive_respond(answers)
+                        .await
+                        .map_err(Fail::lost)?;
+                }
+            }
+        }
+        if attempt < 2 {
+            term.lock().await.print("Acesso negado, tente de novo.\n");
+        }
+    }
+    Ok(false)
+}
+
+/// Por que a conexão não abriu (ou caiu).
+struct Fail {
+    message: String,
+    /// Falha de rede: vale tentar de novo ao reconectar.
+    retry: bool,
+}
+
+impl Fail {
+    fn fatal(message: impl Into<String>) -> Self {
+        Fail {
+            message: message.into(),
+            retry: false,
+        }
+    }
+
+    fn network(message: impl Into<String>) -> Self {
+        Fail {
+            message: message.into(),
+            retry: true,
+        }
+    }
+
+    fn lost(e: impl std::fmt::Display) -> Self {
+        Fail::network(format!("A conexão caiu: {e}"))
+    }
+
+    fn cancelled() -> Self {
+        Fail::fatal("Conexão cancelada.")
+    }
+}
+
+/// Autentica numa conexão já aberta, só com os métodos que o servidor aceita.
+async fn authenticate(
+    handle: &mut Handle<Client>,
+    term: &SharedTerm,
+    target: &SshTarget,
+    options: &Options,
+) -> Result<(), Fail> {
+    use russh::MethodKind;
+
+    let user = target.user();
+    let methods = match handle.authenticate_none(&user).await {
+        Ok(AuthResult::Success) => return Ok(()),
+        Ok(AuthResult::Failure {
+            remaining_methods, ..
+        }) => remaining_methods,
+        Err(e) => return Err(Fail::lost(e)),
+    };
+    let hash = handle
+        .best_supported_rsa_hash()
+        .await
+        .map_err(Fail::lost)?
+        .flatten();
+
+    if methods.contains(&MethodKind::PublicKey)
+        && ((!options.isolated && agent_identities(handle, &user, hash).await)
+            || try_key_files(handle, term, target, &user, hash).await?)
+    {
+        return Ok(());
+    }
+    if methods.contains(&MethodKind::Password) {
+        if try_password(handle, term, target, &user, options).await? {
+            return Ok(());
+        }
+    } else if methods.contains(&MethodKind::KeyboardInteractive)
+        && try_keyboard_interactive(handle, term, target, &user, options).await?
+    {
+        return Ok(());
+    }
+    Err(Fail::fatal(format!(
+        "Acesso negado para {}.",
+        target.label()
+    )))
+}
+
+/// Liga e autentica cada salto até o destino. O primeiro da lista é o mais
+/// de fora (o único com conexão TCP direta); cada um seguinte passa pelo anterior.
+async fn connect_chain(
+    target: &SshTarget,
+    term: &SharedTerm,
+    options: &Options,
+) -> Result<Vec<Handle<Client>>, Fail> {
+    let mut hops = vec![target];
+    while let Some(jump) = &hops.last().unwrap().jump {
+        if hops.len() > MAX_JUMPS {
+            return Err(Fail::fatal("Saltos demais (ProxyJump em círculo?)."));
+        }
+        hops.push(jump);
+    }
+    hops.reverse();
+
+    let config = Arc::new(client::Config {
+        keepalive_interval: Some(Duration::from_secs(30)),
+        keepalive_max: 3,
+        ..Default::default()
+    });
+    let mut handles: Vec<Handle<Client>> = Vec::new();
+    for hop in hops {
+        let port = hop.port();
+        let via = handles
+            .last()
+            .map(|_| " (pelo salto anterior)")
+            .unwrap_or_default();
+        term.lock().await.print(&format!(
+            "{DIM}Conectando a {}{via}...{RESET}\n",
+            hop.label()
+        ));
+        let client = Client {
+            host: hop.host.clone(),
+            port,
+            known_hosts: options.known_hosts.clone(),
+            term: Arc::clone(term),
+            accepted: None,
+        };
+        let connected = match handles.last() {
+            None => {
+                let connecting = client::connect(config.clone(), (hop.host.as_str(), port), client);
+                tokio::time::timeout(CONNECT_TIMEOUT, connecting).await
+            }
+            Some(previous) => {
+                let channel = previous
+                    .channel_open_direct_tcpip(hop.host.clone(), port.into(), "127.0.0.1", 0)
+                    .await
+                    .map_err(|e| {
+                        Fail::network(format!(
+                            "O salto não conseguiu abrir caminho até {}:{port}: {e}",
+                            hop.host
+                        ))
+                    })?;
+                let connecting =
+                    client::connect_stream(config.clone(), channel.into_stream(), client);
+                tokio::time::timeout(CONNECT_TIMEOUT, connecting).await
+            }
+        };
+        let mut handle = match connected {
+            Err(_) => {
+                return Err(Fail::network(format!(
+                    "Sem resposta de {}:{port}.",
+                    hop.host
+                )));
+            }
+            Ok(Err(russh::Error::UnknownKey)) => return Err(Fail::fatal("Conexão recusada.")),
+            Ok(Err(e)) => {
+                return Err(Fail::network(format!(
+                    "Não foi possível conectar a {}:{port}: {e}",
+                    hop.host
+                )));
+            }
+            Ok(Ok(handle)) => handle,
+        };
+        authenticate(&mut handle, term, hop, options).await?;
+        handles.push(handle);
+    }
+    Ok(handles)
+}
+
+/// O que se descobriu do servidor por um canal separado (não aparece no terminal).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteInfo {
+    /// "ubuntu", "debian", "alpine", "macos", "windows", "freebsd", "linux"…
+    pub os: String,
+    pub os_version: String,
+}
+
+/// Lê a saída de `uname -s; cat /etc/os-release` (ou do `ver` do Windows).
+pub fn parse_remote_info(output: &str) -> Option<RemoteInfo> {
+    let mut lines = output.lines().map(str::trim).filter(|l| !l.is_empty());
+    let first = lines.next()?;
+    if first.to_lowercase().contains("windows") {
+        let version = first
+            .split("Version ")
+            .nth(1)
+            .map(|v| v.trim_end_matches(']').to_string())
+            .unwrap_or_default();
+        return Some(RemoteInfo {
+            os: "windows".into(),
+            os_version: version,
+        });
+    }
+    let field = |key: &str| {
+        output.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix(key)
+                .and_then(|v| v.strip_prefix('='))
+                .map(|v| v.trim().trim_matches('"').to_string())
+        })
+    };
+    let os = match first {
+        "Darwin" => "macos".to_string(),
+        "FreeBSD" | "OpenBSD" | "NetBSD" => first.to_lowercase(),
+        "Linux" => field("ID")
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| "linux".into()),
+        _ => return None,
+    };
+    Some(RemoteInfo {
+        os,
+        os_version: field("VERSION_ID").unwrap_or_default(),
+    })
+}
+
+/// Roda um comando num canal à parte e devolve a saída (até 64 KB).
+async fn exec_output(handle: &Handle<Client>, command: &str) -> Option<String> {
+    let mut channel = handle.channel_open_session().await.ok()?;
+    channel.exec(true, command).await.ok()?;
+    let mut out = Vec::new();
+    while let Some(msg) = channel.wait().await {
+        match msg {
+            ChannelMsg::Data { data } => {
+                out.extend_from_slice(&data);
+                if out.len() > 64 * 1024 {
+                    break;
+                }
+            }
+            ChannelMsg::Close | ChannelMsg::Eof => break,
+            _ => {}
+        }
+    }
+    Some(String::from_utf8_lossy(&out).into_owned())
+}
+
+async fn detect_os(handle: &Handle<Client>) -> Option<RemoteInfo> {
+    let unix = exec_output(handle, "uname -s; cat /etc/os-release 2>/dev/null").await;
+    if let Some(info) = unix.as_deref().and_then(parse_remote_info) {
+        return Some(info);
+    }
+    // OpenSSH no Windows: não tem uname.
+    let windows = exec_output(handle, "cmd /c ver").await?;
+    parse_remote_info(&windows)
+}
+
+/// Como a sessão terminou.
+enum Ended {
+    /// O shell remoto saiu (exit), com este código.
+    Exit(u32),
+    /// A aba foi fechada.
+    Closed,
+    /// A conexão caiu sem o shell sair.
+    Lost,
+}
+
+/// Conecta, autentica e roda o shell remoto. Se a conexão cair, tenta de novo.
+/// Devolve o código de saída do shell, ou [`FAILED`] se não conseguiu abrir.
 pub async fn run(
     target: SshTarget,
     out: mpsc::Sender<Vec<u8>>,
@@ -463,6 +829,7 @@ pub async fn run(
     cols: u16,
     rows: u16,
     options: Options,
+    on_info: impl Fn(RemoteInfo) + Send + Sync + 'static,
 ) -> u32 {
     let term = Arc::new(Mutex::new(Term {
         out: out.clone(),
@@ -470,11 +837,28 @@ pub async fn run(
         cols,
         rows,
     }));
-    match session(&target, &term, &out, &options).await {
-        Ok(code) => code,
-        Err(message) => {
-            let _ = out.send(format!("{RED}{message}{RESET}\r\n").into_bytes());
-            FAILED
+    let mut retries = 0u32;
+    let mut was_connected = false;
+    loop {
+        let fail = match session(&target, &term, &out, &options, &on_info).await {
+            Ok(Ended::Exit(code)) => return code,
+            Ok(Ended::Closed) => return 0,
+            Ok(Ended::Lost) => {
+                was_connected = true;
+                retries = 0;
+                Fail::network("A conexão caiu.")
+            }
+            Err(fail) => fail,
+        };
+        let _ = out.send(format!("\r\n{RED}{}{RESET}\r\n", fail.message).into_bytes());
+        // Só reconecta o que já esteve conectado e caiu por falha de rede.
+        if !(was_connected && fail.retry) || retries >= MAX_RETRIES {
+            return FAILED;
+        }
+        let delay = options.retry_delay(retries);
+        retries += 1;
+        if !term.lock().await.wait_retry(delay).await {
+            return FAILED;
         }
     }
 }
@@ -484,117 +868,134 @@ async fn session(
     term: &SharedTerm,
     out: &mpsc::Sender<Vec<u8>>,
     options: &Options,
-) -> Result<u32, String> {
-    let port = target.port();
-    let user = target.user();
-    term.lock()
-        .await
-        .print(&format!("{DIM}Conectando a {}...{RESET}\n", target.label()));
+    on_info: &(impl Fn(RemoteInfo) + Send + Sync),
+) -> Result<Ended, Fail> {
+    let handles = connect_chain(target, term, options).await?;
+    let handle = handles.last().expect("a cadeia tem pelo menos o destino");
 
-    let config = Arc::new(client::Config {
-        keepalive_interval: Some(Duration::from_secs(30)),
-        keepalive_max: 3,
-        ..Default::default()
-    });
-    let client = Client {
-        host: target.host.clone(),
-        port,
-        known_hosts: options.known_hosts.clone(),
-        term: Arc::clone(term),
-        accepted: None,
-    };
-    let connecting = client::connect(config, (target.host.as_str(), port), client);
-    let mut handle = match tokio::time::timeout(CONNECT_TIMEOUT, connecting).await {
-        Err(_) => return Err(format!("Sem resposta de {}:{port}.", target.host)),
-        Ok(Err(russh::Error::UnknownKey)) => return Err("Conexão recusada.".into()),
-        Ok(Err(e)) => {
-            return Err(format!(
-                "Não foi possível conectar a {}:{port}: {e}",
-                target.host
-            ));
-        }
-        Ok(Ok(handle)) => handle,
-    };
-
-    let hash = handle
-        .best_supported_rsa_hash()
-        .await
-        .map_err(|e| e.to_string())?
-        .flatten();
-    let authenticated = (!options.isolated && agent_identities(&mut handle, &user, hash).await)
-        || try_key_files(&mut handle, term, target, &user, hash).await?
-        || try_password(&mut handle, term, target, &user, options).await?;
-    if !authenticated {
-        return Err(format!("Acesso negado para {}.", target.label()));
-    }
-
-    let (mut rx, cols, rows) = {
-        let mut term = term.lock().await;
-        let rx = term.rx.take().ok_or("Conexão cancelada.")?;
-        (rx, term.cols, term.rows)
+    let (cols, rows) = {
+        let term = term.lock().await;
+        (term.cols, term.rows)
     };
     let mut channel = handle
         .channel_open_session()
         .await
-        .map_err(|e| format!("O servidor não abriu a sessão: {e}"))?;
+        .map_err(|e| Fail::network(format!("O servidor não abriu a sessão: {e}")))?;
     channel
         .request_pty(false, "xterm-256color", cols.into(), rows.into(), 0, 0, &[])
         .await
-        .map_err(|e| e.to_string())?;
-    channel
-        .request_shell(true)
-        .await
-        .map_err(|e| e.to_string())?;
+        .map_err(Fail::lost)?;
+    channel.request_shell(true).await.map_err(Fail::lost)?;
 
+    // Sistema do servidor, em paralelo, sem atrasar o shell.
+    let detect = detect_os(handle);
+    tokio::pin!(detect);
+    let mut detecting = true;
+
+    let mut rx = term.lock().await.rx.take().ok_or_else(Fail::cancelled)?;
     let mut code = None;
-    loop {
+    let ended = loop {
         tokio::select! {
+            info = &mut detect, if detecting => {
+                detecting = false;
+                if let Some(info) = info {
+                    on_info(info);
+                }
+            }
             msg = channel.wait() => match msg {
                 Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
                     if out.send(data.to_vec()).is_err() {
-                        break;
+                        break Ended::Closed;
                     }
                 }
                 Some(ChannelMsg::ExitStatus { exit_status }) => code = Some(exit_status),
                 Some(ChannelMsg::ExitSignal { .. }) => code = code.or(Some(FAILED)),
-                Some(ChannelMsg::Close) | None => break,
+                // Sem código de saída, o shell não saiu: a conexão caiu.
+                Some(ChannelMsg::Close) | None => break code.map_or(Ended::Lost, Ended::Exit),
                 Some(_) => {}
             },
             cmd = rx.recv() => match cmd {
                 Some(Cmd::Input(bytes)) => {
                     if channel.data_bytes(bytes).await.is_err() {
-                        break;
+                        break Ended::Lost;
                     }
                 }
                 Some(Cmd::Resize(cols, rows)) => {
+                    let mut term = term.lock().await;
+                    term.cols = cols;
+                    term.rows = rows;
                     let _ = channel.window_change(cols.into(), rows.into(), 0, 0).await;
                 }
-                Some(Cmd::Close) | None => break,
+                Some(Cmd::Close) | None => break Ended::Closed,
             },
         }
+    };
+    // Devolve a entrada ao terminal, para as perguntas de uma reconexão.
+    term.lock().await.rx = Some(rx);
+    for handle in handles.iter().rev() {
+        let _ = handle
+            .disconnect(Disconnect::ByApplication, "", "pt-BR")
+            .await;
     }
-    let _ = handle
-        .disconnect(Disconnect::ByApplication, "", "pt-BR")
-        .await;
-    Ok(code.unwrap_or(0))
+    Ok(ended)
 }
 
-/// Contra o servidor de teste de `dev/ssh-teste` (rodando em 127.0.0.1:2222):
-/// `cargo test -- --ignored ssh_live --nocapture`
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_remote_system() {
+        let ubuntu = "Linux\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\nID=ubuntu\nVERSION_ID=\"24.04\"\n";
+        assert_eq!(
+            parse_remote_info(ubuntu),
+            Some(RemoteInfo {
+                os: "ubuntu".into(),
+                os_version: "24.04".into()
+            })
+        );
+        assert_eq!(parse_remote_info("Darwin\n").unwrap().os, "macos");
+        assert_eq!(parse_remote_info("Linux\n").unwrap().os, "linux");
+        assert_eq!(parse_remote_info("FreeBSD\n").unwrap().os, "freebsd");
+        let windows = "\r\nMicrosoft Windows [Version 10.0.26100.1]\r\n";
+        assert_eq!(
+            parse_remote_info(windows),
+            Some(RemoteInfo {
+                os: "windows".into(),
+                os_version: "10.0.26100.1".into()
+            })
+        );
+        assert_eq!(parse_remote_info("sh: uname: not found"), None);
+        assert_eq!(parse_remote_info(""), None);
+    }
+
+    #[test]
+    fn retry_delay_doubles_up_to_30s() {
+        let options = Options::default();
+        assert_eq!(options.retry_delay(0), Duration::from_secs(2));
+        assert_eq!(options.retry_delay(1), Duration::from_secs(4));
+        assert_eq!(options.retry_delay(10), Duration::from_secs(30));
+    }
+}
+
+/// Contra o servidor de teste de `dev/ssh-teste` (127.0.0.1:2222 e :2223):
+/// `cargo test -- --ignored ssh_live --nocapture --test-threads 1`
 #[cfg(test)]
 mod live {
     use super::*;
+    use std::sync::Mutex as StdMutex;
 
     fn test_key() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.tools/ssh-teste/chave-teste")
     }
 
-    fn target(identity_file: Option<PathBuf>) -> SshTarget {
+    fn target(port: u16, identity_file: Option<PathBuf>) -> SshTarget {
         SshTarget {
             host: "127.0.0.1".into(),
-            port: Some(2222),
+            port: Some(port),
             user: Some("hydra".into()),
             identity_file,
+            jump: None,
         }
     }
 
@@ -602,6 +1003,7 @@ mod live {
         tx: UnboundedSender<Cmd>,
         out: mpsc::Receiver<Vec<u8>>,
         text: String,
+        info: Arc<StdMutex<Option<RemoteInfo>>>,
         task: tokio::task::JoinHandle<u32>,
     }
 
@@ -612,18 +1014,24 @@ mod live {
             let options = Options {
                 known_hosts: Some(known_hosts),
                 isolated: true,
+                retry_base: Some(Duration::from_millis(500)),
             };
-            let task = tokio::spawn(run(target, out_tx, rx, 100, 30, options));
+            let info = Arc::new(StdMutex::new(None));
+            let seen = Arc::clone(&info);
+            let task = tokio::spawn(run(target, out_tx, rx, 100, 30, options, move |i| {
+                *seen.lock().unwrap() = Some(i);
+            }));
             Run {
                 tx,
                 out,
                 text: String::new(),
+                info,
                 task,
             }
         }
 
         async fn wait_for(&mut self, needle: &str) {
-            let deadline = std::time::Instant::now() + Duration::from_secs(15);
+            let deadline = std::time::Instant::now() + Duration::from_secs(20);
             while !self.text.contains(needle) {
                 assert!(
                     std::time::Instant::now() < deadline,
@@ -635,6 +1043,12 @@ mod live {
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
+        }
+
+        /// Esquece o que já saiu, para esperar algo que aparece de novo (o prompt).
+        fn clear(&mut self) {
+            while self.out.try_recv().is_ok() {}
+            self.text.clear();
         }
 
         fn send(&self, text: &str) {
@@ -650,9 +1064,9 @@ mod live {
 
     #[tokio::test]
     #[ignore]
-    async fn ssh_live_key_and_shell() {
+    async fn ssh_live_key_shell_and_os() {
         let known = temp_known_hosts("key");
-        let mut run = Run::start(target(Some(test_key())), known.clone());
+        let mut run = Run::start(target(2222, Some(test_key())), known.clone());
         run.wait_for("(sim/não)").await;
         run.send("sim\r");
         run.wait_for("$ ").await;
@@ -660,23 +1074,34 @@ mod live {
         run.send("echo hydra-$((20+22)); stty size\r");
         run.wait_for("hydra-42").await;
         run.wait_for("40 120").await;
+        let info = run
+            .info
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("sistema não detectado");
+        assert_eq!(info.os, "alpine");
+        assert!(info.os_version.starts_with("3.21"), "{info:?}");
+        assert!(
+            !run.text.contains("os-release"),
+            "a detecção apareceu no terminal"
+        );
         run.send("exit 7\r");
         assert_eq!(run.task.await.unwrap(), 7);
 
         // Segunda vez: o servidor já é conhecido, não pergunta.
-        let mut run = Run::start(target(Some(test_key())), known.clone());
+        let mut run = Run::start(target(2222, Some(test_key())), known);
         run.wait_for("$ ").await;
         assert!(!run.text.contains("(sim/não)"));
         run.tx.send(Cmd::Close).unwrap();
-        run.task.await.unwrap();
-        println!("{}", run.text);
+        assert_eq!(run.task.await.unwrap(), 0);
     }
 
     #[tokio::test]
     #[ignore]
     async fn ssh_live_password() {
         let known = temp_known_hosts("password");
-        let mut run = Run::start(target(Some(PathBuf::from("nao-existe"))), known);
+        let mut run = Run::start(target(2222, Some(PathBuf::from("nao-existe"))), known);
         run.wait_for("(sim/não)").await;
         run.send("s\r");
         run.wait_for("Senha de hydra@127.0.0.1:2222: ").await;
@@ -694,6 +1119,68 @@ mod live {
 
     #[tokio::test]
     #[ignore]
+    async fn ssh_live_keyboard_interactive() {
+        let known = temp_known_hosts("kbd");
+        let mut run = Run::start(target(2223, None), known);
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("assword").await;
+        run.send("hydra-teste\r");
+        run.wait_for("$ ").await;
+        assert!(
+            !run.text.contains("hydra-teste"),
+            "a senha apareceu na tela"
+        );
+        run.send("exit\r");
+        assert_eq!(run.task.await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_proxy_jump() {
+        // Entra pela 2222 e, de lá, vai à porta 22 do próprio container.
+        let known = temp_known_hosts("jump");
+        let mut destination = target(22, Some(test_key()));
+        destination.jump = Some(Box::new(target(2222, Some(test_key()))));
+        let mut run = Run::start(destination, known);
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("pelo salto anterior").await;
+        run.wait_for("(sim/não) ").await;
+        run.clear();
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        run.send("echo via-$SSH_CONNECTION\r");
+        // A conexão do destino vem de dentro do container, não do Windows.
+        run.wait_for("via-127.0.0.1").await;
+        run.send("exit\r");
+        assert_eq!(run.task.await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_reconnects_after_drop() {
+        let known = temp_known_hosts("reconnect");
+        let mut run = Run::start(target(2222, Some(test_key())), known);
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        let restart = std::process::Command::new("docker")
+            .args(["restart", "-t", "0", "hydra-ssh-teste"])
+            .status()
+            .unwrap();
+        assert!(restart.success());
+        run.wait_for("Reconectando").await;
+        run.clear();
+        run.wait_for("$ ").await;
+        run.send("echo de-volta\r");
+        run.wait_for("de-volta").await;
+        run.send("exit\r");
+        assert_eq!(run.task.await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    #[ignore]
     async fn ssh_live_changed_key_is_refused() {
         let known = temp_known_hosts("changed");
         // Uma chave ed25519 qualquer no lugar da do servidor.
@@ -701,7 +1188,7 @@ mod live {
             keys::PrivateKey::from(keys::ssh_key::private::Ed25519Keypair::from_seed(&[7; 32]));
         keys::known_hosts::learn_known_hosts_path("127.0.0.1", 2222, fake.public_key(), &known)
             .unwrap();
-        let mut run = Run::start(target(Some(test_key())), known);
+        let mut run = Run::start(target(2222, Some(test_key())), known);
         run.wait_for("MUDOU").await;
         assert_eq!(run.task.await.unwrap(), FAILED);
     }

@@ -3,6 +3,7 @@
 //!
 //! Comandos: `open_session`, `open_ssh_session`, `write_session`, `resize_session`, `close_session`.
 //! Saída: bytes pelo canal passado em `open_session`. Fim: evento `session://{id}/exit`.
+//! SSH: o sistema do servidor chega pelo evento `session://{id}/info`.
 
 use crate::config::SettingsState;
 use crate::{shells, ssh};
@@ -222,7 +223,13 @@ pub fn open_ssh_session(
     let out = output_pump(on_data);
     let map = Arc::clone(&sessions.map);
     tauri::async_runtime::spawn(async move {
-        let code = ssh::run(target, out, rx, cols, rows, ssh::Options::default()).await;
+        let info_app = app.clone();
+        let info_event = format!("session://{id}/info");
+        let on_info = move |info: ssh::RemoteInfo| {
+            let _ = info_app.emit(&info_event, info);
+        };
+        let options = ssh::Options::default();
+        let code = ssh::run(target, out, rx, cols, rows, options, on_info).await;
         finish(&app, &map, &id, Some(code));
     });
     Ok(())
