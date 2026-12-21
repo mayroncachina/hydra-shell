@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from "react";
-import {
-  openPluginsFolder,
-  PERMISSION_LABEL,
-  setPluginEnabled,
-  type PluginInfo,
-} from "../core";
+import { openPluginsFolder, PERMISSION_LABEL, setPluginEnabled, type PluginInfo } from "../core";
 import "./Containers.css";
 import "./PluginsPanel.css";
 
@@ -48,18 +43,10 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
         <header className="plugins__head">
           <div>
             <h2>Plugins</h2>
-            <p>
-              Extensões que adicionam recursos e temas, cada uma com permissões
-              que você aprova.
-            </p>
+            <p>Extensões que adicionam recursos e temas, cada uma com permissões que você aprova.</p>
           </div>
           <div className="plugins__actions">
-            <button
-              className="row-btn"
-              onClick={() =>
-                void openPluginsFolder().catch((e) => setError(String(e)))
-              }
-            >
+            <button className="row-btn" onClick={() => void openPluginsFolder().catch((e) => setError(String(e)))}>
               Abrir pasta de plugins
             </button>
             <button className="row-btn" onClick={onChanged}>
@@ -74,17 +61,13 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
             <div className="plugins__empty">
               <p>Nenhum plugin ainda.</p>
               <p className="plugins__hint">
-                Cada plugin é uma pasta com um <code>plugin.json</code> dentro
-                da pasta de plugins. Veja os exemplos em{" "}
+                Cada plugin é uma pasta com um <code>plugin.json</code> dentro da pasta de plugins. Veja os exemplos em{" "}
                 <code>exemplos/plugins</code> no código do Hydra.
               </p>
             </div>
           )}
           {plugins.map((p) => (
-            <div
-              key={p.id}
-              className={`plugin${p.error ? " plugin--broken" : ""}`}
-            >
+            <div key={p.id} className={`plugin${p.error ? " plugin--broken" : ""}`}>
               <div className="plugin__icon" aria-hidden="true">
                 {p.themes.length && !p.hasCode ? "◐" : "⬡"}
               </div>
@@ -93,13 +76,9 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
                   <b>{p.id}</b>
                   {p.version && <span>v{p.version}</span>}
                 </div>
-                <div className="plugin__desc">
-                  {p.error ?? (p.description || p.name)}
-                </div>
+                <div className="plugin__desc">{p.error ?? (p.description || p.name)}</div>
                 <div className="plugin__perms">
-                  {p.permissions.length === 0 && (
-                    <span className="plugin__perm">nenhuma permissão</span>
-                  )}
+                  {p.permissions.length === 0 && <span className="plugin__perm">nenhuma permissão</span>}
                   {p.permissions.map((perm) => (
                     <span
                       key={perm}
@@ -110,18 +89,13 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
                     </span>
                   ))}
                   {p.network.length > 0 && (
-                    <span
-                      className="plugin__perm"
-                      title="Endereços que ele pode chamar"
-                    >
+                    <span className="plugin__perm" title="Endereços que ele pode chamar">
                       {p.network.join(", ")}
                     </span>
                   )}
                   {p.themes.length > 0 && (
                     <span className="plugin__perm">
-                      {p.themes.length === 1
-                        ? "1 tema"
-                        : `${p.themes.length} temas`}
+                      {p.themes.length === 1 ? "1 tema" : `${p.themes.length} temas`}
                     </span>
                   )}
                 </div>
@@ -143,29 +117,21 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
             </div>
           ))}
           <p className="plugins__hint">
-            Plugins rodam isolados: sem rede, sem acesso aos seus arquivos e sem
-            acesso ao Hydra. Só fazem o que cada permissão libera. Se o plugin
-            passar a pedir uma permissão, um endereço ou uma variável nova, ele
-            fica desligado até você aprovar de novo.
+            Plugins rodam isolados: sem rede, sem acesso aos seus arquivos e sem acesso ao Hydra. Só fazem o que cada
+            permissão libera. Se o plugin passar a pedir uma permissão, um endereço ou uma variável nova, ele fica
+            desligado até você aprovar de novo.
           </p>
         </div>
         {asking && (
           <div className="req__overlay" onMouseDown={() => setAsking(null)}>
-            <div
-              className="req__confirm"
-              onMouseDown={(e) => e.stopPropagation()}
-            >
+            <div className="req__confirm" onMouseDown={(e) => e.stopPropagation()}>
               <h3>Ligar {asking.name}?</h3>
               <p>Este plugin pede permissão para:</p>
               <ul className="plugins__asklist">
                 {asking.permissions.map((perm) => (
                   <li key={perm}>
                     <b>{perm}</b>: {PERMISSION_LABEL[perm] ?? perm}
-                    {perm === "rede" && (
-                      <code className="plugins__scope">
-                        {asking.network.join(", ")}
-                      </code>
-                    )}
+                    {perm === "rede" && <code className="plugins__scope">{asking.network.join(", ")}</code>}
                     {perm === "ambiente" && (
                       <code className="plugins__scope">
                         {Object.entries(asking.env)
@@ -180,11 +146,7 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
                 <button className="row-btn" onClick={() => setAsking(null)}>
                   Cancelar
                 </button>
-                <button
-                  className="row-btn row-btn--danger"
-                  autoFocus
-                  onClick={() => toggle(asking, true)}
-                >
+                <button className="row-btn row-btn--danger" autoFocus onClick={() => toggle(asking, true)}>
                   Permitir e ligar
                 </button>
               </div>

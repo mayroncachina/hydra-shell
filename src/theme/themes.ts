@@ -165,7 +165,6 @@ export function applyTheme(theme: Theme) {
   const root = document.documentElement.style;
   for (const key of applied) root.removeProperty(`--${key}`);
   applied = Object.keys(theme.ui);
-  for (const [key, value] of Object.entries(theme.ui))
-    root.setProperty(`--${key}`, value);
+  for (const [key, value] of Object.entries(theme.ui)) root.setProperty(`--${key}`, value);
   document.documentElement.dataset.theme = theme.id;
 }

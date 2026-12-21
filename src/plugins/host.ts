@@ -141,8 +141,7 @@ const INTERCEPT_PERMISSION: Record<string, string> = {
 /** Tempo máximo que um plugin tem para responder a uma interceptação. */
 const INTERCEPT_TIMEOUT = 1500;
 
-const escapeScript = (code: string) =>
-  code.replace(/<\/script/gi, "<\\/script");
+const escapeScript = (code: string) => code.replace(/<\/script/gi, "<\\/script");
 
 interface Running {
   info: PluginInfo;
@@ -162,10 +161,7 @@ export class PluginHost {
   private running = new Map<string, Running>();
   private commands: PluginCommand[] = [];
   private status = new Map<string, PluginStatus>();
-  private waiting = new Map<
-    number,
-    (r: { cancel: boolean; value: unknown }) => void
-  >();
+  private waiting = new Map<number, (r: { cancel: boolean; value: unknown }) => void>();
   private nextRid = 0;
   private readonly onMessage = (e: MessageEvent) => this.handle(e);
 
@@ -175,20 +171,12 @@ export class PluginHost {
 
   /** Liga os plugins com código e desliga os que saíram. */
   sync(plugins: PluginInfo[]) {
-    const wanted = new Map(
-      plugins.filter((p) => p.enabled && p.code).map((p) => [p.id, p]),
-    );
+    const wanted = new Map(plugins.filter((p) => p.enabled && p.code).map((p) => [p.id, p]));
     for (const [id, r] of this.running) {
       const next = wanted.get(id);
-      if (
-        !next ||
-        next.code !== r.info.code ||
-        next.approved.join() !== r.info.approved.join()
-      )
-        this.stop(id);
+      if (!next || next.code !== r.info.code || next.approved.join() !== r.info.approved.join()) this.stop(id);
     }
-    for (const [id, info] of wanted)
-      if (!this.running.has(id)) this.start(info);
+    for (const [id, info] of wanted) if (!this.running.has(id)) this.start(info);
     this.emitCommands();
     this.emitStatus();
   }
@@ -197,8 +185,7 @@ export class PluginHost {
   emit(event: string, data: unknown) {
     const need = EVENT_PERMISSION[event];
     for (const r of this.running.values()) {
-      if (!r.events.has(event) || (need && !r.info.approved.includes(need)))
-        continue;
+      if (!r.events.has(event) || (need && !r.info.approved.includes(need))) continue;
       r.frame.contentWindow?.postMessage({ t: "event", event, data }, "*");
     }
   }
@@ -223,24 +210,17 @@ export class PluginHost {
       } | null>((resolve) => {
         const timer = window.setTimeout(() => {
           this.waiting.delete(rid);
-          this.cb.log(
-            r.info,
-            `não respondeu à interceptação "${kind}" a tempo`,
-          );
+          this.cb.log(r.info, `não respondeu à interceptação "${kind}" a tempo`);
           resolve(null);
         }, INTERCEPT_TIMEOUT);
         this.waiting.set(rid, (res) => {
           window.clearTimeout(timer);
           resolve(res);
         });
-        r.frame.contentWindow?.postMessage(
-          { t: "intercept", rid, kind, data: current },
-          "*",
-        );
+        r.frame.contentWindow?.postMessage({ t: "intercept", rid, kind, data: current }, "*");
       });
       if (!reply) continue;
-      if (reply.cancel)
-        return { cancel: true, by: r.info.name, value: current as T };
+      if (reply.cancel) return { cancel: true, by: r.info.name, value: current as T };
       // Só aceita a troca se for do mesmo tipo do valor original.
       if (typeof reply.value === typeof value) current = reply.value;
     }
@@ -248,9 +228,7 @@ export class PluginHost {
   }
 
   runCommand(plugin: string, id: string) {
-    this.running
-      .get(plugin)
-      ?.frame.contentWindow?.postMessage({ t: "command.run", id }, "*");
+    this.running.get(plugin)?.frame.contentWindow?.postMessage({ t: "command.run", id }, "*");
   }
 
   dispose() {
@@ -292,19 +270,11 @@ export class PluginHost {
     this.cb.statusChanged([...this.status.values()]);
   }
 
-  private async answer(
-    r: Running,
-    rid: unknown,
-    op: string,
-    args: Record<string, unknown>,
-  ) {
-    const reply = (msg: Record<string, unknown>) =>
-      r.frame.contentWindow?.postMessage({ t: "res", rid, ...msg }, "*");
-    const need =
-      op === "fetch" ? "rede" : op.startsWith("files.") ? "arquivos" : null;
+  private async answer(r: Running, rid: unknown, op: string, args: Record<string, unknown>) {
+    const reply = (msg: Record<string, unknown>) => r.frame.contentWindow?.postMessage({ t: "res", rid, ...msg }, "*");
+    const need = op === "fetch" ? "rede" : op.startsWith("files.") ? "arquivos" : null;
     if (!need) return reply({ ok: false, error: `pedido desconhecido: ${op}` });
-    if (!r.info.approved.includes(need))
-      return reply({ ok: false, error: `precisa da permissão "${need}"` });
+    if (!r.info.approved.includes(need)) return reply({ ok: false, error: `precisa da permissão "${need}"` });
     const id = r.info.id;
     const str = (v: unknown) => (typeof v === "string" ? v : "");
     try {
@@ -314,9 +284,7 @@ export class PluginHost {
           const headers = Array.isArray(args.headers)
             ? (args.headers as unknown[]).filter(
                 (h): h is [string, string] =>
-                  Array.isArray(h) &&
-                  h.length === 2 &&
-                  h.every((x) => typeof x === "string"),
+                  Array.isArray(h) && h.length === 2 && h.every((x) => typeof x === "string"),
               )
             : undefined;
           value = await pluginFetch(
@@ -348,9 +316,7 @@ export class PluginHost {
   }
 
   private handle(e: MessageEvent) {
-    const r = [...this.running.values()].find(
-      (x) => x.frame.contentWindow === e.source,
-    );
+    const r = [...this.running.values()].find((x) => x.frame.contentWindow === e.source);
     if (!r) return;
     const m = (e.data ?? {}) as Record<string, unknown>;
     const text = typeof m.text === "string" ? m.text.slice(0, 2000) : "";
@@ -368,15 +334,13 @@ export class PluginHost {
         break;
       case "subscribe": {
         const event = String(m.event);
-        if (!(event in EVENT_PERMISSION))
-          this.cb.log(r.info, `evento desconhecido: ${event}`);
+        if (!(event in EVENT_PERMISSION)) this.cb.log(r.info, `evento desconhecido: ${event}`);
         else if (can(EVENT_PERMISSION[event])) r.events.add(event);
         break;
       }
       case "intercept.register": {
         const kind = String(m.kind);
-        if (!(kind in INTERCEPT_PERMISSION))
-          this.cb.log(r.info, `não dá para interceptar: ${kind}`);
+        if (!(kind in INTERCEPT_PERMISSION)) this.cb.log(r.info, `não dá para interceptar: ${kind}`);
         else if (can(INTERCEPT_PERMISSION[kind])) r.intercepts.add(kind);
         break;
       }
@@ -387,8 +351,7 @@ export class PluginHost {
         break;
       }
       case "status": {
-        if (m.text === null || m.text === undefined || m.text === "")
-          this.status.delete(r.info.id);
+        if (m.text === null || m.text === undefined || m.text === "") this.status.delete(r.info.id);
         else
           this.status.set(r.info.id, {
             plugin: r.info.id,
@@ -400,23 +363,14 @@ export class PluginHost {
         break;
       }
       case "req":
-        if (typeof m.op === "string")
-          void this.answer(
-            r,
-            m.rid,
-            m.op,
-            (m.args ?? {}) as Record<string, unknown>,
-          );
+        if (typeof m.op === "string") void this.answer(r, m.rid, m.op, (m.args ?? {}) as Record<string, unknown>);
         break;
       case "command.register": {
         const id = String(m.id).slice(0, 80);
         const label = String(m.label).slice(0, 120);
-        if (this.commands.filter((c) => c.plugin === r.info.id).length >= 50)
-          break;
+        if (this.commands.filter((c) => c.plugin === r.info.id).length >= 50) break;
         this.commands = [
-          ...this.commands.filter(
-            (c) => !(c.plugin === r.info.id && c.id === id),
-          ),
+          ...this.commands.filter((c) => !(c.plugin === r.info.id && c.id === id)),
           { plugin: r.info.id, pluginName: r.info.name, id, label },
         ];
         this.emitCommands();

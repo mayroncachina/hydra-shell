@@ -29,19 +29,11 @@ import {
 } from "./core";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
-import {
-  sendTerminalAction,
-  TerminalView,
-  setPasteFilter,
-  type TerminalAppearance,
-} from "./components/TerminalView";
+import { sendTerminalAction, TerminalView, setPasteFilter, type TerminalAppearance } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
-import {
-  ContainersPanel,
-  type DockerPlace,
-} from "./components/ContainersPanel";
+import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { RequestsPanel } from "./components/RequestsPanel";
@@ -63,11 +55,7 @@ import {
   type Rect,
 } from "./layout";
 import { applyTheme, findTheme, THEMES, type Theme } from "./theme/themes";
-import {
-  PluginHost,
-  type PluginCommand,
-  type PluginStatus,
-} from "./plugins/host";
+import { PluginHost, type PluginCommand, type PluginStatus } from "./plugins/host";
 import { PluginsPanel } from "./components/PluginsPanel";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
@@ -146,9 +134,7 @@ export default function App() {
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginCommands, setPluginCommands] = useState<PluginCommand[]>([]);
   const [pluginStatus, setPluginStatus] = useState<PluginStatus[]>([]);
-  const [toasts, setToasts] = useState<
-    { id: number; from: string; text: string }[]
-  >([]);
+  const [toasts, setToasts] = useState<{ id: number; from: string; text: string }[]>([]);
   const activeKeyRef = useRef<string | null>(null);
   const hostRef = useRef<PluginHost | null>(null);
   const sessions = useRef(new Map<string, TerminalSession>());
@@ -212,10 +198,7 @@ export default function App() {
     };
   }, [settings, fontDelta, theme]);
 
-  const bindings = useMemo(
-    () => compile(settings?.shortcuts ?? {}),
-    [settings],
-  );
+  const bindings = useMemo(() => compile(settings?.shortcuts ?? {}), [settings]);
   const bindingsRef = useRef(bindings);
   bindingsRef.current = bindings;
 
@@ -228,11 +211,7 @@ export default function App() {
   /** Nome do lugar onde o comando rodou, como aparece no histórico. */
   const placeOf = useCallback(
     (tab: Tab): string => {
-      if (tab.ssh)
-        return (
-          hostsRef.current.find((h) => h.id === tab.hostId)?.name ??
-          targetLabel(tab.ssh)
-        );
+      if (tab.ssh) return hostsRef.current.find((h) => h.id === tab.hostId)?.name ?? targetLabel(tab.ssh);
       if (tab.docker) return tab.title;
       return shells.find((s) => s.id === tab.shellId)?.name ?? tab.title;
     },
@@ -243,10 +222,7 @@ export default function App() {
   const toast = useCallback((from: string, text: string) => {
     const id = Date.now() + Math.random();
     setToasts((t) => [...t.slice(-3), { id, from, text }]);
-    window.setTimeout(
-      () => setToasts((t) => t.filter((x) => x.id !== id)),
-      6000,
-    );
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
   }, []);
   const reloadPlugins = useCallback(() => {
     listPlugins()
@@ -270,8 +246,7 @@ export default function App() {
     setPasteFilter(async (text) => {
       if (!host.intercepts("colar")) return text;
       const r = await host.intercept("colar", text);
-      if (r.cancel)
-        toast(r.by ?? "Plugin", "A colagem foi barrada por este plugin.");
+      if (r.cancel) toast(r.by ?? "Plugin", "A colagem foi barrada por este plugin.");
       return r.cancel ? null : r.value;
     });
     return () => {
@@ -303,12 +278,7 @@ export default function App() {
       let other: string | null = null;
       for (let i = list.length - 1; i >= 0; i--) {
         const c = list[i].command;
-        if (
-          c.length <= typed.length ||
-          !c.startsWith(typed) ||
-          c.includes("••••")
-        )
-          continue;
+        if (c.length <= typed.length || !c.startsWith(typed) || c.includes("••••")) continue;
         if (list[i].place === place) return c;
         other ??= c;
       }
@@ -318,19 +288,13 @@ export default function App() {
   );
 
   const isAcceptKey = useCallback(
-    (e: KeyboardEvent) =>
-      findAction(bindingsRef.current, e)?.action === "terminal.sugestao",
+    (e: KeyboardEvent) => findAction(bindingsRef.current, e)?.action === "terminal.sugestao",
     [],
   );
 
-  const updateGroup = useCallback(
-    (key: string, change: (g: Group) => Group) => {
-      setGroups((current) =>
-        current.map((g) => (g.key === key ? change(g) : g)),
-      );
-    },
-    [],
-  );
+  const updateGroup = useCallback((key: string, change: (g: Group) => Group) => {
+    setGroups((current) => current.map((g) => (g.key === key ? change(g) : g)));
+  }, []);
 
   /** Põe a sessão numa aba nova ou ao lado do painel com foco. */
   const place = useCallback(
@@ -382,12 +346,7 @@ export default function App() {
 
   /** Abre uma sessão SSH. */
   const connect = useCallback(
-    (
-      target: SshTarget,
-      title: string,
-      host?: Host,
-      where: "tab" | Dir = "tab",
-    ) => {
+    (target: SshTarget, title: string, host?: Host, where: "tab" | Dir = "tab") => {
       place(
         {
           key: newPaneKey(),
@@ -410,17 +369,11 @@ export default function App() {
     (dir: Dir) => {
       const source = tabs.find((t) => t.key === activeKey);
       if (!source || source.docker) {
-        newTab(
-          source?.docker ? undefined : source?.shellId,
-          source ? dir : "tab",
-        );
+        newTab(source?.docker ? undefined : source?.shellId, source ? dir : "tab");
         return;
       }
       if (source.ssh) {
-        place(
-          { ...source, key: newPaneKey(), exited: false, status: undefined },
-          dir,
-        );
+        place({ ...source, key: newPaneKey(), exited: false, status: undefined }, dir);
         return;
       }
       newTab(source.shellId, dir);
@@ -451,10 +404,7 @@ export default function App() {
   const openContainer = useCallback(
     (place_: DockerPlace, container: Container, mode: "shell" | "logs") => {
       setContainersOpen(false);
-      const name =
-        container.service && container.project
-          ? container.service
-          : container.name;
+      const name = container.service && container.project ? container.service : container.name;
       const docker: DockerSession = {
         context: place_.context,
         container: container.id,
@@ -498,9 +448,7 @@ export default function App() {
 
   /** Tira painéis; uma aba que fica sem nenhum fecha. */
   const removePanes = useCallback((keys: string[]) => {
-    setPendingClose((p) =>
-      p && p.keys.some((k) => keys.includes(k)) ? null : p,
-    );
+    setPendingClose((p) => (p && p.keys.some((k) => keys.includes(k)) ? null : p));
     setTabs((current) => current.filter((t) => !keys.includes(t.key)));
     setGroups((current) => {
       const next: Group[] = [];
@@ -516,12 +464,7 @@ export default function App() {
         const after = leaves(root);
         const focus = after.includes(g.focus)
           ? g.focus
-          : after[
-              Math.min(
-                Math.max(0, before.indexOf(g.focus) - 1),
-                after.length - 1,
-              )
-            ];
+          : after[Math.min(Math.max(0, before.indexOf(g.focus) - 1), after.length - 1)];
         next.push({
           ...g,
           root,
@@ -549,11 +492,8 @@ export default function App() {
         removePanes(keys);
         return;
       }
-      const running = (
-        await Promise.all(live.map((k) => sessions.current.get(k)!.busy()))
-      ).flat();
-      if (mode === "sempre" || running.length > 0)
-        setPendingClose({ keys, title, running });
+      const running = (await Promise.all(live.map((k) => sessions.current.get(k)!.busy()))).flat();
+      if (mode === "sempre" || running.length > 0) setPendingClose({ keys, title, running });
       else removePanes(keys);
     },
     [tabs, settings, removePanes],
@@ -588,9 +528,7 @@ export default function App() {
   }, [activeKey, tabs, requestClose]);
 
   const updateTab = useCallback((key: string, patch: Partial<Tab>) => {
-    setTabs((current) =>
-      current.map((t) => (t.key === key ? { ...t, ...patch } : t)),
-    );
+    setTabs((current) => current.map((t) => (t.key === key ? { ...t, ...patch } : t)));
   }, []);
 
   const toggleBroadcast = useCallback(() => {
@@ -632,9 +570,7 @@ export default function App() {
         }
         setTabs(saved.tabs);
         setGroups(saved.groups);
-        setActiveGroup(
-          saved.groups[Math.min(saved.active, saved.groups.length - 1)].key,
-        );
+        setActiveGroup(saved.groups[Math.min(saved.active, saved.groups.length - 1)].key);
         restored.current = true;
       })
       .catch(fresh);
@@ -645,9 +581,7 @@ export default function App() {
   useEffect(() => {
     if (!restored.current || !restoreOn) return;
     const timer = window.setTimeout(() => {
-      void saveWorkspace(serializeWorkspace(groups, tabs, activeGroup)).catch(
-        () => {},
-      );
+      void saveWorkspace(serializeWorkspace(groups, tabs, activeGroup)).catch(() => {});
     }, 400);
     return () => window.clearTimeout(timer);
   }, [groups, tabs, activeGroup, restoreOn]);
@@ -709,9 +643,7 @@ export default function App() {
           if (!found) return false;
           const tab = s.tabs.find((t) => t.key === s.activeKey);
           if (m.onlyIn.length === 0 || !tab) return m.onlyIn.length === 0;
-          const scope = tab.hostId
-            ? `host:${tab.hostId}`
-            : `perfil:${tab.shellId}`;
+          const scope = tab.hostId ? `host:${tab.hostId}` : `perfil:${tab.shellId}`;
           return m.onlyIn.includes(scope);
         });
       if (!match && !macro) return;
@@ -722,10 +654,7 @@ export default function App() {
 
       if (macro) {
         stop();
-        if (s.activeKey)
-          sessions.current
-            .get(s.activeKey)
-            ?.write(macro.send.replace(/\n/g, "\r"));
+        if (s.activeKey) sessions.current.get(s.activeKey)?.write(macro.send.replace(/\n/g, "\r"));
         return;
       }
       if (!match) return;
@@ -733,8 +662,7 @@ export default function App() {
       // Com a confirmação aberta, o mesmo atalho de fechar confirma.
       if (s.pendingClose) {
         stop();
-        if (match.action === "aba.fechar" || match.action === "painel.fechar")
-          s.removePanes(s.pendingClose.keys);
+        if (match.action === "aba.fechar" || match.action === "painel.fechar") s.removePanes(s.pendingClose.keys);
         return;
       }
 
@@ -752,9 +680,7 @@ export default function App() {
         case "aba.anterior":
           if (s.groups.length) {
             const step = match.action === "aba.proxima" ? 1 : -1;
-            setActiveGroup(
-              s.groups[(index + step + s.groups.length) % s.groups.length].key,
-            );
+            setActiveGroup(s.groups[(index + step + s.groups.length) % s.groups.length].key);
           }
           break;
         case "aba.ir_para": {
@@ -770,25 +696,16 @@ export default function App() {
           break;
         case "painel.foco": {
           // Sem painel nessa direção, a tecla segue para o shell.
-          const next =
-            g && match.arrow ? neighbor(g.root, g.focus, match.arrow) : null;
+          const next = g && match.arrow ? neighbor(g.root, g.focus, match.arrow) : null;
           if (!g || !next) return;
-          setGroups((gs) =>
-            gs.map((x) =>
-              x.key === g.key
-                ? { ...x, focus: next, zoom: x.zoom ? next : null }
-                : x,
-            ),
-          );
+          setGroups((gs) => gs.map((x) => (x.key === g.key ? { ...x, focus: next, zoom: x.zoom ? next : null } : x)));
           break;
         }
         case "painel.redimensionar": {
           if (!g || !match.arrow || panes < 2) return;
           const root = resize(g.root, g.focus, match.arrow);
           if (root === g.root) return;
-          setGroups((gs) =>
-            gs.map((x) => (x.key === g.key ? { ...x, root } : x)),
-          );
+          setGroups((gs) => gs.map((x) => (x.key === g.key ? { ...x, root } : x)));
           break;
         }
         case "painel.maximizar":
@@ -853,10 +770,7 @@ export default function App() {
   // "Rodar no terminal" usa curl.exe no PowerShell/cmd local (lá `curl` pode ser o Invoke-WebRequest).
   const activeTab = tabs.find((t) => t.key === activeKey);
   const isWindowsTerminal =
-    !!activeTab &&
-    !activeTab.ssh &&
-    !activeTab.docker &&
-    navigator.userAgent.includes("Windows");
+    !!activeTab && !activeTab.ssh && !activeTab.docker && navigator.userAgent.includes("Windows");
   // Onde há Docker: este computador e as abas SSH conectadas.
   const dockerPlaces: DockerPlace[] = [
     {
@@ -867,14 +781,7 @@ export default function App() {
       host: "localhost",
     },
     ...tabs
-      .filter(
-        (t) =>
-          t.ssh &&
-          !t.docker &&
-          !t.exited &&
-          t.status === "conectado" &&
-          sessions.current.has(t.key),
-      )
+      .filter((t) => t.ssh && !t.docker && !t.exited && t.status === "conectado" && sessions.current.has(t.key))
       .map((t) => ({
         key: t.key,
         label: t.title,
@@ -887,9 +794,7 @@ export default function App() {
         hasDocker: t.hasDocker,
       })),
   ];
-  const activeDockerPlace = dockerPlaces.some((p) => p.key === activeKey)
-    ? activeKey!
-    : "local";
+  const activeDockerPlace = dockerPlaces.some((p) => p.key === activeKey) ? activeKey! : "local";
   const closeLabel = label(shortcuts, "aba.fechar");
   const cancelClose = useCallback(() => {
     setPendingClose(null);
@@ -965,9 +870,7 @@ export default function App() {
         {
           id: "painel.broadcast",
           group: "Painéis",
-          label: group?.broadcast
-            ? "Desligar broadcast"
-            : "Ligar broadcast (digitar em todos os painéis)",
+          label: group?.broadcast ? "Desligar broadcast" : "Ligar broadcast (digitar em todos os painéis)",
           ...key("painel.broadcast"),
           run: toggleBroadcast,
         },
@@ -1080,8 +983,7 @@ export default function App() {
           id: `aba.${g.key}`,
           group: "Abas abertas",
           label: t.title,
-          hint:
-            count > 1 ? `${count} painéis` : i < 9 ? `aba ${i + 1}` : undefined,
+          hint: count > 1 ? `${count} painéis` : i < 9 ? `aba ${i + 1}` : undefined,
           icon: t.icon,
           run: () => setActiveGroup(g.key),
         },
@@ -1108,9 +1010,7 @@ export default function App() {
     <div className="app">
       <TitleBar
         pluginStatus={pluginStatus}
-        onPluginStatus={(s) =>
-          s.command && hostRef.current?.runCommand(s.plugin, s.command)
-        }
+        onPluginStatus={(s) => s.command && hostRef.current?.runCommand(s.plugin, s.command)}
         onSearch={() => setPalette("")}
         searchHint={label(shortcuts, "app.paleta")}
       />
@@ -1126,9 +1026,7 @@ export default function App() {
         onClose={closeGroup}
         onMove={moveGroup}
         onNew={newTab}
-        onConnectHost={(host) =>
-          connect(hostTarget(host, hosts), host.name, host)
-        }
+        onConnectHost={(host) => connect(hostTarget(host, hosts), host.name, host)}
         onEditHost={setEditingHost}
         onQuickConnect={() => setQuickOpen(true)}
         onNewHost={() => setEditingHost(emptyHost())}
@@ -1140,27 +1038,16 @@ export default function App() {
           const { panes: rects, bars } = compute(g.root);
           const multi = rects.size > 1;
           const zoomed = multi && g.zoom ? g.zoom : null;
-          const receiving = leaves(g.root).filter(
-            (k) => !tabs.find((t) => t.key === k)?.muted,
-          );
+          const receiving = leaves(g.root).filter((k) => !tabs.find((t) => t.key === k)?.muted);
           return (
-            <div
-              key={g.key}
-              className={`app__group${g.key === activeGroup ? " app__group--active" : ""}`}
-            >
+            <div key={g.key} className={`app__group${g.key === activeGroup ? " app__group--active" : ""}`}>
               {multi && g.broadcast && (
                 <div className="broadcast-bar" role="status">
                   <strong>Broadcast ligado</strong>
                   <span>
-                    tudo que você digitar vai para {receiving.length} de{" "}
-                    {rects.size} painéis
+                    tudo que você digitar vai para {receiving.length} de {rects.size} painéis
                   </span>
-                  <button
-                    className="row-btn"
-                    onClick={() =>
-                      updateGroup(g.key, (x) => ({ ...x, broadcast: false }))
-                    }
-                  >
+                  <button className="row-btn" onClick={() => updateGroup(g.key, (x) => ({ ...x, broadcast: false }))}>
                     Desligar
                   </button>
                 </div>
@@ -1169,23 +1056,15 @@ export default function App() {
                 {tabs
                   .filter((tab) => rects.has(tab.key))
                   .map((tab) => {
-                    const rect = zoomed
-                      ? zoomed === tab.key
-                        ? FULL
-                        : null
-                      : rects.get(tab.key)!;
+                    const rect = zoomed ? (zoomed === tab.key ? FULL : null) : rects.get(tab.key)!;
                     const focused = tab.key === g.focus;
                     return (
                       <div
                         key={tab.key}
                         className={`app__pane${multi ? " app__pane--split" : ""}${focused && multi ? " is-focused" : ""}${
-                          g.broadcast && multi && !tab.muted
-                            ? " is-receiving"
-                            : ""
+                          g.broadcast && multi && !tab.muted ? " is-receiving" : ""
                         }`}
-                        style={
-                          rect ? rectStyle(rect) : { visibility: "hidden" }
-                        }
+                        style={rect ? rectStyle(rect) : { visibility: "hidden" }}
                         onMouseDown={() => {
                           if (!focused)
                             updateGroup(g.key, (x) => ({
@@ -1196,9 +1075,7 @@ export default function App() {
                       >
                         {multi && (
                           <div className="pane-head">
-                            <span className="pane-head__title">
-                              {tab.title}
-                            </span>
+                            <span className="pane-head__title">{tab.title}</span>
                             {g.broadcast && (
                               <label className="pane-head__check">
                                 <input
@@ -1230,18 +1107,12 @@ export default function App() {
                             shellId={tab.shellId}
                             ssh={tab.ssh}
                             docker={tab.docker}
-                            active={
-                              g.key === activeGroup &&
-                              focused &&
-                              !pendingClose &&
-                              !dialogOpen
-                            }
+                            active={g.key === activeGroup && focused && !pendingClose && !dialogOpen}
                             appearance={appearance}
                             onInput={
                               multi && g.broadcast && !tab.muted
                                 ? (data) => {
-                                    for (const k of receiving)
-                                      sessions.current.get(k)?.write(data);
+                                    for (const k of receiving) sessions.current.get(k)?.write(data);
                                   }
                                 : undefined
                             }
@@ -1251,14 +1122,11 @@ export default function App() {
                                 : undefined
                             }
                             suggest={
-                              tab.docker && tab.docker.mode !== "shell"
-                                ? undefined
-                                : (typed) => suggestFor(tab, typed)
+                              tab.docker && tab.docker.mode !== "shell" ? undefined : (typed) => suggestFor(tab, typed)
                             }
                             isAcceptKey={isAcceptKey}
                             onSession={(session) => {
-                              if (session)
-                                sessions.current.set(tab.key, session);
+                              if (session) sessions.current.set(tab.key, session);
                               else sessions.current.delete(tab.key);
                             }}
                             onTitle={(title) =>
@@ -1266,24 +1134,17 @@ export default function App() {
                                 title: cleanTitle(title, tab.title),
                               })
                             }
-                            onState={(status) =>
-                              updateTab(tab.key, { status, exited: false })
-                            }
+                            onState={(status) => updateTab(tab.key, { status, exited: false })}
                             onInfo={(info) => {
                               updateTab(
                                 tab.key,
-                                tab.fixedIcon
-                                  ? { hasDocker: info.docker }
-                                  : { icon: info.os, hasDocker: info.docker },
+                                tab.fixedIcon ? { hasDocker: info.docker } : { icon: info.os, hasDocker: info.docker },
                               );
                               // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
-                              const host = hostsRef.current.find(
-                                (h) => h.id === tab.hostId,
-                              );
+                              const host = hostsRef.current.find((h) => h.id === tab.hostId);
                               if (
                                 host?.source === "hydra" &&
-                                (host.os !== info.os ||
-                                  host.osVersion !== info.osVersion)
+                                (host.os !== info.os || host.osVersion !== info.osVersion)
                               ) {
                                 saveHost({
                                   ...host,
@@ -1323,20 +1184,13 @@ export default function App() {
         })}
         {groups.length === 0 && (
           <div className="app__empty">
-            {error ? (
-              <p>Não foi possível listar os shells: {error}</p>
-            ) : (
-              <p>Nenhuma aba aberta.</p>
-            )}
-            {shells.length > 0 && (
-              <button onClick={() => newTab()}>Nova aba</button>
-            )}
+            {error ? <p>Não foi possível listar os shells: {error}</p> : <p>Nenhuma aba aberta.</p>}
+            {shells.length > 0 && <button onClick={() => newTab()}>Nova aba</button>}
           </div>
         )}
         {settings && settings.errors.length + hostErrors.length > 0 && (
           <div className="app__config-error" role="status">
-            <strong>Problema na configuração</strong> (o resto continua no
-            padrão)
+            <strong>Problema na configuração</strong> (o resto continua no padrão)
             {[...settings.errors, ...hostErrors].map((e) => (
               <pre key={e}>{e}</pre>
             ))}
@@ -1358,17 +1212,10 @@ export default function App() {
           shortcut={label(shortcuts, "app.historico")}
           onUse={(command, run) => {
             setHistoryOpen(false);
-            if (activeKey)
-              sessions.current
-                .get(activeKey)
-                ?.write(command + (run ? "\r" : ""));
+            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
           }}
           onFavorite={(entry) => {
-            setHistory((h) =>
-              h.map((e) =>
-                e.id === entry.id ? { ...e, favorite: !e.favorite } : e,
-              ),
-            );
+            setHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, favorite: !e.favorite } : e)));
             void setHistoryFavorite(entry.id, !entry.favorite).catch(() => {});
           }}
           onRemove={(entry) => {
@@ -1376,9 +1223,7 @@ export default function App() {
             void removeHistory(entry.id).catch(() => {});
           }}
           onClear={(keepFavorites) => {
-            setHistory((h) =>
-              keepFavorites ? h.filter((e) => e.favorite) : [],
-            );
+            setHistory((h) => (keepFavorites ? h.filter((e) => e.favorite) : []));
             void clearHistory(keepFavorites).catch(() => {});
           }}
           onClose={() => setHistoryOpen(false)}
@@ -1393,11 +1238,7 @@ export default function App() {
               const host = hostRef.current;
               if (!host?.intercepts("acao")) return item.run();
               void host.intercept("acao", item.id).then((r) => {
-                if (r.cancel)
-                  toast(
-                    r.by ?? "Plugin",
-                    `A ação "${item.label}" foi barrada por este plugin.`,
-                  );
+                if (r.cancel) toast(r.by ?? "Plugin", `A ação "${item.label}" foi barrada por este plugin.`);
                 else item.run();
               });
             },
@@ -1438,11 +1279,7 @@ export default function App() {
         />
       )}
       {pluginsOpen && (
-        <PluginsPanel
-          plugins={plugins}
-          onChanged={reloadPlugins}
-          onClose={() => setPluginsOpen(false)}
-        />
+        <PluginsPanel plugins={plugins} onChanged={reloadPlugins} onClose={() => setPluginsOpen(false)} />
       )}
       {toasts.length > 0 && (
         <div className="toasts" role="status">
@@ -1459,10 +1296,7 @@ export default function App() {
           shortcut={label(shortcuts, "busca.abrir")}
           onUseCommand={(command, run) => {
             setSearchOpen(false);
-            if (activeKey)
-              sessions.current
-                .get(activeKey)
-                ?.write(command + (run ? "\r" : ""));
+            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
           }}
           onOpenRequests={() => {
             setSearchOpen(false);
@@ -1499,16 +1333,8 @@ export default function App() {
       {editingHost && (
         <HostDialog
           initial={editingHost}
-          groups={[
-            ...new Set(
-              hosts
-                .filter((h) => h.source === "hydra" && h.group)
-                .map((h) => h.group),
-            ),
-          ]}
-          jumpChoices={hosts
-            .filter((h) => h.id !== editingHost.id)
-            .map((h) => h.name)}
+          groups={[...new Set(hosts.filter((h) => h.source === "hydra" && h.group).map((h) => h.group))]}
+          jumpChoices={hosts.filter((h) => h.id !== editingHost.id).map((h) => h.name)}
           onSave={saveAndMaybeConnect}
           onDelete={removeHost}
           onClose={() => setEditingHost(null)}
@@ -1529,13 +1355,7 @@ function rectStyle(r: Rect): React.CSSProperties {
 }
 
 /** Divisória arrastável entre dois painéis. */
-function Divider({
-  bar,
-  onRatio,
-}: {
-  bar: Bar;
-  onRatio: (ratio: number) => void;
-}) {
+function Divider({ bar, onRatio }: { bar: Bar; onRatio: (ratio: number) => void }) {
   const row = bar.dir === "row";
   const style: React.CSSProperties = row
     ? { left: pct(bar.rect.x), top: pct(bar.rect.y), height: pct(bar.rect.h) }
@@ -1568,11 +1388,7 @@ function Divider({
   );
 }
 
-function serializeWorkspace(
-  groups: Group[],
-  tabs: Tab[],
-  activeGroup: string | null,
-): string {
+function serializeWorkspace(groups: Group[], tabs: Tab[], activeGroup: string | null): string {
   const out: SavedWorkspace = { version: 1, active: 0, groups: [] };
   for (const g of groups) {
     const panes: Record<string, SavedPane> = {};
@@ -1624,15 +1440,8 @@ function restoreWorkspace(
     let root: LayoutNode | null = saved.root;
     for (const old of leaves(saved.root)) {
       const p = saved.panes[old];
-      const shell =
-        p && !p.ssh
-          ? (shells.find((s) => s.id === p.shellId) ?? shells[0])
-          : null;
-      if (
-        !p ||
-        (!p.ssh && !shell) ||
-        (p.ssh && typeof p.ssh.host !== "string")
-      ) {
+      const shell = p && !p.ssh ? (shells.find((s) => s.id === p.shellId) ?? shells[0]) : null;
+      if (!p || (!p.ssh && !shell) || (p.ssh && typeof p.ssh.host !== "string")) {
         root = root && remove(root, old);
         continue;
       }

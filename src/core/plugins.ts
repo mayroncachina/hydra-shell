@@ -40,8 +40,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
 
 export const listPlugins = () => invoke<PluginInfo[]>("plugins_list");
 /** Ligar aprova as permissões que o plugin pede. */
-export const setPluginEnabled = (id: string, enabled: boolean) =>
-  invoke<void>("plugins_set", { id, enabled });
+export const setPluginEnabled = (id: string, enabled: boolean) => invoke<void>("plugins_set", { id, enabled });
 export const openPluginsFolder = () => invoke<void>("plugins_open_folder");
 
 export interface PluginFetchReply {
@@ -51,19 +50,10 @@ export interface PluginFetchReply {
 }
 
 /** `hydra.fetch` de um plugin: o núcleo confere a permissão e os endereços. */
-export const pluginFetch = (
-  id: string,
-  url: string,
-  method?: string,
-  headers?: [string, string][],
-  body?: string,
-) =>
+export const pluginFetch = (id: string, url: string, method?: string, headers?: [string, string][], body?: string) =>
   invoke<PluginFetchReply>("plugins_fetch", { id, url, method, headers, body });
-export const pluginDataRead = (id: string, name: string) =>
-  invoke<string | null>("plugins_data_read", { id, name });
+export const pluginDataRead = (id: string, name: string) => invoke<string | null>("plugins_data_read", { id, name });
 export const pluginDataWrite = (id: string, name: string, content: string) =>
   invoke<void>("plugins_data_write", { id, name, content });
-export const pluginDataList = (id: string) =>
-  invoke<string[]>("plugins_data_list", { id });
-export const pluginDataDelete = (id: string, name: string) =>
-  invoke<void>("plugins_data_delete", { id, name });
+export const pluginDataList = (id: string) => invoke<string[]>("plugins_data_list", { id });
+export const pluginDataDelete = (id: string, name: string) => invoke<void>("plugins_data_delete", { id, name });
