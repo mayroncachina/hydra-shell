@@ -248,6 +248,8 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
               </div>
               {list.map((c) => {
                 const running = c.state === "running";
+                // Reiniciando em laço: dá para parar.
+                const stoppable = running || c.state === "restarting";
                 const s = stats.get(c.id);
                 const doing = busy[c.id];
                 return (
@@ -320,7 +322,7 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
                           >
                             Logs
                           </button>
-                          {running ? (
+                          {stoppable ? (
                             <button className="row-btn" onClick={() => void act(c, "stop")}>
                               Parar
                             </button>
