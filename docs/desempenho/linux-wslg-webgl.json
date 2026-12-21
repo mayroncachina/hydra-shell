@@ -1,0 +1,77 @@
+{
+  "floods": [
+    {
+      "cpuAvgPercent": 11.6,
+      "cpuMaxPercent": 16.7,
+      "fps": 21.8,
+      "framesOver50ms": 25,
+      "mbPerSecond": 0.8,
+      "megabytes": 6,
+      "memoryEndMb": 891,
+      "memoryMaxMb": 901,
+      "name": "yes | head -n 2000000",
+      "seconds": 7.72,
+      "worstFrameMs": 2398
+    },
+    {
+      "cpuAvgPercent": 9.8,
+      "cpuMaxPercent": 16.6,
+      "fps": 25.3,
+      "framesOver50ms": 9,
+      "mbPerSecond": 2.3,
+      "megabytes": 7.9,
+      "memoryEndMb": 859,
+      "memoryMaxMb": 910,
+      "name": "seq 1 1000000",
+      "seconds": 3.45,
+      "worstFrameMs": 725
+    },
+    {
+      "cpuAvgPercent": 11,
+      "cpuMaxPercent": 18.5,
+      "fps": 23.9,
+      "framesOver50ms": 9,
+      "mbPerSecond": 18.1,
+      "megabytes": 50.8,
+      "memoryEndMb": 979,
+      "memoryMaxMb": 1007,
+      "name": "cat log de 50 MB",
+      "seconds": 2.81,
+      "worstFrameMs": 559
+    }
+  ],
+  "grid": {
+    "cols": 179,
+    "rows": 45
+  },
+  "idle": {
+    "cpuAvgPercent": 0.5,
+    "cpuMaxPercent": 0.5,
+    "memoryEndMb": 666,
+    "memoryMaxMb": 666
+  },
+  "renderer": "webgl",
+  "requestedRenderer": "webgl",
+  "shell": "padrão",
+  "tenTabs": {
+    "cpuAvgPercent": 0.4,
+    "cpuMaxPercent": 0.4,
+    "memoryEndMb": 1000,
+    "memoryMaxMb": 1000,
+    "switchMaxMs": 44,
+    "switchMedianMs": 30
+  },
+  "typing": {
+    "keys": 60,
+    "maxMs": 49,
+    "medianMs": 48,
+    "p95Ms": 49
+  },
+  "userAgent": "Mozilla/5.0 (X11; Ubuntu; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/60.5 Safari/605.1.15",
+  "when": "2026-12-21T17:42:40.923Z",
+  "window": {
+    "dpr": 1,
+    "height": 837,
+    "width": 1280
+  }
+}

@@ -2,41 +2,41 @@
   "floods": [
     {
       "cpuAvgPercent": 3.7,
-      "cpuMaxPercent": 4.8,
-      "fps": 164.7,
+      "cpuMaxPercent": 4.6,
+      "fps": 164.4,
       "framesOver50ms": 0,
       "mbPerSecond": 0.5,
       "megabytes": 6,
-      "memoryEndMb": 533,
-      "memoryMaxMb": 533,
+      "memoryEndMb": 537,
+      "memoryMaxMb": 537,
       "name": "yes | head -n 2000000",
-      "seconds": 11.69,
-      "worstFrameMs": 12
+      "seconds": 12.24,
+      "worstFrameMs": 36
     },
     {
-      "cpuAvgPercent": 4.1,
-      "cpuMaxPercent": 4.6,
+      "cpuAvgPercent": 3.9,
+      "cpuMaxPercent": 4.8,
       "fps": 165.1,
       "framesOver50ms": 0,
       "mbPerSecond": 1.3,
       "megabytes": 7.9,
-      "memoryEndMb": 571,
-      "memoryMaxMb": 571,
+      "memoryEndMb": 570,
+      "memoryMaxMb": 570,
       "name": "seq 1 1000000",
-      "seconds": 5.88,
+      "seconds": 6.12,
       "worstFrameMs": 6
     },
     {
-      "cpuAvgPercent": 7.6,
-      "cpuMaxPercent": 9.1,
-      "fps": 163.4,
+      "cpuAvgPercent": 7.9,
+      "cpuMaxPercent": 9.7,
+      "fps": 165.2,
       "framesOver50ms": 0,
-      "mbPerSecond": 17.9,
+      "mbPerSecond": 18.3,
       "megabytes": 50.8,
-      "memoryEndMb": 685,
-      "memoryMaxMb": 685,
+      "memoryEndMb": 601,
+      "memoryMaxMb": 631,
       "name": "cat log de 50 MB",
-      "seconds": 2.85,
+      "seconds": 2.77,
       "worstFrameMs": 12
     }
   ],
@@ -47,8 +47,8 @@
   "idle": {
     "cpuAvgPercent": 0,
     "cpuMaxPercent": 0,
-    "memoryEndMb": 452,
-    "memoryMaxMb": 452
+    "memoryEndMb": 459,
+    "memoryMaxMb": 459
   },
   "renderer": "webgl",
   "requestedRenderer": "webgl",
@@ -56,19 +56,19 @@
   "tenTabs": {
     "cpuAvgPercent": 0,
     "cpuMaxPercent": 0,
-    "memoryEndMb": 1131,
-    "memoryMaxMb": 1131,
-    "switchMaxMs": 8.3,
-    "switchMedianMs": 5.3
+    "memoryEndMb": 772,
+    "memoryMaxMb": 772,
+    "switchMaxMs": 9,
+    "switchMedianMs": 5.1
   },
   "typing": {
     "keys": 60,
-    "maxMs": 23.9,
-    "medianMs": 17.1,
-    "p95Ms": 20.5
+    "maxMs": 31.8,
+    "medianMs": 18,
+    "p95Ms": 24.1
   },
   "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
-  "when": "2026-12-21T17:19:36.731Z",
+  "when": "2026-12-21T17:45:47.691Z",
   "window": {
     "dpr": 1,
     "height": 800,
