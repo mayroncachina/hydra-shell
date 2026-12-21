@@ -228,7 +228,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const dirty = cols.some((c) => c.dirty);
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     if (importing || managing) return;
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") {
@@ -256,6 +256,15 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     }
   };
 
+  // Na janela, e não no diálogo: depois de importar ou clicar na lista, o foco pode ficar no body.
+  const keyRef = useRef(onKeyDown);
+  keyRef.current = onKeyDown;
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
+
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
   const visible = (i: RequestItem) => words.every((w) => `${i.method} ${i.name} ${i.url} ${i.folder}`.toLowerCase().includes(w));
 
@@ -273,7 +282,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
 
   return (
     <div className="dialog-backdrop" onMouseDown={requestClose}>
-      <div className="dialog req" role="dialog" aria-modal="true" aria-label="Requisições" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className="dialog req" role="dialog" aria-modal="true" aria-label="Requisições" onMouseDown={(e) => e.stopPropagation()}>
         <header className="req__head">
           <h2>Requisições</h2>
           <span className="req__sub">Coleções do Postman, Insomnia, .http ou curl</span>
