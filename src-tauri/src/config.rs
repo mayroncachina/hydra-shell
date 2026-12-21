@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Leitura de `config.toml` e `atalhos.toml`, com recarga ao salvar.
+//! Mudanças no `hosts.toml` (ver [`crate::hosts`]) também disparam o aviso.
 //!
 //! Os arquivos ficam na pasta de configuração do usuário:
 //! - Windows: `%APPDATA%\HydraShell`
@@ -277,7 +278,7 @@ pub fn watch(app: AppHandle) {
         let relevant = |event: &notify::Event| {
             event.paths.iter().any(|p| {
                 let name = file_name(p);
-                name == CONFIG_FILE || name == SHORTCUTS_FILE
+                name == CONFIG_FILE || name == SHORTCUTS_FILE || name == crate::hosts::HOSTS_FILE
             })
         };
         while let Ok(result) = rx.recv() {

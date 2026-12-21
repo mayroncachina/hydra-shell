@@ -2,6 +2,7 @@
 
 mod bench;
 mod config;
+mod hosts;
 mod pty;
 mod shells;
 mod ssh;
@@ -24,6 +25,9 @@ pub fn run() {
             bench::app_stats,
             bench::bench_finish,
             config::get_settings,
+            hosts::list_hosts,
+            hosts::save_host,
+            hosts::delete_host,
             pty::list_shells,
             pty::open_session,
             pty::open_ssh_session,
