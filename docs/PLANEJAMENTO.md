@@ -236,12 +236,12 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 Cada aba, host e perfil mostra o ícone do sistema operacional detectado.
 Ver detalhes na seção 6b.
 
-- [ ] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux)
+- [x] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux). Uma opção por distro do WSL no menu
 - [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`)
 - [x] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
 - [x] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar (só nas conexões do `hosts.toml`)
-- [ ] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
-- [ ] Usuário pode trocar o ícone manualmente
+- [x] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
+- [x] Usuário pode trocar o ícone manualmente (campo Ícone na conexão)
 - [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
 
 ### Atalhos de teclado (pedido do usuário)
@@ -290,15 +290,17 @@ Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar í
 
 🖼️ Telas: [Containers › Logs](TELAS.md#containers) · [Containers › Shell](TELAS.md#containersshell) · [Containers › Estatísticas](TELAS.md#containersstats) · [Containers › Inspecionar](TELAS.md#containersinspect) · [Containers › Arquivos](TELAS.md#containersfiles) · [Docker › Imagens, volumes e redes](TELAS.md#dockerrecursos) · [Docker Compose](TELAS.md#dockercompose) · [Kubernetes](TELAS.md#kubernetes)
 Tela própria "Containers" + seção recolhível **Containers** na barra lateral.
-- [ ] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
-- [ ] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
-- [ ] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória
-- [ ] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
+
+> **Feito em 21/12/2026:** usa o comando `docker` (ou `podman`) em vez da API pelo `bollard`. No servidor, ele roda num canal separado da conexão SSH já aberta na aba, sem encaminhar o socket. Os logs abrem numa aba com `docker logs -f`, e a busca é a do terminal. A seção na barra lateral fica para quando existir a barra lateral.
+- [x] **Contextos:** Docker local (Docker Desktop / Engine) e **Docker remoto via SSH** (usa a conexão SSH já aberta, sem expor a porta do Docker)
+- [x] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
+- [x] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória
+- [x] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
 - [ ] **Logs** ao vivo com "acompanhar" e busca
-- [ ] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador
+- [x] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador
 - [ ] Visões: Logs · Shell · Estatísticas · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (copiar de/para o container)
-- [ ] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura
-- [ ] Atalho sugerido: `Mod+D` abre a tela de containers
+- [x] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura
+- [x] Atalho `Mod+D` abre a tela de containers
 
 ### Fase 3 — Produtividade
 
