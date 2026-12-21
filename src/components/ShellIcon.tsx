@@ -4,6 +4,7 @@
 import {
   siAlmalinux,
   siAlpinelinux,
+  siDocker,
   siArchlinux,
   siCentos,
   siDebian,
@@ -50,6 +51,7 @@ const simple: Record<string, [SimpleIcon, string?]> = {
   freebsd: [siFreebsd, "#E04A44"],
   openbsd: [siOpenbsd],
   linux: [siLinux],
+  docker: [siDocker],
 };
 
 export function ShellIcon({ icon }: { icon: string }) {

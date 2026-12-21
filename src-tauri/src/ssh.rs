@@ -11,15 +11,16 @@
 //! Senhas e chaves ficam só aqui no Rust e no cofre do sistema. Nada disso
 //! vai para a interface nem para os logs.
 
+use russh::client::Msg;
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
-use russh::{ChannelMsg, Disconnect};
+use russh::{Channel, ChannelMsg, Disconnect};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
-use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::{Mutex, oneshot};
 
 /// Nome do serviço no cofre do sistema.
 const KEYRING_SERVICE: &str = "Hydra Shell";
@@ -48,6 +49,10 @@ pub struct SshTarget {
     /// Servidor por onde passar antes (ProxyJump). Pode ter o seu próprio salto.
     #[serde(default)]
     pub jump: Option<Box<SshTarget>>,
+    /// Roda este comando (com terminal) no lugar do shell. Não vem da interface:
+    /// quem preenche é o núcleo (ex.: shell e logs de um container).
+    #[serde(skip)]
+    pub command: Option<String>,
 }
 
 impl SshTarget {
@@ -77,12 +82,26 @@ pub enum Cmd {
     Input(Vec<u8>),
     Resize(u16, u16),
     Close,
+    /// Roda um comando num canal separado da mesma conexão (não aparece no terminal).
+    Exec(String, oneshot::Sender<Result<ExecOutput, String>>),
 }
+
+/// Resultado de [`Cmd::Exec`].
+#[derive(Debug, Clone, Default)]
+pub struct ExecOutput {
+    pub code: Option<u32>,
+    pub stdout: String,
+    pub stderr: String,
+}
+
+const NOT_CONNECTED: &str = "A conexão SSH desta aba não está pronta.";
 
 /// Lado da sessão guardado junto das sessões locais.
 pub struct SshHandle {
     pub tx: UnboundedSender<Cmd>,
     pub label: String,
+    /// Para abrir outra sessão no mesmo servidor (shell e logs de container).
+    pub target: SshTarget,
 }
 
 /// Opções que os testes trocam; o app usa as padrão.
@@ -124,6 +143,9 @@ impl Term {
             let rx = self.rx.as_mut()?;
             match rx.recv().await? {
                 Cmd::Close => return None,
+                Cmd::Exec(_, reply) => {
+                    let _ = reply.send(Err(NOT_CONNECTED.into()));
+                }
                 Cmd::Resize(cols, rows) => {
                     self.cols = cols;
                     self.rows = rows;
@@ -193,6 +215,9 @@ impl Term {
                 _ = &mut sleep => return true,
                 cmd = rx.recv() => match cmd {
                     None | Some(Cmd::Close) => return false,
+                    Some(Cmd::Exec(_, reply)) => {
+                        let _ = reply.send(Err(NOT_CONNECTED.into()));
+                    }
                     Some(Cmd::Resize(cols, rows)) => {
                         self.cols = cols;
                         self.rows = rows;
@@ -741,6 +766,8 @@ pub struct RemoteInfo {
     /// "ubuntu", "debian", "alpine", "macos", "windows", "freebsd", "linux"…
     pub os: String,
     pub os_version: String,
+    /// Tem `docker` (ou `podman`) no PATH do servidor.
+    pub docker: bool,
 }
 
 /// Lê a saída de `uname -s; cat /etc/os-release` (ou do `ver` do Windows).
@@ -756,6 +783,7 @@ pub fn parse_remote_info(output: &str) -> Option<RemoteInfo> {
         return Some(RemoteInfo {
             os: "windows".into(),
             os_version: version,
+            docker: false,
         });
     }
     let field = |key: &str| {
@@ -777,6 +805,7 @@ pub fn parse_remote_info(output: &str) -> Option<RemoteInfo> {
     Some(RemoteInfo {
         os,
         os_version: field("VERSION_ID").unwrap_or_default(),
+        docker: false,
     })
 }
 
@@ -800,10 +829,39 @@ async fn exec_output(handle: &Handle<Client>, command: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&out).into_owned())
 }
 
+/// Roda `command` no canal e junta a saída (até 8 MiB), com o código de saída.
+async fn collect_exec(mut channel: Channel<Msg>, command: &str) -> Result<ExecOutput, String> {
+    const LIMIT: usize = 8 * 1024 * 1024;
+    channel
+        .exec(true, command)
+        .await
+        .map_err(|e| format!("O servidor recusou o comando: {e}"))?;
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut code = None;
+    while let Some(msg) = channel.wait().await {
+        match msg {
+            ChannelMsg::Data { data } if out.len() < LIMIT => out.extend_from_slice(&data),
+            ChannelMsg::ExtendedData { data, .. } if err.len() < LIMIT => {
+                err.extend_from_slice(&data)
+            }
+            ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
+            ChannelMsg::Close => break,
+            _ => {}
+        }
+    }
+    Ok(ExecOutput {
+        code,
+        stdout: String::from_utf8_lossy(&out).into_owned(),
+        stderr: String::from_utf8_lossy(&err).into_owned(),
+    })
+}
+
 async fn detect_os(handle: &Handle<Client>) -> Option<RemoteInfo> {
     let unix = exec_output(handle, "uname -s; cat /etc/os-release 2>/dev/null").await;
     if let Some(info) = unix.as_deref().and_then(parse_remote_info) {
-        return Some(info);
+        let docker = exec_output(handle, "command -v docker || command -v podman").await;
+        let docker = docker.is_some_and(|path| path.trim().starts_with('/'));
+        return Some(RemoteInfo { docker, ..info });
     }
     // OpenSSH no Windows: não tem uname.
     let windows = exec_output(handle, "cmd /c ver").await?;
@@ -896,7 +954,13 @@ async fn session(
         .request_pty(false, "xterm-256color", cols.into(), rows.into(), 0, 0, &[])
         .await
         .map_err(Fail::lost)?;
-    channel.request_shell(true).await.map_err(Fail::lost)?;
+    match &target.command {
+        Some(command) => channel
+            .exec(true, command.as_str())
+            .await
+            .map_err(Fail::lost)?,
+        None => channel.request_shell(true).await.map_err(Fail::lost)?,
+    }
     on_event(SshEvent::State("conectado"));
 
     // Sistema do servidor, em paralelo, sem atrasar o shell.
@@ -938,6 +1002,18 @@ async fn session(
                     term.rows = rows;
                     let _ = channel.window_change(cols.into(), rows.into(), 0, 0).await;
                 }
+                Some(Cmd::Exec(command, reply)) => {
+                    match handle.channel_open_session().await {
+                        Ok(ch) => {
+                            tokio::spawn(async move {
+                                let _ = reply.send(collect_exec(ch, &command).await);
+                            });
+                        }
+                        Err(e) => {
+                            let _ = reply.send(Err(format!("O servidor não abriu o canal: {e}")));
+                        }
+                    }
+                }
                 Some(Cmd::Close) | None => break Ended::Closed,
             },
         }
@@ -963,7 +1039,8 @@ mod tests {
             parse_remote_info(ubuntu),
             Some(RemoteInfo {
                 os: "ubuntu".into(),
-                os_version: "24.04".into()
+                os_version: "24.04".into(),
+                docker: false,
             })
         );
         assert_eq!(parse_remote_info("Darwin\n").unwrap().os, "macos");
@@ -974,7 +1051,8 @@ mod tests {
             parse_remote_info(windows),
             Some(RemoteInfo {
                 os: "windows".into(),
-                os_version: "10.0.26100.1".into()
+                os_version: "10.0.26100.1".into(),
+                docker: false,
             })
         );
         assert_eq!(parse_remote_info("sh: uname: not found"), None);
@@ -1008,6 +1086,7 @@ mod live {
             user: Some("hydra".into()),
             identity_file,
             jump: None,
+            command: None,
         }
     }
 
@@ -1078,6 +1157,34 @@ mod live {
 
     #[tokio::test]
     #[ignore]
+    async fn ssh_live_exec_and_command() {
+        let known = temp_known_hosts("exec");
+        let mut run = Run::start(target(2222, Some(test_key())), known.clone());
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        let (reply, answer) = oneshot::channel();
+        run.tx
+            .send(Cmd::Exec("echo fora; echo erro >&2; exit 3".into(), reply))
+            .unwrap();
+        let output = answer.await.unwrap().unwrap();
+        assert_eq!(output.code, Some(3));
+        assert_eq!(output.stdout, "fora\n");
+        assert_eq!(output.stderr, "erro\n");
+        assert!(!run.text.contains("fora"), "o comando apareceu no terminal");
+        run.tx.send(Cmd::Close).unwrap();
+        run.task.await.unwrap();
+
+        // Comando no lugar do shell, com terminal.
+        let mut with_command = target(2222, Some(test_key()));
+        with_command.command = Some("tty; exit 5".into());
+        let mut run = Run::start(with_command, known);
+        run.wait_for("/dev/pts").await;
+        assert_eq!(run.task.await.unwrap(), 5);
+    }
+
+    #[tokio::test]
+    #[ignore]
     async fn ssh_live_key_shell_and_os() {
         let known = temp_known_hosts("key");
         let mut run = Run::start(target(2222, Some(test_key())), known.clone());
@@ -1095,6 +1202,7 @@ mod live {
             .clone()
             .expect("sistema não detectado");
         assert_eq!(info.os, "alpine");
+        assert!(!info.docker, "o servidor de teste não tem docker");
         assert!(info.os_version.starts_with("3.21"), "{info:?}");
         assert!(
             !run.text.contains("os-release"),

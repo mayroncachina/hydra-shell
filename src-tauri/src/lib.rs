@@ -2,6 +2,7 @@
 
 mod bench;
 mod config;
+mod docker;
 mod hosts;
 mod pty;
 mod shells;
@@ -25,6 +26,10 @@ pub fn run() {
             bench::app_stats,
             bench::bench_finish,
             config::get_settings,
+            docker::docker_list,
+            docker::docker_stats,
+            docker::docker_action,
+            docker::open_docker_session,
             hosts::list_hosts,
             hosts::save_host,
             hosts::delete_host,

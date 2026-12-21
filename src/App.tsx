@@ -9,6 +9,8 @@ import {
   listShells,
   onSettingsChanged,
   saveHost,
+  type Container,
+  type DockerSession,
   type Host,
   type Settings,
   type ShellProfile,
@@ -22,6 +24,7 @@ import { TerminalView, type TerminalAppearance } from "./components/TerminalView
 import { CloseTabDialog } from "./components/CloseTabDialog";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
+import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { compile, findAction, label } from "./shortcuts";
 import "./App.css";
 
@@ -47,6 +50,7 @@ export default function App() {
   const [hostErrors, setHostErrors] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
+  const [containersOpen, setContainersOpen] = useState(false);
   const sessions = useRef(new Map<string, TerminalSession>());
 
   const reloadHosts = useCallback(() => {
@@ -137,6 +141,25 @@ export default function App() {
     [reloadHosts],
   );
 
+  /** Abre o shell ou os logs de um container numa aba. */
+  const openContainer = useCallback((place: DockerPlace, container: Container, mode: "shell" | "logs") => {
+    setContainersOpen(false);
+    const name = container.service && container.project ? container.service : container.name;
+    const docker: DockerSession = { context: place.context, container: container.id, mode };
+    const where = place.context.kind === "ssh" ? ` @ ${place.label}` : "";
+    const tab: Tab = {
+      key: `tab-${++tabCounter}`,
+      shellId: "",
+      title: `${mode === "logs" ? "logs " : ""}${name}${where}`,
+      icon: "docker",
+      fixedIcon: true,
+      exited: false,
+      docker,
+    };
+    setTabs((t) => [...t, tab]);
+    setActiveKey(tab.key);
+  }, []);
+
   const removeTab = useCallback((key: string) => {
     setPendingClose((p) => (p?.key === key ? null : p));
     setTabs((current) => {
@@ -188,7 +211,7 @@ export default function App() {
   }, [shells, newTab]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const dialogOpen = quickOpen || editingHost !== null;
+  const dialogOpen = quickOpen || editingHost !== null || containersOpen;
   const state = useRef({ tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen });
   state.current = { tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen };
   useEffect(() => {
@@ -262,6 +285,9 @@ export default function App() {
         case "ssh.nova_conexao":
           setEditingHost(emptyHost());
           break;
+        case "docker.painel":
+          setContainersOpen(true);
+          break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
           return;
@@ -273,6 +299,21 @@ export default function App() {
   }, []);
 
   const shortcuts = settings?.shortcuts ?? {};
+  // Onde há Docker: este computador e as abas SSH conectadas.
+  const dockerPlaces: DockerPlace[] = [
+    { key: "local", label: "Este computador", icon: localIcon(), context: { kind: "local" }, host: "localhost" },
+    ...tabs
+      .filter((t) => t.ssh && !t.docker && !t.exited && t.status === "conectado" && sessions.current.has(t.key))
+      .map((t) => ({
+        key: t.key,
+        label: t.title,
+        icon: t.icon,
+        context: { kind: "ssh" as const, sessionId: sessions.current.get(t.key)!.id },
+        host: t.ssh!.host,
+        hasDocker: t.hasDocker,
+      })),
+  ];
+  const activeDockerPlace = dockerPlaces.some((p) => p.key === activeKey) ? activeKey! : "local";
   const closeLabel = label(shortcuts, "aba.fechar");
   const cancelClose = useCallback(() => {
     setPendingClose(null);
@@ -296,6 +337,8 @@ export default function App() {
         onEditHost={setEditingHost}
         onQuickConnect={() => setQuickOpen(true)}
         onNewHost={() => setEditingHost(emptyHost())}
+        containersHint={label(shortcuts, "docker.painel")}
+        onContainers={() => setContainersOpen(true)}
       />
       <main className="app__body">
         {tabs.map((tab) => (
@@ -303,6 +346,7 @@ export default function App() {
             <TerminalView
               shellId={tab.shellId}
               ssh={tab.ssh}
+              docker={tab.docker}
               active={tab.key === activeKey && !pendingClose && !dialogOpen}
               appearance={appearance}
               onSession={(session) => {
@@ -312,7 +356,7 @@ export default function App() {
               onTitle={(title) => updateTab(tab.key, { title: cleanTitle(title, tab.title) })}
               onState={(status) => updateTab(tab.key, { status, exited: false })}
               onInfo={(info) => {
-                if (!tab.fixedIcon) updateTab(tab.key, { icon: info.os });
+                updateTab(tab.key, tab.fixedIcon ? { hasDocker: info.docker } : { icon: info.os, hasDocker: info.docker });
                 // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
                 const host = hostsRef.current.find((h) => h.id === tab.hostId);
                 if (host?.source === "hydra" && (host.os !== info.os || host.osVersion !== info.osVersion)) {
@@ -382,6 +426,15 @@ export default function App() {
           }}
         />
       )}
+      {containersOpen && (
+        <ContainersPanel
+          places={dockerPlaces}
+          initialKey={activeDockerPlace}
+          shortcut={label(shortcuts, "docker.painel")}
+          onOpen={openContainer}
+          onClose={() => setContainersOpen(false)}
+        />
+      )}
       {editingHost && (
         <HostDialog
           initial={editingHost}
@@ -401,4 +454,12 @@ function cleanTitle(title: string, fallback: string): string {
   const t = title.trim();
   if (!t || /\.exe$/i.test(t)) return fallback;
   return t;
+}
+
+/** Ícone deste computador. */
+function localIcon(): string {
+  const ua = navigator.userAgent;
+  if (ua.includes("Windows")) return "windows";
+  if (ua.includes("Mac")) return "apple";
+  return "linux";
 }

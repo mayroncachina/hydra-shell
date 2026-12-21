@@ -83,27 +83,50 @@ pub fn open_session(
     // A saída vai em bytes pelo canal `on_data` (o xterm.js decodifica o UTF-8).
     // O fim da sessão vai pelo evento `session://{id}/exit`, que a interface
     // já está ouvindo antes de abrir.
-    if !valid_id(&id) {
-        return Err("Id de sessão inválido".into());
-    }
-    if sessions.map.lock().unwrap().contains_key(&id) {
-        return Err("Essa sessão já existe".into());
-    }
-
     let profiles = current_profiles(&settings);
     let shell_id = shell_id.filter(|s| !s.is_empty());
     let profile = match &shell_id {
         Some(id) => profiles.iter().find(|p| &p.id == id),
         None => profiles.first(),
     }
-    .ok_or_else(|| format!("Shell não encontrado: {}", shell_id.unwrap_or_default()))?;
+    .ok_or_else(|| format!("Shell não encontrado: {}", shell_id.unwrap_or_default()))?
+    .clone();
+    spawn_local(
+        app,
+        &sessions,
+        id,
+        &profile.program,
+        &profile.args,
+        &profile.name,
+        (cols, rows),
+        on_data,
+    )
+}
 
+/// Abre `program` num terminal novo e registra a sessão `id`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn spawn_local(
+    app: AppHandle,
+    sessions: &Sessions,
+    id: String,
+    program: &str,
+    args: &[String],
+    name: &str,
+    (cols, rows): (u16, u16),
+    on_data: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
+    if !valid_id(&id) {
+        return Err("Id de sessão inválido".into());
+    }
+    if sessions.map.lock().unwrap().contains_key(&id) {
+        return Err("Essa sessão já existe".into());
+    }
     let pair = native_pty_system()
         .openpty(size(cols, rows))
         .map_err(|e| format!("Não foi possível abrir o terminal: {e}"))?;
 
-    let mut cmd = CommandBuilder::new(&profile.program);
-    cmd.args(&profile.args);
+    let mut cmd = CommandBuilder::new(program);
+    cmd.args(args);
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env("TERM_PROGRAM", "HydraShell");
@@ -114,7 +137,7 @@ pub fn open_session(
     let mut child = pair
         .slave
         .spawn_command(cmd)
-        .map_err(|e| format!("Não foi possível iniciar {}: {e}", profile.name))?;
+        .map_err(|e| format!("Não foi possível iniciar {name}: {e}"))?;
     // O lado escravo precisa ser solto para o leitor receber o fim da sessão.
     drop(pair.slave);
 
@@ -206,6 +229,18 @@ pub fn open_ssh_session(
     rows: u16,
     on_data: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
+    spawn_ssh(app, &sessions, id, target, (cols, rows), on_data)
+}
+
+/// Conecta e registra a sessão SSH `id` (com `target.command`, roda o comando no lugar do shell).
+pub(crate) fn spawn_ssh(
+    app: AppHandle,
+    sessions: &Sessions,
+    id: String,
+    target: ssh::SshTarget,
+    (cols, rows): (u16, u16),
+    on_data: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
     if !valid_id(&id) {
         return Err("Id de sessão inválido".into());
     }
@@ -219,7 +254,12 @@ pub fn open_ssh_session(
             return Err("Essa sessão já existe".into());
         }
         let label = target.label();
-        map.insert(id.clone(), Session::Ssh(ssh::SshHandle { tx, label }));
+        let handle = ssh::SshHandle {
+            tx,
+            label,
+            target: target.clone(),
+        };
+        map.insert(id.clone(), Session::Ssh(handle));
     }
     let out = output_pump(on_data);
     let map = Arc::clone(&sessions.map);

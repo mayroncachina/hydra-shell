@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { ConnectionState, Host, ShellProfile, SshTarget } from "../core";
+import type { ConnectionState, DockerSession, Host, ShellProfile, SshTarget } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./TabBar.css";
 
@@ -18,6 +18,10 @@ export interface Tab {
   status?: ConnectionState;
   /** Ícone escolhido à mão: a detecção do sistema não troca. */
   fixedIcon?: boolean;
+  /** Shell ou logs de um container. */
+  docker?: DockerSession;
+  /** SSH: o servidor tem docker (descoberto ao conectar). */
+  hasDocker?: boolean;
 }
 
 interface Props {
@@ -28,6 +32,7 @@ interface Props {
   newTabHint: string;
   quickConnectHint: string;
   newHostHint: string;
+  containersHint: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
   onNew: (shellId?: string) => void;
@@ -35,6 +40,7 @@ interface Props {
   onEditHost: (host: Host) => void;
   onQuickConnect: () => void;
   onNewHost: () => void;
+  onContainers: () => void;
 }
 
 const STATUS_LABEL: Record<ConnectionState, string> = {
@@ -51,6 +57,7 @@ export function TabBar({
   newTabHint,
   quickConnectHint,
   newHostHint,
+  containersHint,
   onSelect,
   onClose,
   onNew,
@@ -58,6 +65,7 @@ export function TabBar({
   onEditHost,
   onQuickConnect,
   onNewHost,
+  onContainers,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -191,6 +199,19 @@ export function TabBar({
             >
               Nova conexão…
               {newHostHint && <span className="tabbar__menu-kbd">{newHostHint}</span>}
+            </button>
+            <div className="tabbar__menu-sep" />
+            <button
+              role="menuitem"
+              className="tabbar__menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onContainers();
+              }}
+            >
+              <ShellIcon icon="docker" />
+              Containers…
+              {containersHint && <span className="tabbar__menu-kbd">{containersHint}</span>}
             </button>
           </div>
         )}

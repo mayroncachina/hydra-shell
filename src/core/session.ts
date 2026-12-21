@@ -2,6 +2,7 @@
 // Sessões de terminal (locais e SSH). Única porta de entrada da interface para elas.
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { DockerSession } from "./docker";
 import type { SshTarget } from "./hosts";
 
 export interface ShellProfile {
@@ -17,6 +18,8 @@ export interface OpenSessionOptions {
   shellId?: string;
   /** Com isto, abre uma sessão SSH em vez de um shell local. */
   ssh?: SshTarget;
+  /** Com isto, abre o shell ou os logs de um container. */
+  docker?: DockerSession;
   cols: number;
   rows: number;
   /** Bytes da saída do shell; o xterm.js decodifica o UTF-8. */
@@ -34,6 +37,8 @@ export interface RemoteInfo {
   /** "ubuntu", "debian", "alpine", "macos", "windows", "freebsd", "linux"… */
   os: string;
   osVersion: string;
+  /** Tem docker (ou podman) no servidor. */
+  docker: boolean;
 }
 
 export interface TerminalSession {
@@ -85,7 +90,10 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
 
   try {
     const size = { cols: opts.cols, rows: opts.rows };
-    if (opts.ssh) {
+    if (opts.docker) {
+      const { context, container, mode } = opts.docker;
+      await invoke("open_docker_session", { id, context, container, mode, ...size, onData: channel });
+    } else if (opts.ssh) {
       await invoke("open_ssh_session", { id, target: opts.ssh, ...size, onData: channel });
     } else {
       await invoke("open_session", { id, shellId: opts.shellId || null, ...size, onData: channel });
