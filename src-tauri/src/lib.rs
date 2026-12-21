@@ -4,6 +4,7 @@ mod bench;
 mod config;
 mod pty;
 mod shells;
+mod ssh;
 
 use std::sync::Mutex;
 
@@ -25,6 +26,7 @@ pub fn run() {
             config::get_settings,
             pty::list_shells,
             pty::open_session,
+            pty::open_ssh_session,
             pty::write_session,
             pty::resize_session,
             pty::session_busy,

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Sessões de terminal locais com `portable-pty` (ConPTY no Windows).
+//! Sessões de terminal: locais com `portable-pty` (ConPTY no Windows) e SSH (ver [`ssh`]).
 //!
-//! Comandos: `open_session`, `write_session`, `resize_session`, `close_session`.
+//! Comandos: `open_session`, `open_ssh_session`, `write_session`, `resize_session`, `close_session`.
 //! Saída: bytes pelo canal passado em `open_session`. Fim: evento `session://{id}/exit`.
 
 use crate::config::SettingsState;
-use crate::shells;
+use crate::{shells, ssh};
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -17,7 +17,7 @@ use tauri::{AppHandle, Emitter, State};
 /// Maior lote de saída enviado de uma vez para a tela.
 const MAX_BATCH: usize = 1024 * 1024;
 
-struct Session {
+pub(crate) struct Local {
     master: Box<dyn MasterPty + Send>,
     writer: Box<dyn Write + Send>,
     killer: Box<dyn ChildKiller + Send + Sync>,
@@ -25,10 +25,15 @@ struct Session {
     pid: Option<u32>,
 }
 
-/// Sessões abertas, pelo id que a interface escolheu.
+pub(crate) enum Session {
+    Local(Local),
+    Ssh(ssh::SshHandle),
+}
+
+/// Sessões abertas (locais e SSH), pelo id que a interface escolheu.
 #[derive(Default)]
 pub struct Sessions {
-    map: Arc<Mutex<HashMap<String, Session>>>,
+    pub(crate) map: Arc<Mutex<HashMap<String, Session>>>,
 }
 
 /// O id vira parte do nome do evento, então só aceita letras, números e `-`.
@@ -118,16 +123,16 @@ pub fn open_session(
 
     sessions.map.lock().unwrap().insert(
         id.clone(),
-        Session {
+        Session::Local(Local {
             master: pair.master,
             writer,
             killer,
             pid,
-        },
+        }),
     );
 
     // Leitura da saída do shell: uma thread só lê, outra junta e envia.
-    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    let tx = output_pump(on_data);
     std::thread::spawn(move || {
         let mut buf = vec![0u8; 64 * 1024];
         loop {
@@ -141,10 +146,36 @@ pub fn open_session(
             }
         }
     });
+
+    // Espera o processo terminar, avisa a interface e libera o terminal.
+    let map = Arc::clone(&sessions.map);
     std::thread::spawn(move || {
-        // Envia assim que chega (eco de tecla sem atraso). Se a tela demora a
-        // receber, o que chegou nesse meio tempo vai junto no próximo envio:
-        // menos mensagens quando sai muito texto, sem esperar de propósito.
+        let code = child.wait().ok().map(|s| s.exit_code());
+        finish(&app, &map, &id, code);
+    });
+
+    Ok(())
+}
+
+/// Tira a sessão da lista e avisa a interface que ela terminou.
+pub(crate) fn finish(
+    app: &AppHandle,
+    map: &Mutex<HashMap<String, Session>>,
+    id: &str,
+    code: Option<u32>,
+) {
+    map.lock().unwrap().remove(id);
+    let _ = app.emit(&format!("session://{id}/exit"), ExitPayload { code });
+}
+
+/// Envia para a tela o que a sessão escreve. Devolve onde escrever.
+///
+/// Envia assim que chega (eco de tecla sem atraso). Se a tela demora a
+/// receber, o que chegou nesse meio tempo vai junto no próximo envio:
+/// menos mensagens quando sai muito texto, sem esperar de propósito.
+pub(crate) fn output_pump(on_data: Channel<InvokeResponseBody>) -> mpsc::Sender<Vec<u8>> {
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
+    std::thread::spawn(move || {
         while let Ok(first) = rx.recv() {
             let mut batch = first;
             while batch.len() < MAX_BATCH {
@@ -158,15 +189,42 @@ pub fn open_session(
             }
         }
     });
+    tx
+}
 
-    // Espera o processo terminar, avisa a interface e libera o terminal.
+#[tauri::command]
+// Os argumentos são os do comando do Tauri (estado injetado + o que a interface manda).
+#[allow(clippy::too_many_arguments)]
+pub fn open_ssh_session(
+    app: AppHandle,
+    sessions: State<'_, Sessions>,
+    id: String,
+    target: ssh::SshTarget,
+    cols: u16,
+    rows: u16,
+    on_data: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
+    if !valid_id(&id) {
+        return Err("Id de sessão inválido".into());
+    }
+    if target.host.trim().is_empty() {
+        return Err("Falta o endereço do servidor".into());
+    }
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    {
+        let mut map = sessions.map.lock().unwrap();
+        if map.contains_key(&id) {
+            return Err("Essa sessão já existe".into());
+        }
+        let label = target.label();
+        map.insert(id.clone(), Session::Ssh(ssh::SshHandle { tx, label }));
+    }
+    let out = output_pump(on_data);
     let map = Arc::clone(&sessions.map);
-    std::thread::spawn(move || {
-        let code = child.wait().ok().map(|s| s.exit_code());
-        map.lock().unwrap().remove(&id);
-        let _ = app.emit(&format!("session://{id}/exit"), ExitPayload { code });
+    tauri::async_runtime::spawn(async move {
+        let code = ssh::run(target, out, rx, cols, rows, ssh::Options::default()).await;
+        finish(&app, &map, &id, Some(code));
     });
-
     Ok(())
 }
 
@@ -177,12 +235,17 @@ pub fn write_session(
     data: String,
 ) -> Result<(), String> {
     let mut map = sessions.map.lock().unwrap();
-    let session = map.get_mut(&id).ok_or("Sessão encerrada")?;
-    session
-        .writer
-        .write_all(data.as_bytes())
-        .and_then(|_| session.writer.flush())
-        .map_err(|e| e.to_string())
+    match map.get_mut(&id).ok_or("Sessão encerrada")? {
+        Session::Local(local) => local
+            .writer
+            .write_all(data.as_bytes())
+            .and_then(|_| local.writer.flush())
+            .map_err(|e| e.to_string()),
+        Session::Ssh(remote) => remote
+            .tx
+            .send(ssh::Cmd::Input(data.into_bytes()))
+            .map_err(|_| "Sessão encerrada".into()),
+    }
 }
 
 #[tauri::command]
@@ -193,21 +256,29 @@ pub fn resize_session(
     rows: u16,
 ) -> Result<(), String> {
     let map = sessions.map.lock().unwrap();
-    let session = map.get(&id).ok_or("Sessão encerrada")?;
-    session
-        .master
-        .resize(size(cols, rows))
-        .map_err(|e| e.to_string())
+    match map.get(&id).ok_or("Sessão encerrada")? {
+        Session::Local(local) => local
+            .master
+            .resize(size(cols, rows))
+            .map_err(|e| e.to_string()),
+        Session::Ssh(remote) => remote
+            .tx
+            .send(ssh::Cmd::Resize(cols.max(1), rows.max(1)))
+            .map_err(|_| "Sessão encerrada".into()),
+    }
 }
 
-/// Programas rodando dentro do shell da sessão (nomes, sem o `.exe`).
-/// Lista vazia quando o shell está parado no prompt.
+/// O que se perde ao fechar a aba: programas rodando dentro do shell local
+/// (nomes, sem o `.exe`) ou a conexão SSH aberta.
+/// Lista vazia quando o shell local está parado no prompt.
 #[tauri::command]
 pub fn session_busy(sessions: State<'_, Sessions>, id: String) -> Vec<String> {
-    let Some(pid) = sessions.map.lock().unwrap().get(&id).and_then(|s| s.pid) else {
-        return Vec::new();
+    let pid = match sessions.map.lock().unwrap().get(&id) {
+        Some(Session::Local(local)) => local.pid,
+        Some(Session::Ssh(remote)) => return vec![format!("ssh {}", remote.label)],
+        None => None,
     };
-    running_children(pid)
+    pid.map(running_children).unwrap_or_default()
 }
 
 /// Processos filhos de `pid`, menos os auxiliares do próprio console.
@@ -240,8 +311,14 @@ fn running_children(pid: u32) -> Vec<String> {
 
 #[tauri::command]
 pub fn close_session(sessions: State<'_, Sessions>, id: String) {
-    if let Some(mut session) = sessions.map.lock().unwrap().remove(&id) {
-        let _ = session.killer.kill();
+    match sessions.map.lock().unwrap().remove(&id) {
+        Some(Session::Local(mut local)) => {
+            let _ = local.killer.kill();
+        }
+        Some(Session::Ssh(remote)) => {
+            let _ = remote.tx.send(ssh::Cmd::Close);
+        }
+        None => {}
     }
 }
 
