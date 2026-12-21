@@ -444,6 +444,110 @@ export function toPowerShell(req: HttpRequest): string {
   return lines.join("\n");
 }
 
+const json = (s: string) => JSON.stringify(s);
+
+/** O corpo como objeto JSON, se for JSON válido (para gerar código mais legível). */
+function parsedJson(req: HttpRequest): unknown {
+  if (req.body.kind !== "json") return undefined;
+  try {
+    return JSON.parse(req.body.text);
+  } catch {
+    return undefined;
+  }
+}
+
+function basicValue(req: HttpRequest): string | null {
+  return req.auth.kind === "basic" ? `${req.auth.user}:${req.auth.password}` : null;
+}
+
+export function toFetch(req: HttpRequest): string {
+  const headers = finalHeaders(req).map((h) => `    ${json(h.name)}: ${json(h.value)},`);
+  const basic = basicValue(req);
+  if (basic) headers.push(`    "Authorization": "Basic " + btoa(${json(basic)}),`);
+  const opts = [`  method: ${json(req.method)},`];
+  if (headers.length) opts.push(`  headers: {\n${headers.join("\n")}\n  },`);
+  const parsed = parsedJson(req);
+  const body = bodyText(req.body);
+  if (parsed !== undefined) opts.push(`  body: JSON.stringify(${JSON.stringify(parsed, null, 2).replace(/\n/g, "\n  ")}),`);
+  else if (body) opts.push(`  body: ${json(body)},`);
+  return [
+    `const response = await fetch(${json(finalUrl(req))}, {`,
+    ...opts,
+    `});`,
+    `console.log(response.status, await response.text());`,
+  ].join("\n");
+}
+
+const pyStr = (s: string) => json(s);
+
+function pyValue(v: unknown, indent = ""): string {
+  if (v === null) return "None";
+  if (v === true) return "True";
+  if (v === false) return "False";
+  if (typeof v === "number") return String(v);
+  if (typeof v === "string") return pyStr(v);
+  const next = indent + "    ";
+  if (Array.isArray(v)) return v.length ? `[\n${v.map((x) => next + pyValue(x, next)).join(",\n")},\n${indent}]` : "[]";
+  const entries = Object.entries(v as Record<string, unknown>);
+  return entries.length ? `{\n${entries.map(([k, x]) => `${next}${pyStr(k)}: ${pyValue(x, next)}`).join(",\n")},\n${indent}}` : "{}";
+}
+
+export function toPython(req: HttpRequest): string {
+  const lines = ["import requests", ""];
+  const headers = finalHeaders(req).filter((h) => !(parsedJson(req) !== undefined && h.name.toLowerCase() === "content-type"));
+  const args = [pyStr(req.method), pyStr(finalUrl(req))];
+  if (headers.length) {
+    lines.push(`headers = {\n${headers.map((h) => `    ${pyStr(h.name)}: ${pyStr(h.value)},`).join("\n")}\n}`);
+    args.push("headers=headers");
+  }
+  if (req.auth.kind === "basic") args.push(`auth=(${pyStr(req.auth.user)}, ${pyStr(req.auth.password)})`);
+  const parsed = parsedJson(req);
+  if (parsed !== undefined) {
+    lines.push(`payload = ${pyValue(parsed)}`);
+    args.push("json=payload");
+  } else if (req.body.kind === "form") {
+    lines.push(`data = {\n${req.body.fields.filter((f) => f.enabled && f.name).map((f) => `    ${pyStr(f.name)}: ${pyStr(f.value)},`).join("\n")}\n}`);
+    args.push("data=data");
+  } else {
+    const body = bodyText(req.body);
+    if (body) {
+      lines.push(`data = ${pyStr(body)}`);
+      args.push("data=data.encode()");
+    }
+  }
+  if (lines.length > 2) lines.push("");
+  lines.push(`response = requests.request(${args.join(", ")})`);
+  lines.push("print(response.status_code, response.text)");
+  return lines.join("\n");
+}
+
+export function toHttpie(req: HttpRequest): string {
+  const parts = ["http"];
+  if (req.auth.kind === "basic") parts.push("-a", quoteSh(`${req.auth.user}:${req.auth.password}`));
+  const body = bodyText(req.body);
+  if (req.body.kind === "form") parts.push("--form");
+  parts.push(req.method, quoteSh(finalUrl(req)));
+  for (const h of finalHeaders(req)) {
+    if (req.body.kind === "form" && h.name.toLowerCase() === "content-type") continue;
+    parts.push(quoteSh(`${h.name}:${h.value}`));
+  }
+  if (req.body.kind === "form") {
+    for (const f of req.body.fields.filter((x) => x.enabled && x.name)) parts.push(quoteSh(`${f.name}=${f.value}`));
+    return parts.join(" ");
+  }
+  if (body) return `printf '%s' ${quoteSh(body)} | ${parts.join(" ")}`;
+  return parts.join(" ");
+}
+
+/** Linguagens de "Gerar código", na ordem da tela. */
+export const CODE_LANGS = [
+  { id: "curl", label: "curl", make: toCurl },
+  { id: "fetch", label: "JavaScript (fetch)", make: toFetch },
+  { id: "python", label: "Python (requests)", make: toPython },
+  { id: "httpie", label: "HTTPie", make: toHttpie },
+  { id: "powershell", label: "PowerShell", make: toPowerShell },
+] as const;
+
 // ── Variáveis e segredos na importação ─────────────────────────────────────
 
 const looksLikeVariable = (s: string) => /^\s*\{\{[^{}]+\}\}\s*$/.test(s);

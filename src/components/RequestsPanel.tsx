@@ -22,8 +22,8 @@ import {
   newId,
   parseHttpFile,
   serializeHttpFile,
+  CODE_LANGS,
   toCurl,
-  toPowerShell,
   type Imported,
   type RequestItem,
 } from "../http/formats";
@@ -71,6 +71,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const [resTab, setResTab] = useState<ResTab>("corpo");
   const [results, setResults] = useState<Record<string, Result>>({});
   const [importing, setImporting] = useState(false);
+  const [coding, setCoding] = useState(false);
   const [managing, setManaging] = useState(false);
   const [confirmProd, setConfirmProd] = useState<RequestItem | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
@@ -229,7 +230,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (importing || managing) return;
+    if (importing || managing || coding) return;
     const mod = e.ctrlKey || e.metaKey;
     if (e.key === "Escape") {
       e.preventDefault();
@@ -452,8 +453,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
                   <button className="row-btn" onClick={() => copy(curlFor(item), "curl")}>
                     Copiar como curl
                   </button>
-                  <button className="row-btn" onClick={() => copy(toPowerShell(fillRequest(item, scope)), "PowerShell")}>
-                    Copiar como PowerShell
+                  <button className="row-btn" onClick={() => setCoding(true)} title="curl, JavaScript, Python, HTTPie ou PowerShell">
+                    Gerar código…
                   </button>
                   <button
                     className="row-btn"
@@ -515,6 +516,15 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
               </div>
             </div>
           </div>
+        )}
+        {coding && item && (
+          <CodeDialog
+            request={item}
+            filled={fillRequest(item, scope)}
+            hasSecret={hasSecret(item)}
+            onCopy={(text, what) => copy(text, what)}
+            onClose={() => setCoding(false)}
+          />
         )}
         {importing && (
           <ImportDialog
@@ -941,6 +951,57 @@ function ProdConfirm(props: { env: string; request: RequestItem; onCancel: () =>
 }
 
 // ── Importar ───────────────────────────────────────────────────────────────
+
+function CodeDialog(props: {
+  request: RequestItem;
+  /** A requisição com as variáveis trocadas (segredos continuam como {{nome}}). */
+  filled: RequestItem | ReturnType<typeof fillRequest>;
+  hasSecret: boolean;
+  onCopy: (text: string, what: string) => void;
+  onClose: () => void;
+}) {
+  const [lang, setLang] = useState<(typeof CODE_LANGS)[number]["id"]>("curl");
+  const [withValues, setWithValues] = useState(true);
+  const current = CODE_LANGS.find((l) => l.id === lang) ?? CODE_LANGS[0];
+  const code = current.make(withValues ? props.filled : props.request);
+  return (
+    <div className="req__overlay" onMouseDown={props.onClose}>
+      <div
+        className="req__confirm req-code"
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") props.onClose();
+        }}
+      >
+        <h3>Gerar código</h3>
+        <div className="req-code__langs" role="tablist">
+          {CODE_LANGS.map((l) => (
+            <button key={l.id} role="tab" aria-selected={l.id === lang} className={`hchip${l.id === lang ? " is-on" : ""}`} onClick={() => setLang(l.id)}>
+              {l.label}
+            </button>
+          ))}
+        </div>
+        <label className="req-code__opt">
+          <input type="checkbox" checked={withValues} onChange={(e) => setWithValues(e.target.checked)} />
+          Trocar as variáveis pelos valores do ambiente
+        </label>
+        <pre className="req-code__out">{code}</pre>
+        {props.hasSecret && (
+          <p className="req__warn">Os segredos ficam de fora: aparecem como {"{{nome}}"}. Troque antes de rodar.</p>
+        )}
+        <div className="req__confirm-actions">
+          <button className="row-btn" onClick={props.onClose}>
+            Fechar
+          </button>
+          <button autoFocus className="row-btn row-btn--danger" onClick={() => props.onCopy(code, current.label)}>
+            Copiar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function ImportDialog(props: {
   envs: Environment[];

@@ -345,12 +345,12 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
 - [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — **feito em parte:** confirmação, destaque e só leitura; falta a rota padrão
 - [x] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
-- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir
+- [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir — **feito em parte:** nova requisição, salvar (Ctrl+S), marca de não salva, renomear (F2), duplicar (Ctrl+D), copiar como curl, gerar código e excluir; faltam nova pasta, mover e rascunho ao fechar
 - [ ] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
 - [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo
 - [ ] **Histórico de requisições:** guarda as últimas 500 por coleção, filtros (erros, produção), reenviar; marcar duas e **comparar respostas** lado a lado (ex.: staging × produção)
 - [ ] **Salvar valor da resposta em variável:** clicar num valor do JSON, escolher nome e onde guardar; opção "atualizar sempre que esta requisição rodar" (ex.: `token` do Entrar) e "é segredo" (vai pro cofre)
-- [ ] **Gerar código:** curl, JavaScript (fetch), Python (requests), HTTPie e PowerShell; trocar variáveis pelos valores; segredos ficam de fora por padrão
+- [x] **Gerar código:** curl, JavaScript (fetch), Python (requests), HTTPie e PowerShell; trocar variáveis pelos valores; segredos ficam de fora por padrão — feito em 21/12: os segredos ficam como {{nome}}, porque o valor nunca chega à tela
 - [ ] **Configurações › Requisições HTTP:** tempo limite, redirecionamentos, cookies por ambiente, User-Agent, tamanho máximo, verificação TLS com exceções por host, certificado de cliente (mTLS), proxy, tamanho do histórico
 - [ ] **Enviando:** progresso (DNS, conexão, TLS, esperando), barra do tempo limite e Cancelar (Esc)
 - [ ] **Erros com diagnóstico:** tempo esgotado, endereço não encontrado (com sugestão de correção), certificado não confiável, conexão recusada (oferece túnel ou SSH), resposta grande demais, variável sem valor (não envia), SSH caiu no envio

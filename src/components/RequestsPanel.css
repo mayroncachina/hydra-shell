@@ -976,3 +976,40 @@ input[type="checkbox"] {
   color: var(--text-muted);
   font-size: 11px;
 }
+
+/* Gerar código */
+.req-code {
+  width: min(760px, 92vw);
+}
+
+.req-code__langs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+.req-code__opt {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.req-code__out {
+  max-height: 46vh;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--terminal-bg, #0b0708);
+  color: var(--text-body);
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  user-select: text;
+}
