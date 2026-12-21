@@ -5,6 +5,7 @@ mod config;
 mod docker;
 mod history;
 mod hosts;
+mod plugins;
 mod pty;
 mod requests;
 mod search;
@@ -62,6 +63,9 @@ pub fn run() {
             requests::req_save_environment,
             requests::req_delete_environment,
             requests::req_reveal_secret,
+            plugins::plugins_list,
+            plugins::plugins_set,
+            plugins::plugins_open_folder,
             requests::req_save_draft,
             requests::req_load_draft,
             requests::http_send,

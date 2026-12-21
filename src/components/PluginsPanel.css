@@ -1,0 +1,163 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Configurações › Plugins (usa .dialog, .row-btn e .req__confirm). */
+.plugins {
+  position: relative;
+  width: min(820px, 94vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.plugins__head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: flex-start;
+  padding: 18px 20px 12px;
+}
+
+.plugins__head h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.plugins__head p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.plugins__actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.plugins__list {
+  overflow: auto;
+  padding: 0 20px 18px;
+}
+
+.plugins__count {
+  margin: 6px 0 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.plugin {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.plugin__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--brand-red);
+}
+
+.plugin__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.plugin__title b {
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 13px;
+}
+
+.plugin__title span {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.plugin__desc {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.plugin--broken .plugin__desc {
+  color: var(--status-error, #ff5555);
+}
+
+.plugin__perms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.plugin__perm {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.plugin__perm--ask {
+  border-color: var(--status-warn, #e8a33d);
+  color: var(--status-warn, #e8a33d);
+}
+
+.plugins__hint {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.plugins__empty {
+  padding: 20px 0;
+  color: var(--text-secondary);
+}
+
+.plugins__asklist {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--text-secondary);
+}
+
+/* Interruptor liga/desliga */
+.switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: var(--border);
+  cursor: pointer;
+}
+
+.switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+
+.switch.is-on {
+  background: var(--brand-red);
+}
+
+.switch.is-on span {
+  left: 19px;
+}
+
+.switch:disabled {
+  opacity: 0.35;
+  cursor: default;
+}

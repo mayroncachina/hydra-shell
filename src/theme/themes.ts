@@ -12,7 +12,12 @@ export interface Theme {
   terminal: ITheme;
 }
 
-const HYDRA: Theme = { id: "hydra", name: "Hydra (padrão)", ui: {}, terminal: terminalTheme };
+const HYDRA: Theme = {
+  id: "hydra",
+  name: "Hydra (padrão)",
+  ui: {},
+  terminal: terminalTheme,
+};
 
 const GRAFITE: Theme = {
   id: "grafite",
@@ -149,14 +154,18 @@ const CLARO: Theme = {
 
 export const THEMES: Theme[] = [HYDRA, GRAFITE, OCEANO, CLARO];
 
-export function findTheme(id: string | undefined): Theme {
-  return THEMES.find((t) => t.id === id) ?? HYDRA;
+export function findTheme(id: string | undefined, extra: Theme[] = []): Theme {
+  return [...THEMES, ...extra].find((t) => t.id === id) ?? HYDRA;
 }
+
+let applied: string[] = [];
 
 /** Troca as variáveis CSS da interface. As do tema anterior voltam ao padrão. */
 export function applyTheme(theme: Theme) {
   const root = document.documentElement.style;
-  for (const t of THEMES) for (const key of Object.keys(t.ui)) root.removeProperty(`--${key}`);
-  for (const [key, value] of Object.entries(theme.ui)) root.setProperty(`--${key}`, value);
+  for (const key of applied) root.removeProperty(`--${key}`);
+  applied = Object.keys(theme.ui);
+  for (const [key, value] of Object.entries(theme.ui))
+    root.setProperty(`--${key}`, value);
   document.documentElement.dataset.theme = theme.id;
 }

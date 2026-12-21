@@ -365,10 +365,10 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 ### Fase 4 — Plugins
 
 🖼️ Telas: [Configurações › Plugins](TELAS.md#configplugins)
-- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env)
-- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões)
-- [ ] Plugins isolados (iframe/worker), comunicação por mensagens
-- [ ] Temas distribuídos como pacote
+- [ ] API inspirada no Hyper (config, decorar UI, interceptar ações, env) — **feito em parte:** comandos na paleta, avisos, escrever no terminal e ouvir os comandos rodados; faltam decorar a interface, interceptar ações e injetar variáveis de ambiente
+- [ ] Manifesto com **permissões declaradas** (rede, arquivos, sessões) — **feito em parte:** `plugin.json` com permissões aprovadas ao ligar (e de novo se o plugin pedir uma nova), tela Plugins; hoje existem `sessoes` e `notificacoes`, faltam rede e arquivos
+- [x] Plugins isolados (iframe/worker), comunicação por mensagens — iframe sem origem com CSP sem rede; conferido no app que rede, armazenamento, janela e núcleo ficam bloqueados
+- [x] Temas distribuídos como pacote — `temas` no `plugin.json`, aparecem na paleta; exemplo em `exemplos/plugins/tema-neon`
 
 ### Fase 5 — Extras
 
@@ -506,7 +506,7 @@ novo-cmd/  (raiz do projeto)
 - [x] **Framework do frontend:** TypeScript + React (decidido em 07/12/2026)
 - [x] **Licença:** **GPL-3.0-or-later** (decidido em 07/12/2026). Precisa ser a versão 3, porque russh e partes do Tauri são Apache-2.0, que é compatível com a GPLv3 mas não com a GPLv2. Dependências MIT, Apache-2.0 e CC0 (Simple Icons) podem ser usadas. Cada arquivo de código leva o cabeçalho `SPDX-License-Identifier: GPL-3.0-or-later`. Plugins conversam com o app só pela API em sandbox; a licença deles será definida junto com a API de plugins.
 - [ ] **Formato de config:** TOML (proposto e já usado em `config/atalhos.toml`) ou JSON
-- [ ] **Plugins:** JS/TS em sandbox, WASM, ou ambos?
+- [x] **Plugins:** JS/TS em sandbox primeiro (decidido em 21/12/2026); WASM pode entrar depois com a mesma API
 - [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado
 - [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional?
 - [ ] **Distribuição:** winget, Homebrew, Flathub, AUR, site próprio

@@ -1,0 +1,8 @@
+{
+  "id": "ola-hydra",
+  "nome": "Olá, Hydra",
+  "versao": "1.0.0",
+  "descricao": "Exemplo: comandos na paleta, avisos, data no terminal e alerta para comandos perigosos",
+  "permissoes": ["notificacoes", "sessoes"],
+  "principal": "main.js"
+}

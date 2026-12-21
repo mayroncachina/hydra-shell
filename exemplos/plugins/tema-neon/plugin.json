@@ -1,0 +1,35 @@
+{
+  "id": "tema-neon",
+  "nome": "Tema Neon",
+  "versao": "1.0.0",
+  "descricao": "Tema com brilho magenta e ciano, só cores (sem código)",
+  "temas": [
+    {
+      "id": "neon",
+      "nome": "Neon",
+      "interface": {
+        "bg-base": "#0b0814",
+        "bg-titlebar": "#100b1c",
+        "bg-sidebar": "#120d20",
+        "bg-panel": "#161026",
+        "bg-selected": "#241a3d",
+        "border": "#33264f",
+        "brand-red": "#ff2bd6",
+        "brand-red-dark": "#b81f9a",
+        "brand-red-light": "#ff7be6"
+      },
+      "terminal": {
+        "background": "#0b0814",
+        "foreground": "#e6dcff",
+        "cursor": "#2bf0ff",
+        "selectionBackground": "#ff2bd640",
+        "red": "#ff4f8b",
+        "green": "#4dffb5",
+        "yellow": "#ffe156",
+        "blue": "#5c9dff",
+        "magenta": "#ff2bd6",
+        "cyan": "#2bf0ff"
+      }
+    }
+  ]
+}
