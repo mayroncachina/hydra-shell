@@ -32,8 +32,8 @@
 .tab--active {
   background: var(--bg-base);
   border-color: var(--border);
-  color: var(--brand-white);
-  box-shadow: inset 0 2px 0 var(--brand-red), 0 -4px 12px -6px rgb(255 8 8 / 0.6);
+  color: var(--text-strong);
+  box-shadow: inset 0 2px 0 var(--brand-red), 0 -4px 12px -6px rgb(var(--accent-rgb) / 0.6);
 }
 
 .tab--exited .tab__title {
@@ -72,7 +72,7 @@
 
 .tab__close:hover {
   background: var(--bg-selected);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .shell-icon {
@@ -130,7 +130,7 @@
 .tabbar__plus:hover,
 .tabbar__chevron:hover {
   background: var(--bg-selected);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .tabbar__menu {
@@ -218,7 +218,7 @@
 
 .tabbar__menu-edit:hover {
   background: var(--bg-selected);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .tabbar__menu-kbd {
@@ -272,4 +272,22 @@
   50% {
     opacity: 0.35;
   }
+}
+
+.tab__panes {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  flex: none;
+}
+
+.tab__panes--broadcast {
+  border-color: var(--brand-red);
+  color: var(--brand-red-light);
 }

@@ -7,6 +7,7 @@ mod hosts;
 mod pty;
 mod shells;
 mod ssh;
+mod workspace;
 
 use std::sync::Mutex;
 
@@ -26,6 +27,9 @@ pub fn run() {
             bench::app_stats,
             bench::bench_finish,
             config::get_settings,
+            config::set_theme,
+            workspace::load_workspace,
+            workspace::save_workspace,
             docker::docker_list,
             docker::docker_stats,
             docker::docker_action,

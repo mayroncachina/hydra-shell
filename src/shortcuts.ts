@@ -2,6 +2,8 @@
 // Interpreta as combinações do atalhos.toml ("Mod+T", "Ctrl+Tab", "Ctrl+1…9")
 // e diz qual ação um KeyboardEvent dispara.
 
+import type { Arrow } from "./layout";
+
 export const isMac = navigator.userAgent.includes("Mac");
 
 interface Combo {
@@ -9,7 +11,7 @@ interface Combo {
   shift: boolean;
   alt: boolean;
   meta: boolean;
-  /** KeyboardEvent.code esperado, ou "digit1-9" para a faixa 1…9. */
+  /** KeyboardEvent.code esperado, "digit1-9" para a faixa 1…9 ou "arrows" para as quatro setas. */
   code: string;
 }
 
@@ -47,6 +49,7 @@ function keyCode(key: string): string | null {
   if (/^[0-9]$/.test(k)) return `Digit${k}`;
   if (/^f([1-9]|1[0-2])$/i.test(k)) return k.toUpperCase();
   if (/^1(…|\.\.\.?)9$/.test(k)) return "digit1-9";
+  if (/^setas$/i.test(k)) return "arrows";
   return NAMED[k.toLowerCase()] ?? null;
 }
 
@@ -79,6 +82,8 @@ export interface Match {
   action: string;
   /** Para "aba.ir_para": o número apertado (1…9). */
   index?: number;
+  /** Para atalhos com "Setas": a seta apertada. */
+  arrow?: Arrow;
 }
 
 export interface Binding {
@@ -97,7 +102,9 @@ export function compile(shortcuts: Record<string, string[]>): Binding[] {
   return out;
 }
 
-export function matchCombo(combo: Combo, e: KeyboardEvent): number | true | false {
+const ARROWS: Record<string, Arrow> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+
+export function matchCombo(combo: Combo, e: KeyboardEvent): number | Arrow | true | false {
   if (combo.ctrl !== e.ctrlKey || combo.shift !== e.shiftKey || combo.alt !== e.altKey || combo.meta !== e.metaKey) {
     return false;
   }
@@ -105,6 +112,7 @@ export function matchCombo(combo: Combo, e: KeyboardEvent): number | true | fals
     const m = /^Digit([1-9])$/.exec(e.code);
     return m ? Number(m[1]) : false;
   }
+  if (combo.code === "arrows") return ARROWS[e.code] ?? false;
   return combo.code === e.code;
 }
 
@@ -113,6 +121,7 @@ export function findAction(bindings: Binding[], e: KeyboardEvent): Match | null 
     const r = matchCombo(b.combo, e);
     if (r === true) return { action: b.action };
     if (typeof r === "number") return { action: b.action, index: r };
+    if (typeof r === "string") return { action: b.action, arrow: r };
   }
   return null;
 }

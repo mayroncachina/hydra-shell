@@ -5,8 +5,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface Settings {
   config: {
-    appearance: { font: string; fontSize: number; cursor: "bloco" | "barra" | "sublinhado" | string };
-    terminal: { defaultProfile: string | null; scrollback: number; confirmClose: "ativa" | "sempre" | "nunca" | string };
+    appearance: { font: string; fontSize: number; cursor: "bloco" | "barra" | "sublinhado" | string; theme: string };
+    terminal: { defaultProfile: string | null; scrollback: number; confirmClose: "ativa" | "sempre" | "nunca" | string;
+      restoreSessions: boolean;
+    };
   };
   /** Ação (ex.: "aba.nova") → combinações. Lista vazia = sem atalho. */
   shortcuts: Record<string, string[]>;
@@ -22,4 +24,9 @@ export function getSettings(): Promise<Settings> {
 
 export function onSettingsChanged(handler: (s: Settings) => void): Promise<UnlistenFn> {
   return listen<Settings>("config://changed", (e) => handler(e.payload));
+}
+
+/** Grava o tema no config.toml; a recarga do arquivo traz as configurações novas. */
+export function setTheme(theme: string): Promise<void> {
+  return invoke("set_theme", { theme });
 }

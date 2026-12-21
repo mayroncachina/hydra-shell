@@ -135,6 +135,7 @@ O app também avisa quando dois atalhos usam a mesma combinação.
 | Redimensionar | `painel.redimensionar` | `Alt+Shift+Setas` |
 | Maximizar painel | `painel.maximizar` | `Mod+Enter` |
 | Fechar painel | `painel.fechar` | `Mod+Alt+W` |
+| Digitar em todos os painéis (broadcast) | `painel.broadcast` | `Mod+Alt+B` |
 
 ### Terminal
 | Ação | ID | Padrão |

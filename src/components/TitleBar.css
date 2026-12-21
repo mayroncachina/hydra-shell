@@ -19,6 +19,8 @@
 }
 
 .titlebar__search {
+  font-family: inherit;
+  cursor: pointer;
   width: 320px;
   height: 24px;
   display: flex;
@@ -30,6 +32,11 @@
   background: var(--bg-panel);
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.titlebar__search:hover {
+  border-color: var(--brand-red-dark);
+  color: var(--text-secondary);
 }
 
 .titlebar__search kbd {
@@ -57,7 +64,7 @@
 
 .titlebar__button:hover {
   background: var(--bg-selected);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .titlebar__button--close:hover {

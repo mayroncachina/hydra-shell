@@ -22,6 +22,12 @@ export interface Tab {
   docker?: DockerSession;
   /** SSH: o servidor tem docker (descoberto ao conectar). */
   hasDocker?: boolean;
+  /** Fora do broadcast da aba. */
+  muted?: boolean;
+  /** Na barra: quantos painéis a aba tem. */
+  panes?: number;
+  /** Na barra: o broadcast da aba está ligado. */
+  broadcast?: boolean;
 }
 
 interface Props {
@@ -106,6 +112,11 @@ export function TabBar({
             )}
           </span>
           <span className="tab__title">{tab.title}</span>
+          {(tab.panes ?? 1) > 1 && (
+            <span className={`tab__panes${tab.broadcast ? " tab__panes--broadcast" : ""}`} title={tab.broadcast ? "Broadcast ligado" : `${tab.panes} painéis`}>
+              {tab.panes}
+            </span>
+          )}
           {i < 9 && <span className="tab__hint">{i + 1}</span>}
           <button
             className="tab__close"

@@ -22,7 +22,7 @@
   margin: 0;
   font-size: 16px;
   font-weight: 500;
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .containers__places {
@@ -230,7 +230,7 @@
 
 .chip--link:hover {
   border-color: var(--brand-red);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .container-row__stats {
@@ -277,12 +277,12 @@
 .row-btn--danger {
   border-color: var(--brand-red-dark);
   background: var(--brand-red-dark);
-  color: var(--brand-white);
+  color: var(--on-accent);
 }
 
 .row-btn--danger:hover:not(:disabled) {
   background: var(--brand-red);
-  color: var(--brand-white);
+  color: var(--on-accent);
 }
 
 .container-row__busy {
@@ -336,7 +336,7 @@
 
 .containers__section.is-selected {
   border-bottom-color: var(--brand-red);
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .containers__list {

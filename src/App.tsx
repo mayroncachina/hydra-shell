@@ -7,8 +7,11 @@ import {
   hostTarget,
   listHosts,
   listShells,
+  loadWorkspace,
   onSettingsChanged,
   saveHost,
+  saveWorkspace,
+  setTheme,
   type Container,
   type DockerSession,
   type Host,
@@ -25,22 +28,74 @@ import { CloseTabDialog } from "./components/CloseTabDialog";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
+import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { compile, findAction, label } from "./shortcuts";
+import {
+  compute,
+  leaves,
+  neighbor,
+  remove,
+  rename,
+  resize,
+  setRatio,
+  split,
+  validNode,
+  type Bar,
+  type Dir,
+  type LayoutNode,
+  type Rect,
+} from "./layout";
+import { applyTheme, findTheme, THEMES } from "./theme/themes";
 import "./App.css";
 
-let tabCounter = 0;
+let paneCounter = 0;
+let groupCounter = 0;
+
+/** Uma aba da barra: um ou mais painéis (sessões) dispostos numa árvore. */
+interface Group {
+  key: string;
+  root: LayoutNode;
+  /** Painel com o foco. */
+  focus: string;
+  /** Painel maximizado (os outros ficam escondidos). */
+  zoom?: string | null;
+  /** O que for digitado vai para todos os painéis da aba. */
+  broadcast?: boolean;
+}
 
 interface PendingClose {
-  key: string;
+  keys: string[];
   title: string;
   running: string[];
 }
 
+/** O que vai para o `sessoes.json`: só o necessário para reabrir. */
+interface SavedPane {
+  title: string;
+  icon: string;
+  fixedIcon?: boolean;
+  shellId?: string;
+  ssh?: SshTarget;
+  hostId?: string;
+}
+
+interface SavedWorkspace {
+  version: 1;
+  active: number;
+  groups: { root: LayoutNode; focus: string; panes: Record<string, SavedPane> }[];
+}
+
+const newPaneKey = () => `painel-${++paneCounter}`;
+
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [shells, setShells] = useState<ShellProfile[]>([]);
+  /** Sessões abertas (cada uma é um painel). */
   const [tabs, setTabs] = useState<Tab[]>([]);
-  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [groups, setGroups] = useState<Group[]>([]);
+  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const activeGroupRef = useRef<string | null>(null);
+  activeGroupRef.current = activeGroup;
   const [error, setError] = useState<string | null>(null);
   const [fontDelta, setFontDelta] = useState(0);
   const [pendingClose, setPendingClose] = useState<PendingClose | null>(null);
@@ -51,7 +106,12 @@ export default function App() {
   const [quickOpen, setQuickOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
   const [containersOpen, setContainersOpen] = useState(false);
+  /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
+  const [palette, setPalette] = useState<string | null>(null);
   const sessions = useRef(new Map<string, TerminalSession>());
+
+  const group = groups.find((g) => g.key === activeGroup) ?? null;
+  const activeKey = group?.focus ?? null;
 
   const reloadHosts = useCallback(() => {
     listHosts()
@@ -76,6 +136,9 @@ export default function App() {
     return () => void off.then((fn) => fn());
   }, [reloadHosts]);
 
+  const theme = findTheme(settings?.config.appearance.theme);
+  useEffect(() => applyTheme(theme), [theme]);
+
   const appearance: TerminalAppearance = useMemo(() => {
     const look = settings?.config.appearance;
     const base = look?.fontSize ?? 13;
@@ -84,43 +147,82 @@ export default function App() {
       fontSize: Math.min(40, Math.max(6, base + fontDelta)),
       cursor: look?.cursor ?? "bloco",
       scrollback: settings?.config.terminal.scrollback ?? 10000,
+      theme: theme.terminal,
     };
-  }, [settings, fontDelta]);
+  }, [settings, fontDelta, theme]);
 
   const bindings = useMemo(() => compile(settings?.shortcuts ?? {}), [settings]);
 
-  const newTab = useCallback(
-    (shellId?: string) => {
+  const updateGroup = useCallback((key: string, change: (g: Group) => Group) => {
+    setGroups((current) => current.map((g) => (g.key === key ? change(g) : g)));
+  }, []);
+
+  /** Põe a sessão numa aba nova ou ao lado do painel com foco. */
+  const place = useCallback((tab: Tab, where: "tab" | Dir = "tab") => {
+    setTabs((t) => [...t, tab]);
+    const current = activeGroupRef.current;
+    if (where === "tab" || !current) {
+      const g: Group = { key: `aba-${++groupCounter}`, root: { pane: tab.key }, focus: tab.key };
+      setGroups((gs) => [...gs, g]);
+      setActiveGroup(g.key);
+    } else {
+      updateGroup(current, (g) => ({ ...g, root: split(g.root, g.focus, tab.key, where), focus: tab.key, zoom: null }));
+    }
+  }, [updateGroup]);
+
+  const localTab = useCallback(
+    (shellId?: string): Tab | null => {
       const shell = shells.find((s) => s.id === shellId) ?? shells[0];
-      if (!shell) return;
-      const tab: Tab = {
-        key: `tab-${++tabCounter}`,
-        shellId: shell.id,
-        title: shell.name,
-        icon: shell.icon,
-        exited: false,
-      };
-      setTabs((t) => [...t, tab]);
-      setActiveKey(tab.key);
+      if (!shell) return null;
+      return { key: newPaneKey(), shellId: shell.id, title: shell.name, icon: shell.icon, exited: false };
     },
     [shells],
   );
 
-  /** Abre uma aba SSH. */
-  const connect = useCallback((target: SshTarget, title: string, host?: Host) => {
-    const tab: Tab = {
-      key: `tab-${++tabCounter}`,
-      shellId: "",
-      title,
-      icon: host?.icon || host?.os || "ssh",
-      fixedIcon: Boolean(host?.icon),
-      exited: false,
-      ssh: target,
-      hostId: host?.id,
-    };
-    setTabs((t) => [...t, tab]);
-    setActiveKey(tab.key);
-  }, []);
+  const newTab = useCallback(
+    (shellId?: string, where: "tab" | Dir = "tab") => {
+      const tab = localTab(shellId);
+      if (tab) place(tab, where);
+    },
+    [localTab, place],
+  );
+
+  /** Abre uma sessão SSH. */
+  const connect = useCallback(
+    (target: SshTarget, title: string, host?: Host, where: "tab" | Dir = "tab") => {
+      place(
+        {
+          key: newPaneKey(),
+          shellId: "",
+          title,
+          icon: host?.icon || host?.os || "ssh",
+          fixedIcon: Boolean(host?.icon),
+          exited: false,
+          ssh: target,
+          hostId: host?.id,
+        },
+        where,
+      );
+    },
+    [place],
+  );
+
+  /** Divide o painel com foco abrindo outra sessão igual (o mesmo perfil ou o mesmo servidor). */
+  const splitFocused = useCallback(
+    (dir: Dir) => {
+      const source = tabs.find((t) => t.key === activeKey);
+      if (!source || source.docker) {
+        newTab(source?.docker ? undefined : source?.shellId, source ? dir : "tab");
+        return;
+      }
+      if (source.ssh) {
+        place({ ...source, key: newPaneKey(), exited: false, status: undefined }, dir);
+        return;
+      }
+      newTab(source.shellId, dir);
+    },
+    [tabs, activeKey, newTab, place],
+  );
 
   const saveAndMaybeConnect = useCallback(
     async (host: Host, andConnect: boolean) => {
@@ -142,99 +244,199 @@ export default function App() {
   );
 
   /** Abre o shell ou os logs de um container numa aba. */
-  const openContainer = useCallback((place: DockerPlace, container: Container, mode: "shell" | "logs") => {
-    setContainersOpen(false);
-    const name = container.service && container.project ? container.service : container.name;
-    const docker: DockerSession = { context: place.context, container: container.id, mode };
-    const where = place.context.kind === "ssh" ? ` @ ${place.label}` : "";
-    const tab: Tab = {
-      key: `tab-${++tabCounter}`,
-      shellId: "",
-      title: `${mode === "logs" ? "logs " : ""}${name}${where}`,
-      icon: "docker",
-      fixedIcon: true,
-      exited: false,
-      docker,
-    };
-    setTabs((t) => [...t, tab]);
-    setActiveKey(tab.key);
-  }, []);
+  const openContainer = useCallback(
+    (place_: DockerPlace, container: Container, mode: "shell" | "logs") => {
+      setContainersOpen(false);
+      const name = container.service && container.project ? container.service : container.name;
+      const docker: DockerSession = { context: place_.context, container: container.id, mode };
+      const where = place_.context.kind === "ssh" ? ` @ ${place_.label}` : "";
+      place({
+        key: newPaneKey(),
+        shellId: "",
+        title: `${mode === "logs" ? "logs " : ""}${name}${where}`,
+        icon: "docker",
+        fixedIcon: true,
+        exited: false,
+        docker,
+      });
+    },
+    [place],
+  );
 
   /** Logs de um projeto compose numa aba. */
-  const openComposeLogs = useCallback((place: DockerPlace, project: string) => {
-    setContainersOpen(false);
-    const where = place.context.kind === "ssh" ? ` @ ${place.label}` : "";
-    const tab: Tab = {
-      key: `tab-${++tabCounter}`,
-      shellId: "",
-      title: `logs ${project}${where}`,
-      icon: "docker",
-      fixedIcon: true,
-      exited: false,
-      docker: { context: place.context, container: project, mode: "compose-logs" },
-    };
-    setTabs((t) => [...t, tab]);
-    setActiveKey(tab.key);
-  }, []);
-
-  const removeTab = useCallback((key: string) => {
-    setPendingClose((p) => (p?.key === key ? null : p));
-    setTabs((current) => {
-      const index = current.findIndex((t) => t.key === key);
-      if (index < 0) return current;
-      const next = current.filter((t) => t.key !== key);
-      setActiveKey((active) => {
-        if (active !== key) return active;
-        const neighbor = next[Math.min(index, next.length - 1)];
-        return neighbor ? neighbor.key : null;
+  const openComposeLogs = useCallback(
+    (place_: DockerPlace, project: string) => {
+      setContainersOpen(false);
+      const where = place_.context.kind === "ssh" ? ` @ ${place_.label}` : "";
+      place({
+        key: newPaneKey(),
+        shellId: "",
+        title: `logs ${project}${where}`,
+        icon: "docker",
+        fixedIcon: true,
+        exited: false,
+        docker: { context: place_.context, container: project, mode: "compose-logs" },
       });
+    },
+    [place],
+  );
+
+  /** Tira painéis; uma aba que fica sem nenhum fecha. */
+  const removePanes = useCallback((keys: string[]) => {
+    setPendingClose((p) => (p && p.keys.some((k) => keys.includes(k)) ? null : p));
+    setTabs((current) => current.filter((t) => !keys.includes(t.key)));
+    setGroups((current) => {
+      const next: Group[] = [];
+      let closedActive = -1;
+      current.forEach((g, i) => {
+        const before = leaves(g.root);
+        let root: LayoutNode | null = g.root;
+        for (const k of keys) root = root && remove(root, k);
+        if (!root) {
+          if (g.key === activeGroupRef.current) closedActive = i;
+          return;
+        }
+        const after = leaves(root);
+        const focus = after.includes(g.focus)
+          ? g.focus
+          : after[Math.min(Math.max(0, before.indexOf(g.focus) - 1), after.length - 1)];
+        next.push({ ...g, root, focus, zoom: g.zoom && after.includes(g.zoom) ? g.zoom : null });
+      });
+      if (closedActive >= 0) {
+        const neighborGroup = next[Math.min(closedActive, next.length - 1)];
+        setActiveGroup(neighborGroup ? neighborGroup.key : null);
+      }
       return next;
     });
   }, []);
 
-  /** Fecha a aba, perguntando antes se a configuração pedir. */
+  /** Fecha sessões, perguntando antes se a configuração pedir. */
   const requestClose = useCallback(
-    async (key: string) => {
-      const tab = tabs.find((t) => t.key === key);
-      if (!tab) return;
+    async (keys: string[], title: string) => {
       const mode = settings?.config.terminal.confirmClose ?? "ativa";
-      const session = sessions.current.get(key);
-      if (tab.exited || !session || mode === "nunca") {
-        removeTab(key);
+      const live = keys.filter((k) => {
+        const tab = tabs.find((t) => t.key === k);
+        return tab && !tab.exited && sessions.current.has(k);
+      });
+      if (live.length === 0 || mode === "nunca") {
+        removePanes(keys);
         return;
       }
-      const running = await session.busy();
-      if (mode === "sempre" || running.length > 0) {
-        setActiveKey(key);
-        setPendingClose({ key, title: tab.title, running });
-      } else {
-        removeTab(key);
-      }
+      const running = (await Promise.all(live.map((k) => sessions.current.get(k)!.busy()))).flat();
+      if (mode === "sempre" || running.length > 0) setPendingClose({ keys, title, running });
+      else removePanes(keys);
     },
-    [tabs, settings, removeTab],
+    [tabs, settings, removePanes],
   );
+
+  const closeGroup = useCallback(
+    (key: string) => {
+      const g = groups.find((x) => x.key === key);
+      if (!g) return;
+      setActiveGroup(key);
+      const title = tabs.find((t) => t.key === g.focus)?.title ?? "aba";
+      void requestClose(leaves(g.root), title);
+    },
+    [groups, tabs, requestClose],
+  );
+
+  const closePane = useCallback(() => {
+    if (!activeKey) return;
+    const title = tabs.find((t) => t.key === activeKey)?.title ?? "painel";
+    void requestClose([activeKey], title);
+  }, [activeKey, tabs, requestClose]);
 
   const updateTab = useCallback((key: string, patch: Partial<Tab>) => {
     setTabs((current) => current.map((t) => (t.key === key ? { ...t, ...patch } : t)));
   }, []);
 
-  // Primeira aba, com o perfil padrão, assim que os shells chegam.
+  const toggleBroadcast = useCallback(() => {
+    if (activeGroupRef.current) updateGroup(activeGroupRef.current, (g) => ({ ...g, broadcast: !g.broadcast }));
+  }, [updateGroup]);
+
+  const toggleZoom = useCallback(() => {
+    if (activeGroupRef.current) updateGroup(activeGroupRef.current, (g) => ({ ...g, zoom: g.zoom ? null : g.focus }));
+  }, [updateGroup]);
+
+  // Primeira abertura: restaura as abas da última vez ou abre o perfil padrão.
   const started = useRef(false);
+  const restored = useRef(false);
   useEffect(() => {
-    if (shells.length && !started.current) {
-      started.current = true;
+    if (!shells.length || !settings || started.current) return;
+    started.current = true;
+    const fresh = () => {
+      restored.current = true;
       newTab();
+    };
+    if (!settings.config.terminal.restoreSessions) {
+      fresh();
+      return;
     }
-  }, [shells, newTab]);
+    loadWorkspace()
+      .then((text) => {
+        const saved = text ? restoreWorkspace(text, shells) : null;
+        if (!saved || saved.groups.length === 0) {
+          fresh();
+          return;
+        }
+        setTabs(saved.tabs);
+        setGroups(saved.groups);
+        setActiveGroup(saved.groups[Math.min(saved.active, saved.groups.length - 1)].key);
+        restored.current = true;
+      })
+      .catch(fresh);
+  }, [shells, settings, newTab]);
+
+  // Guarda as abas a cada mudança (com uma pequena espera para juntar várias).
+  const restoreOn = settings?.config.terminal.restoreSessions ?? true;
+  useEffect(() => {
+    if (!restored.current || !restoreOn) return;
+    const timer = window.setTimeout(() => {
+      void saveWorkspace(serializeWorkspace(groups, tabs, activeGroup)).catch(() => {});
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [groups, tabs, activeGroup, restoreOn]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const dialogOpen = quickOpen || editingHost !== null || containersOpen;
-  const state = useRef({ tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen });
-  state.current = { tabs, activeKey, newTab, requestClose, removeTab, bindings, settings, pendingClose, dialogOpen };
+  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null;
+  const state = useRef({
+    tabs,
+    groups,
+    group,
+    activeKey,
+    newTab,
+    splitFocused,
+    closeGroup,
+    closePane,
+    removePanes,
+    toggleBroadcast,
+    toggleZoom,
+    bindings,
+    settings,
+    pendingClose,
+    dialogOpen,
+  });
+  state.current = {
+    tabs,
+    groups,
+    group,
+    activeKey,
+    newTab,
+    splitFocused,
+    closeGroup,
+    closePane,
+    removePanes,
+    toggleBroadcast,
+    toggleZoom,
+    bindings,
+    settings,
+    pendingClose,
+    dialogOpen,
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = state.current;
-      // Com a conexão rápida ou o cadastro aberto, as teclas são deles.
+      // Com a conexão rápida, a paleta ou o cadastro aberto, as teclas são deles.
       if (s.dialogOpen) return;
       const match = findAction(s.bindings, e);
       const macro =
@@ -263,30 +465,63 @@ export default function App() {
       // Com a confirmação aberta, o mesmo atalho de fechar confirma.
       if (s.pendingClose) {
         stop();
-        if (match.action === "aba.fechar") s.removeTab(s.pendingClose.key);
+        if (match.action === "aba.fechar" || match.action === "painel.fechar") s.removePanes(s.pendingClose.keys);
         return;
       }
 
-      const index = s.tabs.findIndex((t) => t.key === s.activeKey);
+      const g = s.group;
+      const index = s.groups.findIndex((x) => x.key === g?.key);
+      const panes = g ? leaves(g.root).length : 0;
       switch (match.action) {
         case "aba.nova":
           s.newTab();
           break;
         case "aba.fechar":
-          if (s.activeKey) void s.requestClose(s.activeKey);
+          if (g) s.closeGroup(g.key);
           break;
         case "aba.proxima":
         case "aba.anterior":
-          if (s.tabs.length) {
+          if (s.groups.length) {
             const step = match.action === "aba.proxima" ? 1 : -1;
-            setActiveKey(s.tabs[(index + step + s.tabs.length) % s.tabs.length].key);
+            setActiveGroup(s.groups[(index + step + s.groups.length) % s.groups.length].key);
           }
           break;
         case "aba.ir_para": {
-          const target = s.tabs[(match.index ?? 1) - 1];
-          if (target) setActiveKey(target.key);
+          const target = s.groups[(match.index ?? 1) - 1];
+          if (target) setActiveGroup(target.key);
           break;
         }
+        case "painel.dividir_lado":
+          s.splitFocused("row");
+          break;
+        case "painel.dividir_baixo":
+          s.splitFocused("col");
+          break;
+        case "painel.foco": {
+          // Sem painel nessa direção, a tecla segue para o shell.
+          const next = g && match.arrow ? neighbor(g.root, g.focus, match.arrow) : null;
+          if (!g || !next) return;
+          setGroups((gs) => gs.map((x) => (x.key === g.key ? { ...x, focus: next, zoom: x.zoom ? next : null } : x)));
+          break;
+        }
+        case "painel.redimensionar": {
+          if (!g || !match.arrow || panes < 2) return;
+          const root = resize(g.root, g.focus, match.arrow);
+          if (root === g.root) return;
+          setGroups((gs) => gs.map((x) => (x.key === g.key ? { ...x, root } : x)));
+          break;
+        }
+        case "painel.maximizar":
+          if (panes < 2) return;
+          s.toggleZoom();
+          break;
+        case "painel.fechar":
+          s.closePane();
+          break;
+        case "painel.broadcast":
+          if (panes < 2) return;
+          s.toggleBroadcast();
+          break;
         case "terminal.fonte_maior":
           setFontDelta((d) => d + 1);
           break;
@@ -304,6 +539,9 @@ export default function App() {
           break;
         case "docker.painel":
           setContainersOpen(true);
+          break;
+        case "app.paleta":
+          setPalette(">");
           break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
@@ -336,19 +574,105 @@ export default function App() {
     setPendingClose(null);
   }, []);
 
+  // A barra mostra uma entrada por aba, com o título e o ícone do painel com foco.
+  const barTabs: Tab[] = groups.flatMap((g) => {
+    const t = tabs.find((x) => x.key === g.focus);
+    return t ? [{ ...t, key: g.key, panes: leaves(g.root).length, broadcast: g.broadcast }] : [];
+  });
+
+  const paletteCommands = (): PaletteItem[] => {
+    const key = (action: string) => ({ hint: label(shortcuts, action), hintIsKey: true });
+    const panes = group ? leaves(group.root).length : 0;
+    const items: PaletteItem[] = [
+      { id: "aba.nova", group: "Abas", label: "Nova aba", ...key("aba.nova"), run: () => newTab() },
+      { id: "aba.fechar", group: "Abas", label: "Fechar aba", ...key("aba.fechar"), run: () => group && closeGroup(group.key) },
+      { id: "painel.lado", group: "Painéis", label: "Dividir lado a lado", ...key("painel.dividir_lado"), run: () => splitFocused("row") },
+      { id: "painel.baixo", group: "Painéis", label: "Dividir em cima e embaixo", ...key("painel.dividir_baixo"), run: () => splitFocused("col") },
+    ];
+    if (panes > 1) {
+      items.push(
+        { id: "painel.max", group: "Painéis", label: group?.zoom ? "Restaurar painéis" : "Maximizar painel", ...key("painel.maximizar"), run: toggleZoom },
+        { id: "painel.fechar", group: "Painéis", label: "Fechar painel", ...key("painel.fechar"), run: closePane },
+        {
+          id: "painel.broadcast",
+          group: "Painéis",
+          label: group?.broadcast ? "Desligar broadcast" : "Ligar broadcast (digitar em todos os painéis)",
+          ...key("painel.broadcast"),
+          run: toggleBroadcast,
+        },
+      );
+    }
+    items.push(
+      { id: "ssh.rapida", group: "Conexões", label: "Conexão rápida", ...key("ssh.conexao_rapida"), icon: "ssh", run: () => setQuickOpen(true) },
+      { id: "ssh.nova", group: "Conexões", label: "Nova conexão SSH", ...key("ssh.nova_conexao"), icon: "ssh", run: () => setEditingHost(emptyHost()) },
+      { id: "docker.painel", group: "Docker", label: "Docker: abrir tela de containers", ...key("docker.painel"), icon: "docker", run: () => setContainersOpen(true) },
+      { id: "fonte.maior", group: "Terminal", label: "Aumentar a fonte", ...key("terminal.fonte_maior"), run: () => setFontDelta((d) => d + 1) },
+      { id: "fonte.menor", group: "Terminal", label: "Diminuir a fonte", ...key("terminal.fonte_menor"), run: () => setFontDelta((d) => d - 1) },
+      { id: "fonte.padrao", group: "Terminal", label: "Fonte no tamanho padrão", ...key("terminal.fonte_padrao"), run: () => setFontDelta(0) },
+      ...THEMES.map((t) => ({
+        id: `tema.${t.id}`,
+        group: "Tema",
+        label: `Tema: ${t.name}`,
+        hint: t.id === theme.id ? "atual" : undefined,
+        run: () => void setTheme(t.id).catch((err) => setError(String(err))),
+      })),
+      ...shells.map((s) => ({
+        id: `perfil.${s.id}`,
+        group: "Perfis",
+        label: `Nova aba: ${s.name}`,
+        icon: s.icon,
+        run: () => newTab(s.id),
+      })),
+    );
+    return items;
+  };
+
+  const palettePlaces = (): PaletteItem[] => [
+    ...groups.flatMap((g, i) => {
+      const t = tabs.find((x) => x.key === g.focus);
+      if (!t) return [];
+      const count = leaves(g.root).length;
+      return [
+        {
+          id: `aba.${g.key}`,
+          group: "Abas abertas",
+          label: t.title,
+          hint: count > 1 ? `${count} painéis` : i < 9 ? `aba ${i + 1}` : undefined,
+          icon: t.icon,
+          run: () => setActiveGroup(g.key),
+        },
+      ];
+    }),
+    ...hosts.map((h) => ({
+      id: `host.${h.id}`,
+      group: "Conexões",
+      label: h.name,
+      hint: `${h.user ? `${h.user}@` : ""}${h.address}`,
+      icon: h.icon || h.os || "ssh",
+      run: () => connect(hostTarget(h, hosts), h.name, h),
+    })),
+    ...shells.map((s) => ({
+      id: `perfil.${s.id}`,
+      group: "Perfis",
+      label: s.name,
+      icon: s.icon,
+      run: () => newTab(s.id),
+    })),
+  ];
+
   return (
     <div className="app">
-      <TitleBar />
+      <TitleBar onSearch={() => setPalette("")} searchHint={label(shortcuts, "app.paleta")} />
       <TabBar
-        tabs={tabs}
-        activeKey={activeKey}
+        tabs={barTabs}
+        activeKey={activeGroup}
         shells={shells}
         hosts={hosts}
         newTabHint={label(shortcuts, "aba.nova")}
         quickConnectHint={label(shortcuts, "ssh.conexao_rapida")}
         newHostHint={label(shortcuts, "ssh.nova_conexao")}
-        onSelect={setActiveKey}
-        onClose={(key) => void requestClose(key)}
+        onSelect={setActiveGroup}
+        onClose={closeGroup}
         onNew={newTab}
         onConnectHost={(host) => connect(hostTarget(host, hosts), host.name, host)}
         onEditHost={setEditingHost}
@@ -358,39 +682,119 @@ export default function App() {
         onContainers={() => setContainersOpen(true)}
       />
       <main className="app__body">
-        {tabs.map((tab) => (
-          <div key={tab.key} className={`app__pane${tab.key === activeKey ? " app__pane--active" : ""}`}>
-            <TerminalView
-              shellId={tab.shellId}
-              ssh={tab.ssh}
-              docker={tab.docker}
-              active={tab.key === activeKey && !pendingClose && !dialogOpen}
-              appearance={appearance}
-              onSession={(session) => {
-                if (session) sessions.current.set(tab.key, session);
-                else sessions.current.delete(tab.key);
-              }}
-              onTitle={(title) => updateTab(tab.key, { title: cleanTitle(title, tab.title) })}
-              onState={(status) => updateTab(tab.key, { status, exited: false })}
-              onInfo={(info) => {
-                updateTab(tab.key, tab.fixedIcon ? { hasDocker: info.docker } : { icon: info.os, hasDocker: info.docker });
-                // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
-                const host = hostsRef.current.find((h) => h.id === tab.hostId);
-                if (host?.source === "hydra" && (host.os !== info.os || host.osVersion !== info.osVersion)) {
-                  saveHost({ ...host, os: info.os, osVersion: info.osVersion })
-                    .then(reloadHosts)
-                    .catch(() => {});
-                }
-              }}
-              onExit={(code) => {
-                // Saída normal fecha a aba; com erro, ela fica aberta para ler a mensagem.
-                if (code === 0) removeTab(tab.key);
-                else updateTab(tab.key, { exited: true });
-              }}
-            />
-          </div>
-        ))}
-        {tabs.length === 0 && (
+        {groups.map((g) => {
+          const { panes: rects, bars } = compute(g.root);
+          const multi = rects.size > 1;
+          const zoomed = multi && g.zoom ? g.zoom : null;
+          const receiving = leaves(g.root).filter((k) => !tabs.find((t) => t.key === k)?.muted);
+          return (
+            <div key={g.key} className={`app__group${g.key === activeGroup ? " app__group--active" : ""}`}>
+              {multi && g.broadcast && (
+                <div className="broadcast-bar" role="status">
+                  <strong>Broadcast ligado</strong>
+                  <span>
+                    tudo que você digitar vai para {receiving.length} de {rects.size} painéis
+                  </span>
+                  <button className="row-btn" onClick={() => updateGroup(g.key, (x) => ({ ...x, broadcast: false }))}>
+                    Desligar
+                  </button>
+                </div>
+              )}
+              <div className="app__panes">
+                {tabs
+                  .filter((tab) => rects.has(tab.key))
+                  .map((tab) => {
+                    const rect = zoomed ? (zoomed === tab.key ? FULL : null) : rects.get(tab.key)!;
+                    const focused = tab.key === g.focus;
+                    return (
+                      <div
+                        key={tab.key}
+                        className={`app__pane${multi ? " app__pane--split" : ""}${focused && multi ? " is-focused" : ""}${
+                          g.broadcast && multi && !tab.muted ? " is-receiving" : ""
+                        }`}
+                        style={rect ? rectStyle(rect) : { visibility: "hidden" }}
+                        onMouseDown={() => {
+                          if (!focused) updateGroup(g.key, (x) => ({ ...x, focus: tab.key }));
+                        }}
+                      >
+                        {multi && (
+                          <div className="pane-head">
+                            <span className="pane-head__title">{tab.title}</span>
+                            {g.broadcast && (
+                              <label className="pane-head__check">
+                                <input
+                                  type="checkbox"
+                                  checked={!tab.muted}
+                                  onChange={(e) => updateTab(tab.key, { muted: !e.target.checked })}
+                                />
+                                {tab.muted ? "fora do broadcast" : "recebendo"}
+                              </label>
+                            )}
+                            <button
+                              className="pane-head__close"
+                              aria-label={`Fechar painel ${tab.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void requestClose([tab.key], tab.title);
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        )}
+                        <div className="app__term">
+                          <TerminalView
+                            shellId={tab.shellId}
+                            ssh={tab.ssh}
+                            docker={tab.docker}
+                            active={g.key === activeGroup && focused && !pendingClose && !dialogOpen}
+                            appearance={appearance}
+                            onInput={
+                              multi && g.broadcast && !tab.muted
+                                ? (data) => {
+                                    for (const k of receiving) sessions.current.get(k)?.write(data);
+                                  }
+                                : undefined
+                            }
+                            onSession={(session) => {
+                              if (session) sessions.current.set(tab.key, session);
+                              else sessions.current.delete(tab.key);
+                            }}
+                            onTitle={(title) => updateTab(tab.key, { title: cleanTitle(title, tab.title) })}
+                            onState={(status) => updateTab(tab.key, { status, exited: false })}
+                            onInfo={(info) => {
+                              updateTab(tab.key, tab.fixedIcon ? { hasDocker: info.docker } : { icon: info.os, hasDocker: info.docker });
+                              // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
+                              const host = hostsRef.current.find((h) => h.id === tab.hostId);
+                              if (host?.source === "hydra" && (host.os !== info.os || host.osVersion !== info.osVersion)) {
+                                saveHost({ ...host, os: info.os, osVersion: info.osVersion })
+                                  .then(reloadHosts)
+                                  .catch(() => {});
+                              }
+                            }}
+                            onExit={(code) => {
+                              // Saída normal fecha o painel; com erro, ele fica aberto para ler a mensagem.
+                              if (code === 0) removePanes([tab.key]);
+                              else updateTab(tab.key, { exited: true });
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                {!zoomed &&
+                  bars.map((bar) => (
+                    <Divider
+                      key={bar.path}
+                      bar={bar}
+                      onRatio={(ratio) => updateGroup(g.key, (x) => ({ ...x, root: setRatio(x.root, bar.path, ratio) }))}
+                    />
+                  ))}
+              </div>
+            </div>
+          );
+        })}
+        {groups.length === 0 && (
           <div className="app__empty">
             {error ? <p>Não foi possível listar os shells: {error}</p> : <p>Nenhuma aba aberta.</p>}
             {shells.length > 0 && <button onClick={() => newTab()}>Nova aba</button>}
@@ -410,8 +814,17 @@ export default function App() {
           title={pendingClose.title}
           running={pendingClose.running}
           closeShortcut={closeLabel}
-          onConfirm={() => removeTab(pendingClose.key)}
+          onConfirm={() => removePanes(pendingClose.keys)}
           onCancel={cancelClose}
+        />
+      )}
+      {palette !== null && (
+        <CommandPalette
+          commands={paletteCommands()}
+          places={palettePlaces()}
+          initial={palette}
+          shortcut={label(shortcuts, "app.paleta")}
+          onClose={() => setPalette(null)}
         />
       )}
       {quickOpen && (
@@ -465,6 +878,111 @@ export default function App() {
       )}
     </div>
   );
+}
+
+const FULL: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
+function pct(n: number) {
+  return `${(n * 100).toFixed(4)}%`;
+}
+
+function rectStyle(r: Rect): React.CSSProperties {
+  return { left: pct(r.x), top: pct(r.y), width: pct(r.w), height: pct(r.h) };
+}
+
+/** Divisória arrastável entre dois painéis. */
+function Divider({ bar, onRatio }: { bar: Bar; onRatio: (ratio: number) => void }) {
+  const row = bar.dir === "row";
+  const style: React.CSSProperties = row
+    ? { left: pct(bar.rect.x), top: pct(bar.rect.y), height: pct(bar.rect.h) }
+    : { left: pct(bar.rect.x), top: pct(bar.rect.y), width: pct(bar.rect.w) };
+  return (
+    <div
+      className={`divider divider--${bar.dir}`}
+      style={style}
+      role="separator"
+      aria-orientation={row ? "vertical" : "horizontal"}
+      onPointerDown={(e) => {
+        e.preventDefault();
+        const el = e.currentTarget;
+        const box = el.parentElement!.getBoundingClientRect();
+        el.setPointerCapture(e.pointerId);
+        const move = (ev: PointerEvent) => {
+          const ratio = row
+            ? ((ev.clientX - box.left) / box.width - bar.area.x) / bar.area.w
+            : ((ev.clientY - box.top) / box.height - bar.area.y) / bar.area.h;
+          onRatio(ratio);
+        };
+        const up = () => {
+          el.removeEventListener("pointermove", move);
+          el.removeEventListener("pointerup", up);
+        };
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerup", up);
+      }}
+    />
+  );
+}
+
+function serializeWorkspace(groups: Group[], tabs: Tab[], activeGroup: string | null): string {
+  const out: SavedWorkspace = { version: 1, active: 0, groups: [] };
+  for (const g of groups) {
+    const panes: Record<string, SavedPane> = {};
+    let root: LayoutNode | null = g.root;
+    for (const key of leaves(g.root)) {
+      const t = tabs.find((x) => x.key === key);
+      // Containers e sessões que caíram não voltam.
+      if (!t || t.docker || t.exited) {
+        root = root && remove(root, key);
+        continue;
+      }
+      panes[key] = t.ssh
+        ? { title: t.title, icon: t.icon, fixedIcon: t.fixedIcon, ssh: t.ssh, hostId: t.hostId }
+        : { title: t.title, icon: t.icon, shellId: t.shellId };
+    }
+    if (!root) continue;
+    if (g.key === activeGroup) out.active = out.groups.length;
+    out.groups.push({ root, focus: panes[g.focus] ? g.focus : leaves(root)[0], panes });
+  }
+  return JSON.stringify(out);
+}
+
+function restoreWorkspace(text: string, shells: ShellProfile[]): { tabs: Tab[]; groups: Group[]; active: number } | null {
+  let data: SavedWorkspace;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (data?.version !== 1 || !Array.isArray(data.groups)) return null;
+  const tabs: Tab[] = [];
+  const groups: Group[] = [];
+  for (const saved of data.groups) {
+    if (!validNode(saved.root) || !saved.panes) continue;
+    const names = new Map<string, string>();
+    let root: LayoutNode | null = saved.root;
+    for (const old of leaves(saved.root)) {
+      const p = saved.panes[old];
+      const shell = p && !p.ssh ? (shells.find((s) => s.id === p.shellId) ?? shells[0]) : null;
+      if (!p || (!p.ssh && !shell) || (p.ssh && typeof p.ssh.host !== "string")) {
+        root = root && remove(root, old);
+        continue;
+      }
+      const key = newPaneKey();
+      names.set(old, key);
+      tabs.push(
+        p.ssh
+          ? { key, shellId: "", title: p.title, icon: p.icon || "ssh", fixedIcon: p.fixedIcon, exited: false, ssh: p.ssh, hostId: p.hostId }
+          : { key, shellId: shell!.id, title: shell!.name, icon: shell!.icon, exited: false },
+      );
+    }
+    if (!root) continue;
+    root = rename(root, names);
+    const all = leaves(root);
+    const focus = names.get(saved.focus);
+    groups.push({ key: `aba-${++groupCounter}`, root, focus: focus && all.includes(focus) ? focus : all[0] });
+  }
+  return { tabs, groups, active: typeof data.active === "number" ? data.active : 0 };
 }
 
 /** Shells como o PowerShell põem o caminho do executável no título; aí mantém o nome do perfil. */

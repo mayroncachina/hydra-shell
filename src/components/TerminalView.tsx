@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef } from "react";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import {
@@ -11,13 +11,13 @@ import {
   type SshTarget,
   type TerminalSession,
 } from "../core";
-import { terminalTheme } from "../theme/terminal";
 
 export interface TerminalAppearance {
   fontFamily: string;
   fontSize: number;
   cursor: string;
   scrollback: number;
+  theme: ITheme;
 }
 
 export interface TerminalHandle {
@@ -43,6 +43,8 @@ interface Props {
   onExit: (code: number | null) => void;
   onInfo?: (info: RemoteInfo) => void;
   onState?: (state: ConnectionState) => void;
+  /** O que for digitado passa por aqui (broadcast) em vez de ir direto para a sessão. */
+  onInput?: (data: string) => void;
 }
 
 const isWindows = navigator.userAgent.includes("Windows");
@@ -71,13 +73,14 @@ export function TerminalView({
   onExit,
   onInfo,
   onState,
+  onInput,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onOutput, onReady, appearance, ssh, docker });
-  latest.current = { onSession, onTitle, onExit, onInfo, onState, onOutput, onReady, appearance, ssh, docker };
+  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onInput, onOutput, onReady, appearance, ssh, docker });
+  latest.current = { onSession, onTitle, onExit, onInfo, onState, onInput, onOutput, onReady, appearance, ssh, docker };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -92,7 +95,7 @@ export function TerminalView({
       fontSize: look.fontSize,
       cursorStyle: CURSOR[look.cursor] ?? "block",
       scrollback: look.scrollback,
-      theme: terminalTheme,
+      theme: look.theme,
       cursorBlink: true,
       allowProposedApi: true,
       windowsPty: isWindows ? { backend: "conpty" } : undefined,
@@ -120,6 +123,19 @@ export function TerminalView({
         }
       }
       safeFit(fit);
+
+      // O ConPTY pergunta a posição do cursor logo ao abrir e espera a resposta do xterm.
+      // Por isso o teclado é ligado antes da sessão existir: o que chegar antes fica guardado.
+      const early: string[] = [];
+      const send = (data: string) => {
+        const input = latest.current.onInput;
+        if (input) input(data);
+        else session?.write(data);
+      };
+      term.onData((data) => {
+        if (session) send(data);
+        else early.push(data);
+      });
 
       try {
         const s = await openSession({
@@ -150,6 +166,7 @@ export function TerminalView({
           return;
         }
         session = s;
+        for (const data of early.splice(0)) s.write(data);
         latest.current.onSession(s);
         latest.current.onReady?.({ term, session: s, renderer: used });
       } catch (err) {
@@ -157,19 +174,24 @@ export function TerminalView({
         return;
       }
 
-      term.onData((data) => session?.write(data));
       term.onResize(({ cols, rows }) => session?.resize(cols, rows));
       term.onTitleChange((title) => latest.current.onTitle(title));
       term.focus();
     };
     void start();
 
-    const observer = new ResizeObserver(() => safeFit(fit));
+    // Ajusta no próximo quadro: ajustar dentro do aviso do ResizeObserver gera outro aviso em laço.
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => safeFit(fit));
+    });
     observer.observe(host);
 
     return () => {
       disposed = true;
       observer.disconnect();
+      cancelAnimationFrame(frame);
       session?.close();
       latest.current.onSession(null);
       term.dispose();
@@ -179,7 +201,7 @@ export function TerminalView({
   }, [shellId, renderer]);
 
   // Aparência mudou (config.toml salvo ou zoom da fonte): aplica sem reabrir.
-  const { fontFamily, fontSize, cursor, scrollback } = appearance;
+  const { fontFamily, fontSize, cursor, scrollback, theme } = appearance;
   useEffect(() => {
     const term = termRef.current;
     if (!term) return;
@@ -187,8 +209,9 @@ export function TerminalView({
     term.options.fontSize = fontSize;
     term.options.cursorStyle = CURSOR[cursor] ?? "block";
     term.options.scrollback = scrollback;
+    term.options.theme = theme;
     if (fitRef.current) safeFit(fitRef.current);
-  }, [fontFamily, fontSize, cursor, scrollback]);
+  }, [fontFamily, fontSize, cursor, scrollback, theme]);
 
   useEffect(() => {
     if (!active) return;

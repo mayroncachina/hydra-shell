@@ -25,7 +25,7 @@ kbd {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 0 40px rgb(255 8 8 / 0.12), 0 24px 60px rgb(0 0 0 / 0.7);
+  box-shadow: 0 0 40px rgb(var(--accent-rgb) / 0.12), 0 24px 60px rgb(0 0 0 / 0.7);
 }
 
 .quick__head {
@@ -39,7 +39,7 @@ kbd {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--brand-white);
+  color: var(--text-strong);
 }
 
 .quick__input {
@@ -52,7 +52,7 @@ kbd {
   border: 1px solid var(--brand-red-dark);
   border-radius: 7px;
   background: var(--bg-base);
-  box-shadow: 0 0 0 3px rgb(255 8 8 / 0.08);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.08);
 }
 
 .quick__input span {
@@ -65,7 +65,7 @@ kbd {
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--brand-white);
+  color: var(--text-strong);
   font-family: var(--font-mono);
   font-size: 15px;
   user-select: text;
@@ -127,7 +127,7 @@ kbd {
 }
 
 .quick__name {
-  color: var(--brand-white);
+  color: var(--text-strong);
   font-family: var(--font-mono);
 }
 
@@ -210,7 +210,7 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg-base);
-  color: var(--brand-white);
+  color: var(--text-strong);
   font: inherit;
   font-size: 13px;
   user-select: text;
@@ -223,7 +223,7 @@ kbd {
 .field input:focus {
   outline: 0;
   border-color: var(--brand-red-dark);
-  box-shadow: 0 0 0 3px rgb(255 8 8 / 0.08);
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.08);
 }
 
 .field input::placeholder {

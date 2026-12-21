@@ -5,8 +5,9 @@ import { useEffect, useRef, useState } from "react";
 import { appStats, benchFinish, type AppStats, type BenchSettings } from "../core/bench";
 import { TerminalView, type TerminalHandle } from "./TerminalView";
 import { TitleBar } from "./TitleBar";
+import { terminalTheme } from "../theme/terminal";
 
-const appearance = { fontFamily: "JetBrains Mono", fontSize: 13, cursor: "bloco", scrollback: 10000 };
+const appearance = { fontFamily: "JetBrains Mono", fontSize: 13, cursor: "bloco", scrollback: 10000, theme: terminalTheme };
 const TAB_COUNT = 10;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

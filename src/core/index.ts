@@ -2,7 +2,8 @@
 export { appWindow } from "./window";
 export { listShells, openSession } from "./session";
 export type { ConnectionState, RemoteInfo, ShellProfile, TerminalSession } from "./session";
-export { getSettings, onSettingsChanged } from "./settings";
+export { getSettings, onSettingsChanged, setTheme } from "./settings";
+export { loadWorkspace, saveWorkspace } from "./workspace";
 export type { Settings } from "./settings";
 export {
   deleteHost,

@@ -47,6 +47,9 @@ pub struct Appearance {
     /// "bloco", "barra" ou "sublinhado".
     #[serde(rename(deserialize = "cursor"))]
     pub cursor: String,
+    /// Id do tema (ver `src/theme/themes.ts`).
+    #[serde(rename(deserialize = "tema"))]
+    pub theme: String,
 }
 
 impl Default for Appearance {
@@ -55,6 +58,7 @@ impl Default for Appearance {
             font: "JetBrains Mono".into(),
             font_size: 13.0,
             cursor: "bloco".into(),
+            theme: "hydra".into(),
         }
     }
 }
@@ -69,6 +73,9 @@ pub struct TerminalConfig {
     /// "ativa" (só com programa rodando), "sempre" ou "nunca".
     #[serde(rename(deserialize = "confirmar_fechar"))]
     pub confirm_close: String,
+    /// Reabrir as abas e painéis da última vez (`sessoes.json`).
+    #[serde(rename(deserialize = "restaurar_sessoes"))]
+    pub restore_sessions: bool,
 }
 
 impl Default for TerminalConfig {
@@ -77,6 +84,7 @@ impl Default for TerminalConfig {
             default_profile: None,
             scrollback: 10_000,
             confirm_close: "ativa".into(),
+            restore_sessions: true,
         }
     }
 }
@@ -301,6 +309,57 @@ pub fn get_settings(state: tauri::State<'_, SettingsState>) -> Settings {
     state.0.lock().unwrap().clone()
 }
 
+/// Grava `chave = valor` numa seção do config.toml sem mexer no resto (comentários incluídos).
+pub fn upsert(text: &str, section: &str, key: &str, value: &toml::Value) -> String {
+    let header = format!("[{section}]");
+    let line = format!("{key} = {value}");
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let Some(start) = lines.iter().position(|l| l.trim() == header) else {
+        let mut out = text.trim_end().to_string();
+        if !out.is_empty() {
+            out.push_str("\n\n");
+        }
+        out.push_str(&format!("{header}\n{line}\n"));
+        return out;
+    };
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.trim_start().starts_with('['))
+        .map_or(lines.len(), |i| start + 1 + i);
+    let is_key = |l: &str| {
+        l.trim_start()
+            .strip_prefix(key)
+            .is_some_and(|rest| rest.trim_start().starts_with('='))
+    };
+    if let Some(i) = (start + 1..end).find(|&i| is_key(&lines[i])) {
+        lines[i] = line;
+    } else {
+        let last = (start..end)
+            .rev()
+            .find(|&i| !lines[i].trim().is_empty())
+            .unwrap_or(start);
+        lines.insert(last + 1, line);
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+/// Troca o tema no config.toml. A recarga do arquivo avisa a interface.
+#[tauri::command]
+pub fn set_theme(theme: String) -> Result<(), String> {
+    if theme.is_empty() || !theme.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err("tema inválido".into());
+    }
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(CONFIG_FILE);
+    let text = read_optional(&path)?.unwrap_or_default();
+    let updated = upsert(&text, "aparencia", "tema", &toml::Value::String(theme));
+    parse_config(&updated)?;
+    std::fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,6 +392,34 @@ mod tests {
         let (shortcuts, _, error) = merge_shortcuts(Some("[atalhos\n"));
         assert!(error.is_some());
         assert_eq!(shortcuts["aba.nova"], vec!["Mod+T"]);
+    }
+
+    #[test]
+    fn upsert_keeps_comments_and_other_keys() {
+        let theme = toml::Value::String("oceano".into());
+        assert_eq!(
+            upsert("", "aparencia", "tema", &theme),
+            "[aparencia]\ntema = \"oceano\"\n"
+        );
+        let text = "# meu arquivo\n[aparencia]\nfonte = \"Fira\" # gosto\ntema = \"hydra\"\n\n[terminal]\nscrollback = 5\n";
+        let out = upsert(text, "aparencia", "tema", &theme);
+        assert!(out.contains("# meu arquivo") && out.contains("# gosto"));
+        assert!(out.contains("tema = \"oceano\"") && !out.contains("hydra"));
+        let added = upsert(
+            "[aparencia]\nfonte = \"Fira\"\n\n[terminal]\nscrollback = 5\n",
+            "aparencia",
+            "tema",
+            &theme,
+        );
+        assert_eq!(parse_config(&added).unwrap().appearance.theme, "oceano");
+        assert_eq!(parse_config(&added).unwrap().terminal.scrollback, 5);
+        let tema_like = upsert(
+            "[aparencia]\ntemas_extra = 1\n",
+            "aparencia",
+            "tema",
+            &theme,
+        );
+        assert!(tema_like.contains("temas_extra = 1") && tema_like.contains("tema = \"oceano\""));
     }
 
     #[test]

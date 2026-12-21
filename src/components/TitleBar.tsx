@@ -4,7 +4,13 @@ import { appWindow } from "../core";
 import logo from "../logo-inline.svg";
 import "./TitleBar.css";
 
-export function TitleBar() {
+interface Props {
+  /** Clique na busca: abre a paleta. */
+  onSearch?: () => void;
+  searchHint?: string;
+}
+
+export function TitleBar({ onSearch, searchHint }: Props) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -19,10 +25,10 @@ export function TitleBar() {
     <header className="titlebar">
       <img className="titlebar__logo" src={logo} alt="Hydra Shell" data-tauri-drag-region />
       <div className="titlebar__drag" data-tauri-drag-region />
-      <div className="titlebar__search" role="search" aria-label="Buscar">
-        <span>Buscar sessões, comandos, servidores…</span>
-        <kbd>Ctrl+K</kbd>
-      </div>
+      <button className="titlebar__search" aria-label="Buscar abas, conexões e ações" onClick={onSearch}>
+        <span>Buscar abas, conexões, ações…</span>
+        {searchHint && <kbd>{searchHint}</kbd>}
+      </button>
       <div className="titlebar__drag" data-tauri-drag-region />
       <div className="titlebar__buttons">
         <button className="titlebar__button" aria-label="Minimizar" onClick={() => appWindow.minimize()}>

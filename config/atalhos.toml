@@ -45,6 +45,7 @@ versao = 1
 "painel.redimensionar"  = "Alt+Shift+Setas"
 "painel.maximizar"      = "Mod+Enter"
 "painel.fechar"         = "Mod+Alt+W"
+"painel.broadcast"      = "Mod+Alt+B"       # o que digitar vai para todos os painéis da aba
 
 # ── Terminal ─────────────────────────────────────────────────────────────────
 "terminal.copiar"       = "Mod+C"

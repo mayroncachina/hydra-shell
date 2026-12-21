@@ -307,10 +307,11 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 ### Fase 3 — Produtividade
 
 🖼️ Telas: [Painéis divididos + broadcast](TELAS.md#paineisbroadcast) · [Paleta de comandos](TELAS.md#paletacomandos) · [Snippets](TELAS.md#snippets) · [Histórico de comandos](TELAS.md#historico) · [Configurações › Aparência e temas](TELAS.md#configaparencia)
-- [ ] Painéis divididos (horizontal/vertical) e redimensionáveis
-- [ ] Salvar e restaurar layouts/sessões
-- [ ] Paleta de comandos (Ctrl+Shift+P)
-- [ ] Temas (cores ANSI + interface)
+- [x] Painéis divididos (horizontal/vertical) e redimensionáveis (arrastando a divisória ou `Alt+Shift+Setas`), foco com `Alt+Setas`, maximizar e fechar painel
+- [x] Broadcast: digitar em todos os painéis da aba (`Mod+Alt+B`), com painel fora do broadcast
+- [x] Salvar e restaurar layouts/sessões (`sessoes.json`; sem senha nem conteúdo; containers não voltam)
+- [x] Paleta de comandos (Ctrl+Shift+P): ">" para ações; sem ">", abas abertas, conexões e perfis. A busca da barra de título abre a paleta
+- [x] Temas (cores ANSI + interface): Hydra, Grafite, Oceano e Claro; troca pela paleta e grava no config.toml
 - [ ] Sugestões de comando / histórico
 
 ### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
@@ -392,7 +393,7 @@ Local do arquivo:
 
 ```toml
 [aparencia]
-tema = "hydra-escuro"
+tema = "hydra"            # hydra | grafite | oceano | claro (também pela paleta: "Tema: …")
 fonte = "JetBrains Mono"
 tamanho_fonte = 13
 cursor = "bloco"          # bloco | barra | sublinhado
@@ -402,6 +403,7 @@ opacidade = 1.0
 perfil_padrao = "powershell"
 scrollback = 10000
 copiar_ao_selecionar = false
+restaurar_sessoes = true  # reabre as abas e painéis da última vez (sessoes.json); containers não voltam
 
 [[perfis]]
 id = "powershell"
