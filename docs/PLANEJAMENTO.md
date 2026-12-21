@@ -214,10 +214,10 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 
 🖼️ Telas: [Janela principal](TELAS.md#mainc) · [Primeira execução · boas-vindas animada](TELAS.md#boasvindas) · [Confirmar fechar aba](TELAS.md#fecharaba) · [Estados vazios](TELAS.md#estadosvazios) · [Configurações › Terminal](TELAS.md#configterminal) · [Configurações › Perfis locais](TELAS.md#configperfis) · [Alternativa A · abas no topo + barra lateral de hosts](TELAS.md#main) · [Alternativa B · sessões na lateral + blocos de comando](TELAS.md#mainb)
 - [x] Janela sem decoração nativa, barra de título própria com abas
-- [ ] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos) — **feito em parte:** abrir, fechar e atalhos prontos; falta reordenar arrastando
+- [x] Abrir/fechar/reordenar abas; atalhos padrão (Mod+T, Mod+W, Ctrl+Tab, Ctrl+1..9 — `Mod` = Ctrl+Shift no Win/Linux, ⌘ no Mac; por escolha do usuário, **Ctrl+W** fecha a aba e **Ctrl+K** abre a busca/atalhos)
 - [x] Perfis locais detectados automaticamente (PowerShell, cmd, WSL, bash, zsh)
 - [x] Arquivo de configuração com recarga ao salvar
-- [ ] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte — **feito em parte:** zoom de fonte pronto; faltam atalhos de copiar e colar, busca no scroll e links clicáveis
+- [x] Copiar/colar, busca no scroll, links clicáveis, zoom de fonte (Ctrl+Shift+C/V, Ctrl+Shift+F, Ctrl+clique no link)
 
 ### Fase 2 — SSH
 

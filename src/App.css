@@ -220,3 +220,57 @@
   font-size: 11px;
   color: var(--text-body);
 }
+
+/* Buscar no terminal (Mod+F) */
+.terminal-find {
+  position: absolute;
+  top: 8px;
+  right: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elevated, #1c1416);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+}
+
+.terminal-find input {
+  width: 200px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  outline: none;
+}
+
+.terminal-find input:focus {
+  border-color: var(--brand-red);
+}
+
+.terminal-find__count {
+  min-width: 52px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.terminal-find button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.terminal-find button:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-body);
+}

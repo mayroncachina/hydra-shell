@@ -29,7 +29,7 @@ import {
 } from "./core";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
-import { TerminalView, type TerminalAppearance } from "./components/TerminalView";
+import { sendTerminalAction, TerminalView, type TerminalAppearance } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
@@ -396,6 +396,17 @@ export default function App() {
     [tabs, settings, removePanes],
   );
 
+  const moveGroup = useCallback((key: string, index: number) => {
+    setGroups((gs) => {
+      const from = gs.findIndex((g) => g.key === key);
+      if (from < 0) return gs;
+      const next = [...gs];
+      const [g] = next.splice(from, 1);
+      next.splice(Math.max(0, Math.min(index, next.length)), 0, g);
+      return next;
+    });
+  }, []);
+
   const closeGroup = useCallback(
     (key: string) => {
       const g = groups.find((x) => x.key === key);
@@ -589,6 +600,13 @@ export default function App() {
           if (panes < 2) return;
           s.toggleBroadcast();
           break;
+        case "terminal.copiar":
+        case "terminal.colar":
+        case "terminal.buscar":
+        case "terminal.limpar":
+          if (!g) return;
+          sendTerminalAction(match.action);
+          break;
         case "terminal.fonte_maior":
           setFontDelta((d) => d + 1);
           break;
@@ -755,6 +773,7 @@ export default function App() {
         newHostHint={label(shortcuts, "ssh.nova_conexao")}
         onSelect={setActiveGroup}
         onClose={closeGroup}
+        onMove={moveGroup}
         onNew={newTab}
         onConnectHost={(host) => connect(hostTarget(host, hosts), host.name, host)}
         onEditHost={setEditingHost}

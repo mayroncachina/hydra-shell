@@ -19,6 +19,7 @@ use std::sync::Mutex;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(pty::Sessions::default())
         .manage(bench::BenchState::default())
         .manage(history::HistoryState::default())

@@ -41,6 +41,8 @@ interface Props {
   containersHint: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
+  /** Arrastou a aba `key` para a posição `index`. */
+  onMove: (key: string, index: number) => void;
   onNew: (shellId?: string) => void;
   onConnectHost: (host: Host) => void;
   onEditHost: (host: Host) => void;
@@ -66,6 +68,7 @@ export function TabBar({
   containersHint,
   onSelect,
   onClose,
+  onMove,
   onNew,
   onConnectHost,
   onEditHost,
@@ -75,6 +78,41 @@ export function TabBar({
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  // Arrastar para reordenar: começa depois de 5 px, para não atrapalhar o clique.
+  const [drag, setDrag] = useState<{ key: string; to: number } | null>(null);
+  const dragged = useRef(false);
+
+  const startDrag = (e: React.MouseEvent, key: string) => {
+    if (e.button !== 0) return;
+    const startX = e.clientX;
+    dragged.current = false;
+    let to = -1;
+    const onMoveMouse = (ev: MouseEvent) => {
+      if (!dragged.current && Math.abs(ev.clientX - startX) < 5) return;
+      dragged.current = true;
+      const els = Array.from(navRef.current?.querySelectorAll<HTMLElement>(".tab") ?? []);
+      to = els.findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        return ev.clientX < r.left + r.width / 2;
+      });
+      if (to < 0) to = els.length;
+      setDrag({ key, to });
+    };
+    const onUp = () => {
+      window.removeEventListener("mousemove", onMoveMouse);
+      window.removeEventListener("mouseup", onUp);
+      if (dragged.current && to >= 0) {
+        const from = tabs.findIndex((t) => t.key === key);
+        // `to` conta a própria aba; depois de tirá-la, quem estava à direita anda uma casa.
+        const index = to > from ? to - 1 : to;
+        if (index !== from) onMove(key, index);
+      }
+      setDrag(null);
+    };
+    window.addEventListener("mousemove", onMoveMouse);
+    window.addEventListener("mouseup", onUp);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -86,21 +124,27 @@ export function TabBar({
   }, [menuOpen]);
 
   return (
-    <nav className="tabbar" role="tablist">
+    <nav className={`tabbar${drag ? " tabbar--dragging" : ""}`} role="tablist" ref={navRef}>
       {tabs.map((tab, i) => (
         <div
           key={tab.key}
           role="tab"
           aria-selected={tab.key === activeKey}
-          className={`tab${tab.key === activeKey ? " tab--active" : ""}${tab.exited ? " tab--exited" : ""}`}
+          className={`tab${tab.key === activeKey ? " tab--active" : ""}${tab.exited ? " tab--exited" : ""}${drag?.key === tab.key ? " tab--dragging" : ""}${drag && drag.to === i && drag.key !== tab.key ? " tab--drop-before" : ""}${drag && drag.to === tabs.length && i === tabs.length - 1 && drag.key !== tab.key ? " tab--drop-after" : ""}`}
           title={tab.title}
           onMouseDown={(e) => {
             if (e.button === 1) {
               e.preventDefault();
               onClose(tab.key);
-            }
+            } else if (!(e.target as HTMLElement).closest("button")) startDrag(e, tab.key);
           }}
-          onClick={() => onSelect(tab.key)}
+          onClick={() => {
+            if (dragged.current) {
+              dragged.current = false;
+              return;
+            }
+            onSelect(tab.key);
+          }}
         >
           <span className="tab__icon">
             <ShellIcon icon={tab.icon} />

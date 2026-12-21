@@ -291,3 +291,20 @@
   border-color: var(--brand-red);
   color: var(--brand-red-light);
 }
+
+/* Arrastar para reordenar */
+.tabbar--dragging .tab {
+  cursor: grabbing;
+}
+
+.tab--dragging {
+  opacity: 0.5;
+}
+
+.tab--drop-before {
+  box-shadow: inset 2px 0 0 var(--brand-red);
+}
+
+.tab--drop-after {
+  box-shadow: inset -2px 0 0 var(--brand-red);
+}

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { SearchAddon } from "@xterm/addon-search";
+import { WebLinksAddon } from "@xterm/addon-web-links";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
   openSession,
   type ConnectionState,
@@ -56,6 +60,15 @@ interface Props {
 
 const isWindows = navigator.userAgent.includes("Windows");
 
+/** Ações do terminal que o App manda para o painel com foco (atalhos de `atalhos.toml`). */
+export type TerminalAction = "terminal.copiar" | "terminal.colar" | "terminal.buscar" | "terminal.limpar";
+export const TERMINAL_ACTION_EVENT = "hydra:terminal";
+
+/** Manda uma ação para o terminal com foco. */
+export function sendTerminalAction(action: TerminalAction) {
+  window.dispatchEvent(new CustomEvent<TerminalAction>(TERMINAL_ACTION_EVENT, { detail: action }));
+}
+
 const CURSOR: Record<string, "block" | "bar" | "underline"> = {
   bloco: "block",
   barra: "bar",
@@ -92,6 +105,14 @@ export function TerminalView({
   const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker });
   latest.current = { onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker };
   const ghostRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<SearchAddon | null>(null);
+  const findInputRef = useRef<HTMLInputElement>(null);
+  const [find, setFind] = useState<{ open: boolean; text: string; index: number; count: number }>({
+    open: false,
+    text: "",
+    index: 0,
+    count: 0,
+  });
 
   useEffect(() => {
     const host = hostRef.current;
@@ -113,6 +134,18 @@ export function TerminalView({
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    const searchAddon = new SearchAddon();
+    term.loadAddon(searchAddon);
+    searchRef.current = searchAddon;
+    searchAddon.onDidChangeResults(({ resultIndex, resultCount }) =>
+      setFind((f) => ({ ...f, index: resultIndex, count: resultCount })),
+    );
+    // Links: Ctrl+clique abre no navegador (clique simples fica para selecionar texto).
+    term.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        if (event.ctrlKey || event.metaKey) void openUrl(uri).catch(() => {});
+      }),
+    );
     termRef.current = term;
     fitRef.current = fit;
 
@@ -264,6 +297,7 @@ export function TerminalView({
       latest.current.onSession(null);
       term.dispose();
       termRef.current = null;
+      searchRef.current = null;
       fitRef.current = null;
     };
   }, [shellId, renderer]);
@@ -281,6 +315,61 @@ export function TerminalView({
     if (fitRef.current) safeFit(fitRef.current);
   }, [fontFamily, fontSize, cursor, scrollback, theme]);
 
+  // Copiar, colar, buscar e limpar, vindos dos atalhos (só o painel com foco responde).
+  useEffect(() => {
+    if (!active) return;
+    const onAction = (e: Event) => {
+      const term = termRef.current;
+      if (!term) return;
+      switch ((e as CustomEvent<TerminalAction>).detail) {
+        case "terminal.copiar": {
+          const text = term.getSelection();
+          if (text) void writeText(text).catch(() => {});
+          break;
+        }
+        case "terminal.colar":
+          void readText().then((text) => text && term.paste(text)).catch(() => {});
+          break;
+        case "terminal.buscar": {
+          const selected = term.getSelection();
+          setFind((f) => ({ ...f, open: true, text: selected && !selected.includes("\n") ? selected : f.text }));
+          window.setTimeout(() => findInputRef.current?.select(), 0);
+          break;
+        }
+        case "terminal.limpar":
+          term.clear();
+          break;
+      }
+    };
+    window.addEventListener(TERMINAL_ACTION_EVENT, onAction);
+    return () => window.removeEventListener(TERMINAL_ACTION_EVENT, onAction);
+  }, [active]);
+
+  const searchOptions = {
+    decorations: {
+      matchBackground: "#7a5c12",
+      matchOverviewRuler: "#e8a33d",
+      activeMatchBackground: "#e5383b",
+      activeMatchColorOverviewRuler: "#e5383b",
+    },
+  };
+  const findNext = (text: string, back = false) => {
+    const s = searchRef.current;
+    if (!s) return;
+    if (!text) {
+      s.clearDecorations();
+      setFind((f) => ({ ...f, index: 0, count: 0 }));
+      return;
+    }
+    if (back) s.findPrevious(text, searchOptions);
+    else s.findNext(text, { ...searchOptions, incremental: true });
+  };
+  const closeFind = () => {
+    searchRef.current?.clearDecorations();
+    setFind((f) => ({ ...f, open: false }));
+    termRef.current?.focus();
+  };
+
   useEffect(() => {
     if (!active) return;
     const fit = fitRef.current;
@@ -291,6 +380,45 @@ export function TerminalView({
   return (
     <div className="terminal-view" ref={hostRef}>
       <div className="terminal-ghost" ref={ghostRef} hidden aria-hidden />
+      {find.open && (
+        <div className="terminal-find" role="search" onMouseDown={(e) => e.stopPropagation()}>
+          <input
+            ref={findInputRef}
+            value={find.text}
+            placeholder="Buscar no terminal"
+            aria-label="Buscar no terminal"
+            spellCheck={false}
+            autoFocus
+            onChange={(e) => {
+              const text = e.target.value;
+              setFind((f) => ({ ...f, text }));
+              findNext(text);
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Escape") {
+                e.preventDefault();
+                closeFind();
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                findNext(find.text, e.shiftKey);
+              }
+            }}
+          />
+          <span className="terminal-find__count">
+            {find.text ? (find.count ? `${find.index + 1} de ${find.count}` : "nada") : ""}
+          </span>
+          <button title="Anterior (Shift+Enter)" onClick={() => findNext(find.text, true)}>
+            ↑
+          </button>
+          <button title="Próximo (Enter)" onClick={() => findNext(find.text)}>
+            ↓
+          </button>
+          <button title="Fechar (Esc)" onClick={closeFind}>
+            ✕
+          </button>
+        </div>
+      )}
     </div>
   );
 }
