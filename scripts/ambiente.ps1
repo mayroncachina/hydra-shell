@@ -7,6 +7,10 @@
 # Uso (na raiz do projeto):
 #   . .\scripts\ambiente.ps1
 #
+# Se o Windows bloquear scripts ("a execução de scripts foi desabilitada"),
+# libere só para o terminal atual antes:
+#   Set-ExecutionPolicy -Scope Process Bypass
+#
 # Para instalar as ferramentas do zero numa máquina nova:
 #   .\scripts\instalar-ambiente.ps1
 

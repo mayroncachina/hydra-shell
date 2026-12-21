@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Detecção dos shells locais (perfis) disponíveis nesta máquina.
+
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+/// Um shell local que o usuário pode abrir numa aba.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShellProfile {
+    /// Identificador estável, usado na configuração (ex.: "powershell").
+    pub id: String,
+    /// Nome mostrado na interface.
+    pub name: String,
+    pub program: String,
+    pub args: Vec<String>,
+    /// Ícone do sistema: "windows", "ubuntu", "linux", "apple"...
+    pub icon: String,
+}
+
+impl ShellProfile {
+    fn new(id: &str, name: &str, program: PathBuf, args: &[&str], icon: &str) -> Self {
+        Self {
+            id: id.into(),
+            name: name.into(),
+            program: program.to_string_lossy().into_owned(),
+            args: args.iter().map(|a| a.to_string()).collect(),
+            icon: icon.into(),
+        }
+    }
+}
+
+/// Procura um executável no PATH, como o `which`.
+pub fn find_in_path(program: &str) -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    let exts: Vec<String> = if cfg!(windows) {
+        std::env::var("PATHEXT")
+            .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())
+            .split(';')
+            .map(|e| e.to_ascii_lowercase())
+            .collect()
+    } else {
+        vec![String::new()]
+    };
+    for dir in std::env::split_paths(&path) {
+        let base = dir.join(program);
+        if Path::new(program).extension().is_some() && base.is_file() {
+            return Some(base);
+        }
+        for ext in &exts {
+            let candidate = dir.join(format!("{program}{ext}"));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+/// Lista os shells encontrados, na ordem em que aparecem no menu de nova aba.
+/// O primeiro é o padrão.
+pub fn detect() -> Vec<ShellProfile> {
+    let mut found = Vec::new();
+
+    #[cfg(windows)]
+    {
+        if let Some(p) = find_in_path("pwsh.exe") {
+            found.push(ShellProfile::new(
+                "pwsh",
+                "PowerShell 7",
+                p,
+                &["-NoLogo"],
+                "windows",
+            ));
+        }
+        if let Some(p) = find_in_path("powershell.exe") {
+            found.push(ShellProfile::new(
+                "powershell",
+                "Windows PowerShell",
+                p,
+                &["-NoLogo"],
+                "windows",
+            ));
+        }
+        if let Some(p) = find_in_path("cmd.exe") {
+            found.push(ShellProfile::new(
+                "cmd",
+                "Prompt de Comando",
+                p,
+                &[],
+                "windows",
+            ));
+        }
+        if let Some(p) = find_in_path("wsl.exe") {
+            found.push(ShellProfile::new("wsl", "WSL", p, &["--cd", "~"], "ubuntu"));
+        }
+        // Git Bash, se instalado no lugar padrão.
+        let git_bash = PathBuf::from(r"C:\Program Files\Git\bin\bash.exe");
+        if git_bash.is_file() {
+            found.push(ShellProfile::new(
+                "git-bash",
+                "Git Bash",
+                git_bash,
+                &["--login", "-i"],
+                "git",
+            ));
+        }
+    }
+
+    #[cfg(not(windows))]
+    {
+        let icon = if cfg!(target_os = "macos") {
+            "apple"
+        } else {
+            "linux"
+        };
+        // O shell do usuário vem primeiro.
+        if let Some(user_shell) = std::env::var_os("SHELL").map(PathBuf::from) {
+            if user_shell.is_file() {
+                let name = user_shell
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "shell".into());
+                found.push(ShellProfile::new(&name, &name, user_shell, &["-l"], icon));
+            }
+        }
+        for name in ["zsh", "bash", "fish"] {
+            if found.iter().any(|s| s.id == name) {
+                continue;
+            }
+            if let Some(p) = find_in_path(name) {
+                found.push(ShellProfile::new(name, name, p, &["-l"], icon));
+            }
+        }
+    }
+
+    found
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_at_least_one_shell() {
+        let shells = detect();
+        assert!(!shells.is_empty(), "nenhum shell encontrado");
+    }
+}
+
+/// Abre cada shell detectado num pty de verdade, roda um `echo` e confere a saída.
+/// Lento e depende da máquina, por isso fica fora do `cargo test` normal:
+/// `cargo test -- --ignored every_shell_runs_a_command --nocapture`
+#[cfg(test)]
+mod live {
+    use super::detect;
+    use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+    use std::io::{Read, Write};
+    use std::sync::mpsc;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    #[ignore]
+    fn every_shell_runs_a_command() {
+        for profile in detect() {
+            let pair = native_pty_system()
+                .openpty(PtySize {
+                    rows: 24,
+                    cols: 100,
+                    pixel_width: 0,
+                    pixel_height: 0,
+                })
+                .unwrap();
+            let mut cmd = CommandBuilder::new(&profile.program);
+            cmd.args(&profile.args);
+            let mut child = pair.slave.spawn_command(cmd).unwrap();
+            drop(pair.slave);
+            let mut reader = pair.master.try_clone_reader().unwrap();
+            let mut writer = pair.master.take_writer().unwrap();
+
+            let (tx, rx) = mpsc::channel::<Vec<u8>>();
+            std::thread::spawn(move || {
+                let mut buf = [0u8; 4096];
+                while let Ok(n) = reader.read(&mut buf) {
+                    if n == 0 || tx.send(buf[..n].to_vec()).is_err() {
+                        break;
+                    }
+                }
+            });
+
+            // O ConPTY pergunta a posição do cursor (ESC[6n) e espera a resposta,
+            // que no app vem do xterm.js. Aqui respondemos na mão.
+            writer.write_all(b"\x1b[1;1R").unwrap();
+            writer.flush().unwrap();
+            std::thread::sleep(Duration::from_millis(2500));
+            writer.write_all(b"echo hydra-ok\r").unwrap();
+            writer.flush().unwrap();
+
+            let deadline = Instant::now() + Duration::from_secs(15);
+            let mut out = Vec::new();
+            let mut ok = false;
+            while Instant::now() < deadline {
+                if let Ok(chunk) = rx.recv_timeout(Duration::from_millis(200)) {
+                    out.extend(chunk);
+                }
+                let text = String::from_utf8_lossy(&out);
+                // Procura a saída do echo, não o eco da linha digitada.
+                if text.replace("echo hydra-ok", "").contains("hydra-ok") {
+                    ok = true;
+                    break;
+                }
+            }
+            let _ = child.kill();
+            println!("{:<20} {}", profile.name, if ok { "ok" } else { "FALHOU" });
+            assert!(
+                ok,
+                "{} não respondeu:\n{}",
+                profile.name,
+                String::from_utf8_lossy(&out)
+            );
+        }
+    }
+}
