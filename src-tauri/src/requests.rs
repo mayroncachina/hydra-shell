@@ -1,0 +1,776 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Requisições HTTP: coleções (`.http`), ambientes com variáveis e o envio.
+//!
+//! Arquivos, na pasta de configuração:
+//! - `requisicoes/<coleção>.http`: as requisições, no formato `.http` (vai bem no git);
+//! - `requisicoes/ambientes/<nome>.json`: variáveis de cada ambiente. Os valores marcados
+//!   como segredo não ficam no arquivo: vão para o cofre do sistema.
+//!
+//! As variáveis `{{nome}}` são trocadas aqui no núcleo, na hora de enviar, para que os
+//! segredos não passem pela interface. Sobram para a interface só os nomes.
+
+use crate::config::config_dir;
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
+
+const KEYRING_SERVICE: &str = "Hydra Shell";
+/// Ambiente com as variáveis que valem em todos.
+pub const GLOBALS: &str = "_globais";
+/// Corpo maior que isso é cortado na resposta.
+const MAX_BODY: usize = 20 * 1024 * 1024;
+const TIMEOUT: Duration = Duration::from_secs(60);
+
+static VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*([^{}\s]+)\s*\}\}").unwrap());
+
+fn dir() -> PathBuf {
+    config_dir().join("requisicoes")
+}
+
+fn env_dir() -> PathBuf {
+    dir().join("ambientes")
+}
+
+/// Nome de arquivo seguro: letras, números, espaço, `_ . -`, sem começar com ponto.
+fn valid_name(name: &str) -> Result<(), String> {
+    let ok = !name.is_empty()
+        && name.len() <= 100
+        && !name.starts_with('.')
+        && !name.ends_with(' ')
+        && name
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, ' ' | '_' | '-' | '.'));
+    if ok {
+        Ok(())
+    } else {
+        Err(format!("nome inválido: {name}"))
+    }
+}
+
+fn write_atomic(path: &std::path::Path, content: &str) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, content).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+// ── Coleções ───────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Collection {
+    pub name: String,
+    pub content: String,
+}
+
+#[tauri::command]
+pub fn req_list_collections() -> Result<Vec<Collection>, String> {
+    let mut out = Vec::new();
+    let entries = match std::fs::read_dir(dir()) {
+        Ok(e) => e,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(e.to_string()),
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("http") {
+            continue;
+        }
+        let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if let Ok(content) = std::fs::read_to_string(&path) {
+            out.push(Collection {
+                name: name.to_string(),
+                content,
+            });
+        }
+    }
+    out.sort_by_key(|c| c.name.to_lowercase());
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn req_save_collection(
+    name: String,
+    content: String,
+    previous: Option<String>,
+) -> Result<(), String> {
+    valid_name(&name)?;
+    write_atomic(&dir().join(format!("{name}.http")), &content)?;
+    if let Some(old) = previous.filter(|p| *p != name) {
+        valid_name(&old)?;
+        let _ = std::fs::remove_file(dir().join(format!("{old}.http")));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn req_delete_collection(name: String) -> Result<(), String> {
+    valid_name(&name)?;
+    std::fs::remove_file(dir().join(format!("{name}.http"))).map_err(|e| e.to_string())
+}
+
+// ── Ambientes ──────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Variable {
+    pub name: String,
+    /// Sem valor quando é segredo (o valor fica no cofre).
+    #[serde(default)]
+    pub value: Option<String>,
+    #[serde(default)]
+    pub secret: bool,
+    /// Manual, importado, resposta…
+    #[serde(default)]
+    pub origin: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Environment {
+    pub name: String,
+    #[serde(default)]
+    pub color: String,
+    /// Produção: métodos que alteram dados pedem confirmação.
+    #[serde(default)]
+    pub protected: bool,
+    /// Só GET, HEAD e OPTIONS.
+    #[serde(default)]
+    pub read_only: bool,
+    #[serde(default)]
+    pub variables: Vec<Variable>,
+}
+
+fn secret_entry(env: &str, var: &str) -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEYRING_SERVICE, &format!("req:{env}:{var}")).map_err(|e| e.to_string())
+}
+
+fn load_environment(name: &str) -> Result<Option<Environment>, String> {
+    valid_name(name)?;
+    let path = env_dir().join(format!("{name}.json"));
+    match std::fs::read_to_string(&path) {
+        Ok(text) => serde_json::from_str(&text)
+            .map(Some)
+            .map_err(|e| format!("{}: {e}", path.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[tauri::command]
+pub fn req_list_environments() -> Result<Vec<Environment>, String> {
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(env_dir()) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if let Ok(Some(mut env)) = load_environment(name) {
+                env.name = name.to_string();
+                for v in &mut env.variables {
+                    if v.secret {
+                        v.value = None;
+                    }
+                }
+                out.push(env);
+            }
+        }
+    }
+    out.sort_by_key(|e| (e.name != GLOBALS, e.name.to_lowercase()));
+    Ok(out)
+}
+
+/// Um segredo digitado na interface (vai direto para o cofre).
+#[derive(Debug, Deserialize)]
+pub struct SecretValue {
+    pub name: String,
+    pub value: String,
+}
+
+#[tauri::command]
+pub fn req_save_environment(
+    environment: Environment,
+    secrets: Vec<SecretValue>,
+    previous: Option<String>,
+) -> Result<(), String> {
+    valid_name(&environment.name)?;
+    let mut env = environment;
+    for s in &secrets {
+        secret_entry(&env.name, &s.name)?
+            .set_password(&s.value)
+            .map_err(|e| e.to_string())?;
+    }
+    // Renomeado: os segredos mudam de chave no cofre.
+    if let Some(old) = previous.as_deref().filter(|p| *p != env.name) {
+        valid_name(old)?;
+        for v in env.variables.iter().filter(|v| v.secret) {
+            if secrets.iter().any(|s| s.name == v.name) {
+                continue;
+            }
+            if let Ok(value) =
+                secret_entry(old, &v.name).and_then(|e| e.get_password().map_err(|e| e.to_string()))
+            {
+                secret_entry(&env.name, &v.name)?
+                    .set_password(&value)
+                    .map_err(|e| e.to_string())?;
+            }
+        }
+        req_delete_environment(old.to_string())?;
+    }
+    // Segredo que deixou de existir sai do cofre.
+    if let Ok(Some(before)) = load_environment(&env.name) {
+        for v in before.variables.iter().filter(|v| v.secret) {
+            if !env.variables.iter().any(|n| n.secret && n.name == v.name)
+                && let Ok(entry) = secret_entry(&env.name, &v.name)
+            {
+                let _ = entry.delete_credential();
+            }
+        }
+    }
+    for v in &mut env.variables {
+        if v.secret {
+            v.value = None;
+        }
+    }
+    let text = serde_json::to_string_pretty(&env).map_err(|e| e.to_string())?;
+    write_atomic(&env_dir().join(format!("{}.json", env.name)), &text)
+}
+
+#[tauri::command]
+pub fn req_delete_environment(name: String) -> Result<(), String> {
+    if let Some(env) = load_environment(&name)? {
+        for v in env.variables.iter().filter(|v| v.secret) {
+            if let Ok(entry) = secret_entry(&name, &v.name) {
+                let _ = entry.delete_credential();
+            }
+        }
+    }
+    match std::fs::remove_file(env_dir().join(format!("{name}.json"))) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Mostra um segredo, a pedido (botão "Mostrar").
+#[tauri::command]
+pub fn req_reveal_secret(environment: String, name: String) -> Result<String, String> {
+    valid_name(&environment)?;
+    secret_entry(&environment, &name)?
+        .get_password()
+        .map_err(|_| "segredo não encontrado no cofre".to_string())
+}
+
+// ── Variáveis ──────────────────────────────────────────────────────────────
+
+/// Valores para trocar `{{nome}}`: globais, depois o ambiente (que vence).
+fn variables_for(
+    environment: Option<&str>,
+) -> Result<(HashMap<String, String>, Option<Environment>), String> {
+    let mut values = HashMap::new();
+    let mut chosen = None;
+    let names: Vec<&str> = std::iter::once(GLOBALS).chain(environment).collect();
+    for name in names {
+        let Some(env) = load_environment(name)? else {
+            continue;
+        };
+        for v in &env.variables {
+            let value = if v.secret {
+                secret_entry(name, &v.name)
+                    .ok()
+                    .and_then(|e| e.get_password().ok())
+            } else {
+                v.value.clone()
+            };
+            if let Some(value) = value {
+                values.insert(v.name.clone(), value);
+            }
+        }
+        if name != GLOBALS {
+            chosen = Some(env);
+        }
+    }
+    Ok((values, chosen))
+}
+
+fn uuid_v4() -> String {
+    let mut b = [0u8; 16];
+    let _ = getrandom::fill(&mut b);
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
+    format!(
+        "{}-{}-{}-{}-{}",
+        &h[0..8],
+        &h[8..12],
+        &h[12..16],
+        &h[16..20],
+        &h[20..32]
+    )
+}
+
+/// Troca as variáveis do texto; as que não têm valor vão para `missing`.
+pub fn resolve(text: &str, values: &HashMap<String, String>, missing: &mut Vec<String>) -> String {
+    VAR.replace_all(text, |c: &regex::Captures| {
+        let name = &c[1];
+        let auto = match name {
+            "$uuid" => Some(uuid_v4()),
+            "$timestamp" => std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .map(|d| d.as_secs().to_string()),
+            "$randomInt" => {
+                let mut b = [0u8; 2];
+                let _ = getrandom::fill(&mut b);
+                Some((u16::from_le_bytes(b) % 1000).to_string())
+            }
+            _ => name
+                .strip_prefix("$env.")
+                .and_then(|n| std::env::var(n).ok()),
+        };
+        match auto.or_else(|| values.get(name).cloned()) {
+            Some(v) => v,
+            None => {
+                if !missing.iter().any(|m| m == name) {
+                    missing.push(name.to_string());
+                }
+                c[0].to_string()
+            }
+        }
+    })
+    .into_owned()
+}
+
+// ── Envio ──────────────────────────────────────────────────────────────────
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyValue {
+    pub name: String,
+    pub value: String,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase", tag = "kind")]
+pub enum Body {
+    #[default]
+    None,
+    Json {
+        text: String,
+    },
+    Text {
+        text: String,
+    },
+    Form {
+        fields: Vec<KeyValue>,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(
+    rename_all = "camelCase",
+    tag = "kind",
+    rename_all_fields = "camelCase"
+)]
+pub enum Auth {
+    #[default]
+    None,
+    Bearer {
+        token: String,
+    },
+    Basic {
+        user: String,
+        password: String,
+    },
+    ApiKey {
+        name: String,
+        value: String,
+        #[serde(default)]
+        in_query: bool,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpRequest {
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub headers: Vec<KeyValue>,
+    #[serde(default)]
+    pub body: Body,
+    #[serde(default)]
+    pub auth: Auth,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpResponse {
+    pub status: u16,
+    pub status_text: String,
+    pub headers: Vec<(String, String)>,
+    pub body: String,
+    /// Corpo em bytes (antes de cortar).
+    pub size: usize,
+    pub truncated: bool,
+    pub time_ms: u64,
+    pub url: String,
+}
+
+#[derive(Default)]
+pub struct HttpState(Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>);
+
+const SAFE_METHODS: [&str; 3] = ["GET", "HEAD", "OPTIONS"];
+
+/// Instala o `ring` como criptografia do rustls (uma vez por processo).
+/// O `ring` não tem troca de chaves pós-quântica (daí o aviso de obsoleto), mas evita o
+/// `aws-lc-rs`, que pede NASM para compilar no Windows; o SSH já usa `ring`.
+#[allow(deprecated)]
+fn crypto() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+    });
+}
+
+fn explain(err: &reqwest::Error) -> String {
+    let text = format!("{err:?}").to_lowercase();
+    if err.is_timeout() {
+        "Tempo esgotado: o servidor não respondeu a tempo.".into()
+    } else if text.contains("dns") || text.contains("resolve") || text.contains("no such host") {
+        "Endereço não encontrado: confira o nome do servidor.".into()
+    } else if text.contains("certificate") || text.contains("invalidcertificate") {
+        "Certificado não confiável para este endereço.".into()
+    } else if text.contains("refused") || text.contains("10061") {
+        "Conexão recusada: nada respondendo nesse endereço e porta.".into()
+    } else if err.is_builder() {
+        format!("Requisição inválida: {err}")
+    } else {
+        format!("Falha ao enviar: {err}")
+    }
+}
+
+/// Envia a requisição. `id` serve para cancelar com [`http_cancel`].
+#[tauri::command]
+pub async fn http_send(
+    state: tauri::State<'_, HttpState>,
+    id: String,
+    request: HttpRequest,
+    environment: Option<String>,
+) -> Result<HttpResponse, String> {
+    perform(&state.0, id, request, environment).await
+}
+
+async fn perform(
+    pending: &Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>,
+    id: String,
+    request: HttpRequest,
+    environment: Option<String>,
+) -> Result<HttpResponse, String> {
+    crypto();
+    let env_name = environment.filter(|e| !e.is_empty());
+    let (values, env) = variables_for(env_name.as_deref())?;
+    let method_name = request.method.trim().to_uppercase();
+    if env.as_ref().is_some_and(|e| e.read_only) && !SAFE_METHODS.contains(&method_name.as_str()) {
+        return Err(format!(
+            "O ambiente {} é só leitura: {method_name} não é enviado.",
+            env_name.unwrap_or_default()
+        ));
+    }
+
+    let mut missing = Vec::new();
+    let mut r = |t: &str| resolve(t, &values, &mut missing);
+    let url = r(request.url.trim());
+    let headers: Vec<(String, String)> = request
+        .headers
+        .iter()
+        .filter(|h| h.enabled && !h.name.trim().is_empty())
+        .map(|h| (r(h.name.trim()), r(&h.value)))
+        .collect();
+    let body = match &request.body {
+        Body::None => None,
+        Body::Json { text } => Some(("application/json", r(text).into_bytes())),
+        Body::Text { text } => Some(("text/plain; charset=utf-8", r(text).into_bytes())),
+        Body::Form { fields } => {
+            let pairs: Vec<(String, String)> = fields
+                .iter()
+                .filter(|f| f.enabled && !f.name.is_empty())
+                .map(|f| (r(&f.name), r(&f.value)))
+                .collect();
+            let encoded = pairs
+                .iter()
+                .map(|(k, v)| format!("{}={}", form_encode(k), form_encode(v)))
+                .collect::<Vec<_>>()
+                .join("&");
+            Some(("application/x-www-form-urlencoded", encoded.into_bytes()))
+        }
+    };
+    let auth = match &request.auth {
+        Auth::None => None,
+        Auth::Bearer { token } => {
+            Some(("Authorization".to_string(), format!("Bearer {}", r(token))))
+        }
+        Auth::Basic { user, password } => {
+            let raw = format!("{}:{}", r(user), r(password));
+            Some((
+                "Authorization".to_string(),
+                format!("Basic {}", base64(raw.as_bytes())),
+            ))
+        }
+        Auth::ApiKey {
+            name,
+            value,
+            in_query,
+        } => {
+            if *in_query {
+                None
+            } else {
+                Some((r(name), r(value)))
+            }
+        }
+    };
+    let query_key = match &request.auth {
+        Auth::ApiKey {
+            name,
+            value,
+            in_query: true,
+        } => Some((r(name), r(value))),
+        _ => None,
+    };
+    if !missing.is_empty() {
+        return Err(format!(
+            "Variável sem valor: {}. Nada foi enviado.",
+            missing.join(", ")
+        ));
+    }
+
+    let method = reqwest::Method::from_bytes(method_name.as_bytes())
+        .map_err(|_| format!("método inválido: {method_name}"))?;
+    let mut parsed =
+        reqwest::Url::parse(&url).map_err(|e| format!("Endereço inválido ({e}): {url}"))?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Só http:// e https://".into());
+    }
+    if let Some((k, v)) = query_key {
+        parsed.query_pairs_mut().append_pair(&k, &v);
+    }
+    let client = reqwest::Client::builder()
+        .timeout(TIMEOUT)
+        .user_agent(concat!("HydraShell/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let mut builder = client.request(method, parsed.clone());
+    let has_content_type = headers
+        .iter()
+        .any(|(k, _)| k.eq_ignore_ascii_case("content-type"));
+    for (k, v) in &headers {
+        builder = builder.header(k.as_str(), v.as_str());
+    }
+    if let Some((k, v)) = auth
+        && !headers.iter().any(|(h, _)| h.eq_ignore_ascii_case(&k))
+    {
+        builder = builder.header(k.as_str(), v.as_str());
+    }
+    if let Some((content_type, bytes)) = body {
+        if !has_content_type {
+            builder = builder.header("Content-Type", content_type);
+        }
+        builder = builder.body(bytes);
+    }
+
+    let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
+    pending.lock().unwrap().insert(id.clone(), cancel_tx);
+    let start = Instant::now();
+    let work = async {
+        let response = builder.send().await.map_err(|e| explain(&e))?;
+        let status = response.status();
+        let final_url = response.url().to_string();
+        let headers: Vec<(String, String)> = response
+            .headers()
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.to_string(),
+                    String::from_utf8_lossy(v.as_bytes()).into_owned(),
+                )
+            })
+            .collect();
+        let mut response = response;
+        let mut bytes = Vec::new();
+        let mut size = 0usize;
+        while let Some(chunk) = response.chunk().await.map_err(|e| explain(&e))? {
+            size += chunk.len();
+            if bytes.len() < MAX_BODY {
+                let room = MAX_BODY - bytes.len();
+                bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
+            }
+        }
+        Ok::<_, String>(HttpResponse {
+            status: status.as_u16(),
+            status_text: status.canonical_reason().unwrap_or("").to_string(),
+            headers,
+            truncated: size > bytes.len(),
+            body: String::from_utf8_lossy(&bytes).into_owned(),
+            size,
+            time_ms: start.elapsed().as_millis() as u64,
+            url: final_url,
+        })
+    };
+    let result = tokio::select! {
+        r = work => r,
+        _ = cancel_rx => Err("Cancelado.".to_string()),
+    };
+    pending.lock().unwrap().remove(&id);
+    result
+}
+
+#[tauri::command]
+pub fn http_cancel(state: tauri::State<'_, HttpState>, id: String) {
+    if let Some(tx) = state.0.lock().unwrap().remove(&id) {
+        let _ = tx.send(());
+    }
+}
+
+fn form_encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char)
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+fn base64(data: &[u8]) -> String {
+    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(T[(n >> (18 - 6 * i) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_variables_and_reports_missing() {
+        let values = HashMap::from([("base".to_string(), "https://api".to_string())]);
+        let mut missing = Vec::new();
+        let out = resolve(
+            "{{base}}/v1?x={{ falta }}&t={{$timestamp}}",
+            &values,
+            &mut missing,
+        );
+        assert!(out.starts_with("https://api/v1?x={{ falta }}&t="));
+        assert_eq!(missing, vec!["falta"]);
+        let id = resolve("{{$uuid}}", &values, &mut missing);
+        assert_eq!((id.len(), &id[14..15]), (36, "4"));
+    }
+
+    #[test]
+    fn encodes_basic_auth_and_forms() {
+        assert_eq!(base64(b"user:pass"), "dXNlcjpwYXNz");
+        assert_eq!(base64(b"a"), "YQ==");
+        assert_eq!(form_encode("a b&c=ç"), "a+b%26c%3D%C3%A7");
+    }
+
+    #[test]
+    fn rejects_unsafe_names() {
+        assert!(valid_name("API Pagamentos").is_ok());
+        for bad in ["", "../x", "a/b", ".oculto", "a\\b"] {
+            assert!(valid_name(bad).is_err(), "{bad}");
+        }
+    }
+
+    /// Precisa de um eco em 127.0.0.1:8765 (o teste da tela de Requisições sobe um).
+    #[test]
+    #[ignore]
+    fn http_local_echo_sends_auth_and_body() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let pending = Mutex::new(HashMap::new());
+        let request: HttpRequest = serde_json::from_value(serde_json::json!({
+            "method": "post",
+            "url": "http://127.0.0.1:8765/pedidos?x=1",
+            "headers": [{"name": "X-Off", "value": "nao", "enabled": false}],
+            "body": {"kind": "form", "fields": [{"name": "a b", "value": "ç&1"}]},
+            "auth": {"kind": "apiKey", "name": "chave", "value": "{{$uuid}}", "inQuery": true}
+        }))
+        .unwrap();
+        let r = rt
+            .block_on(perform(&pending, "t".into(), request, None))
+            .unwrap();
+        assert_eq!(r.status, 200);
+        let echo: serde_json::Value = serde_json::from_str(&r.body).unwrap();
+        assert_eq!(echo["metodo"], "POST");
+        assert!(
+            echo["caminho"]
+                .as_str()
+                .unwrap()
+                .starts_with("/pedidos?x=1&chave=")
+        );
+        assert_eq!(echo["corpo"], "a+b=%C3%A7%261");
+        assert_eq!(echo["tipo"], "application/x-www-form-urlencoded");
+        let missing: HttpRequest = serde_json::from_value(serde_json::json!({
+            "method": "GET", "url": "{{nada_aqui}}/x", "auth": {"kind": "bearer", "token": "t"}
+        }))
+        .unwrap();
+        let err = rt
+            .block_on(perform(&pending, "u".into(), missing, None))
+            .unwrap_err();
+        assert!(err.contains("nada_aqui"), "{err}");
+        let refused: HttpRequest = serde_json::from_value(
+            serde_json::json!({"method": "GET", "url": "http://127.0.0.1:9/"}),
+        )
+        .unwrap();
+        let err = rt
+            .block_on(perform(&pending, "v".into(), refused, None))
+            .unwrap_err();
+        assert!(err.contains("recusada"), "{err}");
+    }
+
+    /// Precisa de rede: `cargo test http_live -- --ignored`.
+    #[test]
+    #[ignore]
+    fn http_live_sends_over_https() {
+        crypto();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        rt.block_on(async {
+            let client = reqwest::Client::builder().build().unwrap();
+            let r = client.get("https://example.com").send().await.unwrap();
+            assert!(r.status().is_success());
+        });
+    }
+}

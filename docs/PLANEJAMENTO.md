@@ -334,17 +334,17 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos
 
 **Cliente HTTP simples (Requisições)**
-- [ ] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
-- [ ] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
-- [ ] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador
-- [ ] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
-- [ ] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…")
-- [ ] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição)
-- [ ] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
-- [ ] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles
-- [ ] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
-- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel)
-- [ ] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
+- [x] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
+- [x] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
+- [ ] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador — **feito em parte:** por enquanto as coleções ficam em `requisicoes/` na pasta de configuração (`.http`); falta a pasta do projeto
+- [x] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
+- [x] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…") — feito com lista e cor; falta o atalho `Mod+E` com 1, 2, 3
+- [x] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição) — falta "resposta de outra requisição" como origem
+- [x] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
+- [x] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles
+- [x] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
+- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — **feito em parte:** confirmação, destaque e só leitura; falta a rota padrão
+- [x] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
 - [ ] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir
 - [ ] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
 - [ ] **Detalhes da resposta:** abas Corpo (formatado, bruto, prévia em tabela/imagem/HTML), Headers, Cookies e Tempo (DNS, TCP, TLS, envio, espera, download); filtrar por caminho; salvar em arquivo
@@ -357,8 +357,8 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] **Estados vazios e de espera:** sem coleção (detecta `.http` no projeto), histórico vazio, ambiente sem variáveis, baixar modelo da busca, indexando, nada encontrado
 - [ ] Ações das Requisições e da busca na paleta de comandos
 - [ ] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas
-- [ ] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
-- [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet"
+- [x] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
+- [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet" — **feito em parte:** copiar como curl ou PowerShell e rodar no terminal; falta o snippet
 - [ ] Respostas indexadas no `hydra-store` para a busca inteligente
 - [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
 

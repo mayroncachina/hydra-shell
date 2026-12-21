@@ -6,6 +6,7 @@ mod docker;
 mod history;
 mod hosts;
 mod pty;
+mod requests;
 mod shells;
 mod ssh;
 mod workspace;
@@ -19,6 +20,7 @@ pub fn run() {
         .manage(pty::Sessions::default())
         .manage(bench::BenchState::default())
         .manage(history::HistoryState::default())
+        .manage(requests::HttpState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .setup(|app| {
             config::watch(app.handle().clone());
@@ -48,6 +50,15 @@ pub fn run() {
             history::history_favorite,
             history::history_remove,
             history::history_clear,
+            requests::req_list_collections,
+            requests::req_save_collection,
+            requests::req_delete_collection,
+            requests::req_list_environments,
+            requests::req_save_environment,
+            requests::req_delete_environment,
+            requests::req_reveal_secret,
+            requests::http_send,
+            requests::http_cancel,
             hosts::list_hosts,
             hosts::save_host,
             hosts::delete_host,

@@ -36,6 +36,7 @@ import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { RequestsPanel } from "./components/RequestsPanel";
 import { compile, findAction, label } from "./shortcuts";
 import {
   compute,
@@ -119,6 +120,7 @@ export default function App() {
   const historyRef = useRef<HistoryEntry[]>([]);
   historyRef.current = history;
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [requestsOpen, setRequestsOpen] = useState(false);
   const sessions = useRef(new Map<string, TerminalSession>());
 
   const group = groups.find((g) => g.key === activeGroup) ?? null;
@@ -461,7 +463,7 @@ export default function App() {
   }, [groups, tabs, activeGroup, restoreOn]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null || historyOpen;
+  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null || historyOpen || requestsOpen;
   const state = useRef({
     tabs,
     groups,
@@ -609,6 +611,9 @@ export default function App() {
         case "app.historico":
           setHistoryOpen(true);
           break;
+        case "req.painel":
+          setRequestsOpen(true);
+          break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
           return;
@@ -620,6 +625,9 @@ export default function App() {
   }, []);
 
   const shortcuts = settings?.shortcuts ?? {};
+  // "Rodar no terminal" usa curl.exe no PowerShell/cmd local (lá `curl` pode ser o Invoke-WebRequest).
+  const activeTab = tabs.find((t) => t.key === activeKey);
+  const isWindowsTerminal = !!activeTab && !activeTab.ssh && !activeTab.docker && navigator.userAgent.includes("Windows");
   // Onde há Docker: este computador e as abas SSH conectadas.
   const dockerPlaces: DockerPlace[] = [
     { key: "local", label: "Este computador", icon: localIcon(), context: { kind: "local" }, host: "localhost" },
@@ -673,6 +681,7 @@ export default function App() {
       { id: "ssh.nova", group: "Conexões", label: "Nova conexão SSH", ...key("ssh.nova_conexao"), icon: "ssh", run: () => setEditingHost(emptyHost()) },
       { id: "app.historico", group: "Histórico", label: "Histórico de comandos", ...key("app.historico"), run: () => setHistoryOpen(true) },
       { id: "docker.painel", group: "Docker", label: "Docker: abrir tela de containers", ...key("docker.painel"), icon: "docker", run: () => setContainersOpen(true) },
+      { id: "req.painel", group: "Requisições", label: "Requisições HTTP", ...key("req.painel"), run: () => setRequestsOpen(true) },
       { id: "fonte.maior", group: "Terminal", label: "Aumentar a fonte", ...key("terminal.fonte_maior"), run: () => setFontDelta((d) => d + 1) },
       { id: "fonte.menor", group: "Terminal", label: "Diminuir a fonte", ...key("terminal.fonte_menor"), run: () => setFontDelta((d) => d - 1) },
       { id: "fonte.padrao", group: "Terminal", label: "Fonte no tamanho padrão", ...key("terminal.fonte_padrao"), run: () => setFontDelta(0) },
@@ -947,6 +956,21 @@ export default function App() {
               connect(target, title, host);
             }
           }}
+        />
+      )}
+      {requestsOpen && (
+        <RequestsPanel
+          shortcut={label(shortcuts, "req.painel")}
+          terminalIsWindows={isWindowsTerminal}
+          onRunInTerminal={
+            activeKey
+              ? (command) => {
+                  setRequestsOpen(false);
+                  sessions.current.get(activeKey)?.write(command);
+                }
+              : null
+          }
+          onClose={() => setRequestsOpen(false)}
         />
       )}
       {containersOpen && (

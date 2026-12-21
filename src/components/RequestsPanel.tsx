@@ -1,0 +1,1055 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  cancelHttp,
+  deleteCollection,
+  GLOBALS,
+  listCollections,
+  listEnvironments,
+  saveCollection,
+  saveEnvironment,
+  sendHttp,
+  type Auth,
+  type Body,
+  type Environment,
+  type HttpResponse,
+  type KeyValue,
+} from "../core/requests";
+import {
+  emptyRequest,
+  importText,
+  METHODS,
+  newId,
+  parseHttpFile,
+  serializeHttpFile,
+  toCurl,
+  toPowerShell,
+  type Imported,
+  type RequestItem,
+} from "../http/formats";
+import { fill, fillRequest, missingIn, queryParams, requestTexts, scopeFor, withQuery } from "../http/vars";
+import { EnvironmentsDialog } from "./EnvironmentsDialog";
+import "./Containers.css";
+import "./RequestsPanel.css";
+
+interface Col {
+  name: string;
+  /** Nome no disco (muda quando a coleção é renomeada e salva). */
+  saved: string | null;
+  items: RequestItem[];
+  dirty: boolean;
+}
+
+interface Result {
+  response?: HttpResponse;
+  error?: string;
+  sending?: string;
+}
+
+type ReqTab = "body" | "headers" | "params" | "auth";
+type ResTab = "corpo" | "headers";
+
+interface Props {
+  shortcut: string;
+  /** Escreve o comando no painel com foco. `windows`: o terminal é PowerShell/cmd local. */
+  onRunInTerminal: ((command: string) => void) | null;
+  terminalIsWindows: boolean;
+  onClose: () => void;
+}
+
+const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
+const ENV_KEY = "hydra.requisicoes.ambiente";
+
+export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, onClose }: Props) {
+  const [cols, setCols] = useState<Col[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [envs, setEnvs] = useState<Environment[]>([]);
+  const [envName, setEnvName] = useState<string | null>(() => localStorage.getItem(ENV_KEY));
+  const [selected, setSelected] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [reqTab, setReqTab] = useState<ReqTab>("body");
+  const [resTab, setResTab] = useState<ResTab>("corpo");
+  const [results, setResults] = useState<Record<string, Result>>({});
+  const [importing, setImporting] = useState(false);
+  const [managing, setManaging] = useState(false);
+  const [confirmProd, setConfirmProd] = useState<RequestItem | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
+
+  const reloadEnvs = useCallback(() => {
+    listEnvironments()
+      .then(setEnvs)
+      .catch((e) => setLoadError(String(e)));
+  }, []);
+
+  useEffect(() => {
+    listCollections()
+      .then((list) => {
+        const loaded = list.map((c) => ({ ...parseHttpFile(c.name, c.content), saved: c.name, dirty: false }));
+        setCols(loaded);
+        setSelected((s) => s ?? loaded[0]?.items[0]?.id ?? null);
+      })
+      .catch((e) => setLoadError(String(e)));
+    reloadEnvs();
+  }, [reloadEnvs]);
+
+  useEffect(() => {
+    if (envName) localStorage.setItem(ENV_KEY, envName);
+    else localStorage.removeItem(ENV_KEY);
+  }, [envName]);
+
+  const env = envs.find((e) => e.name === envName && e.name !== GLOBALS) ?? null;
+  const scope = useMemo(() => scopeFor(envs, env?.name ?? null), [envs, env]);
+  const userEnvs = envs.filter((e) => e.name !== GLOBALS);
+
+  const found = (() => {
+    for (const c of cols) {
+      const item = c.items.find((i) => i.id === selected);
+      if (item) return { col: c, item };
+    }
+    return null;
+  })();
+  const item = found?.item ?? null;
+  const result = item ? results[item.id] : undefined;
+
+  const showNotice = (text: string) => {
+    setNotice(text);
+    window.setTimeout(() => setNotice((n) => (n === text ? null : n)), 2500);
+  };
+
+  const update = (id: string, change: Partial<RequestItem>) => {
+    setCols((list) =>
+      list.map((c) =>
+        c.items.some((i) => i.id === id) ? { ...c, dirty: true, items: c.items.map((i) => (i.id === id ? { ...i, ...change } : i)) } : c,
+      ),
+    );
+  };
+
+  const save = async (only?: Col) => {
+    const targets = only ? [only] : cols.filter((c) => c.dirty);
+    for (const c of targets) {
+      try {
+        await saveCollection(c.name, serializeHttpFile(c), c.saved ?? undefined);
+        setCols((list) => list.map((x) => (x === c || x.name === c.name ? { ...x, saved: c.name, dirty: false } : x)));
+      } catch (e) {
+        setLoadError(`Não deu para salvar ${c.name}: ${String(e)}`);
+        return false;
+      }
+    }
+    if (targets.length) showNotice("Salvo");
+    return true;
+  };
+
+  const addRequest = (colName?: string, base?: RequestItem) => {
+    const target = colName ?? found?.col.name ?? cols[0]?.name ?? "Minhas requisições";
+    const fresh = base ? { ...base, id: newId(), name: `${base.name} (cópia)` } : emptyRequest("Nova requisição", found?.item.folder ?? "");
+    setCols((list) => {
+      if (!list.some((c) => c.name === target)) return [...list, { name: target, saved: null, items: [fresh], dirty: true }];
+      return list.map((c) => {
+        if (c.name !== target) return c;
+        const at = base ? c.items.findIndex((i) => i.id === base.id) + 1 : c.items.length;
+        const items = [...c.items];
+        items.splice(at, 0, fresh);
+        return { ...c, items, dirty: true };
+      });
+    });
+    setSelected(fresh.id);
+    setReqTab("body");
+    window.setTimeout(() => (base ? nameRef.current?.select() : urlRef.current?.focus()), 30);
+  };
+
+  const removeRequest = (id: string) => {
+    setCols((list) => list.map((c) => (c.items.some((i) => i.id === id) ? { ...c, items: c.items.filter((i) => i.id !== id), dirty: true } : c)));
+    if (selected === id) setSelected(null);
+  };
+
+  const newCollection = () => {
+    let name = "Nova coleção";
+    for (let n = 2; cols.some((c) => c.name === name); n++) name = `Nova coleção ${n}`;
+    const fresh = emptyRequest();
+    setCols((list) => [...list, { name, saved: null, items: [fresh], dirty: true }]);
+    setSelected(fresh.id);
+  };
+
+  const renameCollection = (c: Col, name: string) => {
+    const clean = name.trim().replace(/[^\p{L}\p{N} _.-]/gu, "");
+    if (!clean || clean === c.name || cols.some((x) => x.name === clean)) return;
+    setCols((list) => list.map((x) => (x === c ? { ...x, name: clean, dirty: true } : x)));
+  };
+
+  const removeCollection = async (c: Col) => {
+    if (c.saved) {
+      try {
+        await deleteCollection(c.saved);
+      } catch (e) {
+        setLoadError(String(e));
+        return;
+      }
+    }
+    setCols((list) => list.filter((x) => x !== c));
+  };
+
+  const send = async (req: RequestItem, confirmed = false) => {
+    if (results[req.id]?.sending) return;
+    if (env?.readOnly && !SAFE.has(req.method)) {
+      setResults((r) => ({ ...r, [req.id]: { error: `O ambiente ${env.name} é só leitura: ${req.method} não é enviado.` } }));
+      return;
+    }
+    if (env?.protected && !SAFE.has(req.method) && !confirmed) {
+      setConfirmProd(req);
+      return;
+    }
+    const missing = missingIn(requestTexts(req), scope);
+    if (missing.length) {
+      setResults((r) => ({
+        ...r,
+        [req.id]: { error: `Variável sem valor: ${missing.join(", ")}. Nada foi enviado. Crie em "Gerenciar ambientes…".` },
+      }));
+      return;
+    }
+    const sendId = newId();
+    setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
+    try {
+      const response = await sendHttp(sendId, req, env?.name ?? null);
+      setResults((r) => ({ ...r, [req.id]: { response } }));
+      setResTab("corpo");
+    } catch (e) {
+      setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
+    }
+  };
+
+  const cancel = () => {
+    const id = item && results[item.id]?.sending;
+    if (id) void cancelHttp(id);
+  };
+
+  const dirty = cols.some((c) => c.dirty);
+  const requestClose = () => (dirty ? setConfirmClose(true) : onClose());
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (importing || managing) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (confirmProd) setConfirmProd(null);
+      else if (confirmClose) setConfirmClose(false);
+      else if (item && results[item.id]?.sending) cancel();
+      else requestClose();
+    } else if (mod && e.key === "Enter" && item) {
+      e.preventDefault();
+      void send(item);
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      void save();
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      addRequest();
+    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "d" && item) {
+      e.preventDefault();
+      addRequest(found?.col.name, item);
+    } else if (e.key === "F2" && item) {
+      e.preventDefault();
+      nameRef.current?.select();
+    }
+  };
+
+  const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  const visible = (i: RequestItem) => words.every((w) => `${i.method} ${i.name} ${i.url} ${i.folder}`.toLowerCase().includes(w));
+
+  const copy = (text: string, what: string) => {
+    void navigator.clipboard.writeText(text).then(() => showNotice(`${what} copiado`));
+  };
+  const curlFor = (req: RequestItem) => {
+    const text = toCurl(fillRequest(req, scope));
+    return terminalIsWindows ? text.replace(/^curl /, "curl.exe ") : text;
+  };
+  const hasSecret = (req: RequestItem) => requestTexts(req).some((t) => [...scope.secrets].some((s) => new RegExp(`\\{\\{\\s*${s.replace(/[.$]/g, "\\$&")}\\s*\\}\\}`).test(t)));
+
+  const preview = item ? fill(withAuthQuery(item), scope) : "";
+  const missing = item ? missingIn(requestTexts(item), scope) : [];
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={requestClose}>
+      <div className="dialog req" role="dialog" aria-modal="true" aria-label="Requisições" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+        <header className="req__head">
+          <h2>Requisições</h2>
+          <span className="req__sub">Coleções do Postman, Insomnia, .http ou curl</span>
+          <span className="req__spacer" />
+          {notice && <span className="req__notice">{notice}</span>}
+          <label className="req__env">
+            <span>Ambiente</span>
+            <span className="req__env-dot" style={{ background: env?.color || "transparent" }} />
+            <select
+              value={env?.name ?? ""}
+              onChange={(e) => {
+                if (e.target.value === "\u0000") setManaging(true);
+                else setEnvName(e.target.value || null);
+              }}
+              aria-label="Ambiente"
+            >
+              <option value="">Sem ambiente</option>
+              {userEnvs.map((e) => (
+                <option key={e.name} value={e.name}>
+                  {e.name}
+                  {e.protected ? " (produção)" : ""}
+                  {e.readOnly ? " (só leitura)" : ""}
+                </option>
+              ))}
+              <option value={"\u0000"}>Gerenciar ambientes…</option>
+            </select>
+          </label>
+          <button className="row-btn req__btn" onClick={() => addRequest()}>
+            + Nova
+          </button>
+          <button className="row-btn req__btn" onClick={() => setImporting(true)}>
+            Importar…
+          </button>
+          {shortcut && <kbd>{shortcut}</kbd>}
+          <button className="row-btn req__btn" onClick={requestClose} aria-label="Fechar">
+            ✕
+          </button>
+        </header>
+        {loadError && (
+          <p className="req__error req__error--top" role="alert">
+            {loadError}
+            <button className="row-btn" onClick={() => setLoadError(null)}>
+              OK
+            </button>
+          </p>
+        )}
+        <div className="req__body">
+          <aside className="req__side">
+            <input className="containers__search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar…" spellCheck={false} aria-label="Filtrar requisições" />
+            <div className="req__tree">
+              {cols.length === 0 && (
+                <div className="req__empty">
+                  <p>Nenhuma coleção ainda.</p>
+                  <button className="row-btn" onClick={() => setImporting(true)}>
+                    Importar do Postman, Insomnia, .http ou curl
+                  </button>
+                  <button className="row-btn" onClick={newCollection}>
+                    Criar coleção vazia
+                  </button>
+                </div>
+              )}
+              {cols.map((c) => (
+                <CollectionTree
+                  key={c.name}
+                  col={c}
+                  selected={selected}
+                  visible={visible}
+                  onSelect={setSelected}
+                  onAdd={() => addRequest(c.name)}
+                  onRename={(name) => renameCollection(c, name)}
+                  onRemove={() => void removeCollection(c)}
+                />
+              ))}
+              {cols.length > 0 && (
+                <button className="req__new-col" onClick={newCollection}>
+                  + Nova coleção
+                </button>
+              )}
+            </div>
+          </aside>
+
+          <section className="req__editor">
+            {!item ? (
+              <div className="req__empty">
+                <p>Escolha uma requisição ou crie uma nova.</p>
+                <button className="row-btn" onClick={() => addRequest()}>
+                  + Nova requisição
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="req__title">
+                  <input ref={nameRef} value={item.name} onChange={(e) => update(item.id, { name: e.target.value })} aria-label="Nome da requisição" spellCheck={false} />
+                  <input
+                    className="req__folder"
+                    value={item.folder}
+                    onChange={(e) => update(item.id, { folder: e.target.value })}
+                    placeholder="pasta"
+                    aria-label="Pasta"
+                    spellCheck={false}
+                  />
+                </div>
+                <div className="req__line">
+                  <select className={`req__method m-${item.method}`} value={item.method} onChange={(e) => update(item.id, { method: e.target.value })} aria-label="Método">
+                    {METHODS.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                  <input
+                    ref={urlRef}
+                    className="req__url"
+                    value={item.url}
+                    onChange={(e) => update(item.id, { url: e.target.value })}
+                    onPaste={(e) => {
+                      const text = e.clipboardData.getData("text");
+                      const parsed = /^\s*curl(\.exe)?\s/i.test(text) ? importText(text) : null;
+                      const got = parsed?.collection.items[0];
+                      if (got) {
+                        e.preventDefault();
+                        update(item.id, { method: got.method, url: got.url, headers: got.headers, body: got.body, auth: got.auth });
+                        showNotice("curl colado como requisição");
+                      }
+                    }}
+                    placeholder="https://… ou {{base_url}}/caminho (pode colar um curl)"
+                    spellCheck={false}
+                    aria-label="Endereço"
+                  />
+                  {result?.sending ? (
+                    <button className="req__send req__send--cancel" onClick={cancel}>
+                      Cancelar <kbd>Esc</kbd>
+                    </button>
+                  ) : (
+                    <button className={`req__send${env?.protected && !SAFE.has(item.method) ? " req__send--danger" : ""}`} onClick={() => void send(item)}>
+                      Enviar <kbd>Ctrl+Enter</kbd>
+                    </button>
+                  )}
+                </div>
+                <div className="req__preview">
+                  {preview && <span title={preview}>→ {preview}</span>}
+                  {missing.length > 0 && <span className="req__warn">sem valor: {missing.join(", ")}</span>}
+                  {env?.readOnly && !SAFE.has(item.method) && <span className="req__warn">ambiente só leitura</span>}
+                  {env?.protected && !SAFE.has(item.method) && <span className="req__warn">produção: pede confirmação</span>}
+                </div>
+                <div className="req__tabs" role="tablist">
+                  {(
+                    [
+                      ["body", "Body"],
+                      ["headers", `Headers${item.headers.length ? ` ${item.headers.length}` : ""}`],
+                      ["params", `Params${queryParams(item.url).length ? ` ${queryParams(item.url).length}` : ""}`],
+                      ["auth", item.auth.kind === "none" ? "Auth" : "Auth •"],
+                    ] as [ReqTab, string][]
+                  ).map(([id, text]) => (
+                    <button key={id} role="tab" aria-selected={reqTab === id} className={reqTab === id ? "is-on" : ""} onClick={() => setReqTab(id)}>
+                      {text}
+                    </button>
+                  ))}
+                </div>
+                <div className="req__pane">
+                  {reqTab === "body" && <BodyEditor body={item.body} onChange={(body) => update(item.id, { body })} />}
+                  {reqTab === "headers" && <KeyValues rows={item.headers} onChange={(headers) => update(item.id, { headers })} namePlaceholder="Header" />}
+                  {reqTab === "params" && (
+                    <KeyValues rows={queryParams(item.url)} onChange={(rows) => update(item.id, { url: withQuery(item.url, rows) })} namePlaceholder="Parâmetro" noToggle />
+                  )}
+                  {reqTab === "auth" && <AuthEditor auth={item.auth} onChange={(auth) => update(item.id, { auth })} />}
+                </div>
+                <footer className="req__foot">
+                  <button className="row-btn" onClick={() => copy(curlFor(item), "curl")}>
+                    Copiar como curl
+                  </button>
+                  <button className="row-btn" onClick={() => copy(toPowerShell(fillRequest(item, scope)), "PowerShell")}>
+                    Copiar como PowerShell
+                  </button>
+                  <button
+                    className="row-btn"
+                    disabled={!onRunInTerminal}
+                    title={hasSecret(item) ? "Os segredos ficam de fora: troque os {{nomes}} antes de rodar" : "Escreve o curl no painel com foco (sem apertar Enter)"}
+                    onClick={() => {
+                      onRunInTerminal?.(curlFor(item));
+                    }}
+                  >
+                    Rodar no terminal
+                  </button>
+                  <span className="req__spacer" />
+                  <button className="row-btn" onClick={() => addRequest(found?.col.name, item)} title="Ctrl+D">
+                    Duplicar
+                  </button>
+                  <button className="row-btn row-btn--quiet-danger" onClick={() => removeRequest(item.id)}>
+                    Excluir
+                  </button>
+                  <button className={`row-btn${found?.col.dirty ? " row-btn--danger" : ""}`} disabled={!found?.col.dirty} onClick={() => found && void save(found.col)} title="Ctrl+S">
+                    {found?.col.dirty ? "Salvar •" : "Salvo"}
+                  </button>
+                </footer>
+              </>
+            )}
+          </section>
+
+          <section className="req__response">
+            <ResponseView result={result} tab={resTab} onTab={setResTab} onCopy={(t) => copy(t, "Corpo")} />
+          </section>
+        </div>
+
+        {confirmProd && (
+          <ProdConfirm
+            env={env?.name ?? ""}
+            request={confirmProd}
+            onCancel={() => setConfirmProd(null)}
+            onConfirm={() => {
+              const req = confirmProd;
+              setConfirmProd(null);
+              void send(req, true);
+            }}
+          />
+        )}
+        {confirmClose && (
+          <div className="req__overlay" onMouseDown={() => setConfirmClose(false)}>
+            <div className="req__confirm" onMouseDown={(e) => e.stopPropagation()}>
+              <h3>Salvar as alterações?</h3>
+              <p>{cols.filter((c) => c.dirty).map((c) => c.name).join(", ")} tem mudanças que não foram salvas.</p>
+              <div className="req__confirm-actions">
+                <button className="row-btn" onClick={() => setConfirmClose(false)}>
+                  Cancelar
+                </button>
+                <button className="row-btn row-btn--quiet-danger" onClick={onClose}>
+                  Descartar
+                </button>
+                <button className="row-btn row-btn--danger" autoFocus onClick={() => void save().then((ok) => ok && onClose())}>
+                  Salvar e fechar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+        {importing && (
+          <ImportDialog
+            envs={userEnvs}
+            currentEnv={env?.name ?? null}
+            onClose={() => setImporting(false)}
+            onImport={async (imported, target) => {
+              const { variables } = imported;
+              // O nome vira nome de arquivo: só letras, números, espaço e _ . -
+              const collection = { ...imported.collection, name: imported.collection.name.replace(/[^\p{L}\p{N} _.-]/gu, " ").replace(/\s+/g, " ").trim().replace(/^\.+/, "") || "Importadas" };
+              const existing = cols.find((c) => c.name === collection.name);
+              const col: Col = existing
+                ? { ...existing, items: [...existing.items, ...collection.items], dirty: true }
+                : { name: collection.name, saved: null, items: collection.items, dirty: true };
+              if (variables.length) {
+                const name = target ?? GLOBALS;
+                const base = envs.find((e) => e.name === name) ?? { name, color: "", protected: false, readOnly: false, variables: [] };
+                const merged = [...base.variables];
+                for (const v of variables) if (!merged.some((m) => m.name === v.name)) merged.push(v);
+                await saveEnvironment(
+                  { ...base, variables: merged },
+                  variables.filter((v) => v.secret && v.value).map((v) => ({ name: v.name, value: v.value! })),
+                );
+                reloadEnvs();
+              }
+              setCols((list) => (existing ? list.map((c) => (c === existing ? col : c)) : [...list, col]));
+              await save(col);
+              setSelected(collection.items[0]?.id ?? null);
+              setImporting(false);
+            }}
+          />
+        )}
+        {managing && (
+          <EnvironmentsDialog
+            envs={envs}
+            current={env?.name ?? null}
+            onChanged={reloadEnvs}
+            onUse={(name) => setEnvName(name)}
+            onClose={() => setManaging(false)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function withAuthQuery(item: RequestItem): string {
+  const a = item.auth;
+  if (a.kind !== "apiKey" || !a.inQuery) return item.url;
+  return `${item.url}${item.url.includes("?") ? "&" : "?"}${a.name}=${a.value}`;
+}
+
+// ── Árvore ─────────────────────────────────────────────────────────────────
+
+function CollectionTree(props: {
+  col: Col;
+  selected: string | null;
+  visible: (i: RequestItem) => boolean;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
+  onRename: (name: string) => void;
+  onRemove: () => void;
+}) {
+  const { col, selected, visible, onSelect } = props;
+  const [open, setOpen] = useState(true);
+  const [renaming, setRenaming] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const items = col.items.filter(visible);
+  const folders = new Map<string, RequestItem[]>();
+  for (const i of items) folders.set(i.folder, [...(folders.get(i.folder) ?? []), i]);
+  const ordered = [...folders].sort(([a], [b]) => (a === "" ? -1 : b === "" ? 1 : 0));
+  return (
+    <div className="req-col">
+      <div className="req-col__head">
+        {renaming ? (
+          <input
+            autoFocus
+            defaultValue={col.name}
+            onBlur={(e) => {
+              props.onRename(e.target.value);
+              setRenaming(false);
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+              if (e.key === "Escape") setRenaming(false);
+            }}
+            aria-label="Nome da coleção"
+          />
+        ) : (
+          <button className="req-col__name" onClick={() => setOpen((o) => !o)} onDoubleClick={() => setRenaming(true)} title="Duplo clique para renomear">
+            <span className={`req-col__caret${open ? " is-open" : ""}`}>▸</span>
+            {col.name}
+            {col.dirty && <span className="req__dot" title="Não salva" />}
+          </button>
+        )}
+        <span className="req-col__count">{col.items.length}</span>
+        {confirm ? (
+          <>
+            <button className="row-btn row-btn--danger" onClick={props.onRemove}>
+              Excluir
+            </button>
+            <button className="row-btn" onClick={() => setConfirm(false)}>
+              Não
+            </button>
+          </>
+        ) : (
+          <span className="req-col__actions">
+            <button className="row-btn" onClick={props.onAdd} aria-label="Nova requisição nesta coleção" title="Nova requisição aqui">
+              +
+            </button>
+            <button className="row-btn" onClick={() => setRenaming(true)} aria-label="Renomear coleção" title="Renomear">
+              ✎
+            </button>
+            <button className="row-btn row-btn--quiet-danger" onClick={() => setConfirm(true)} aria-label="Excluir coleção" title="Excluir coleção">
+              ✕
+            </button>
+          </span>
+        )}
+      </div>
+      {open &&
+        ordered.map(([folder, list]) => (
+          <div key={folder} className="req-col__folder">
+            {folder && <div className="req-col__folder-name">{folder}</div>}
+            {list.map((i) => (
+              <button key={i.id} className={`req-item${i.id === selected ? " is-selected" : ""}`} onClick={() => onSelect(i.id)} title={i.url}>
+                <span className={`req-item__method m-${i.method}`}>{i.method}</span>
+                <span className="req-item__name">{i.name}</span>
+              </button>
+            ))}
+          </div>
+        ))}
+    </div>
+  );
+}
+
+// ── Editores ───────────────────────────────────────────────────────────────
+
+function KeyValues(props: { rows: KeyValue[]; onChange: (rows: KeyValue[]) => void; namePlaceholder: string; noToggle?: boolean }) {
+  const { rows, onChange } = props;
+  const set = (i: number, change: Partial<KeyValue>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  return (
+    <div className="kv">
+      {rows.map((r, i) => (
+        <div key={i} className={`kv__row${r.enabled ? "" : " is-off"}`}>
+          {!props.noToggle && <input type="checkbox" checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} aria-label="Ligado" />}
+          <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder={props.namePlaceholder} spellCheck={false} />
+          <input value={r.value} onChange={(e) => set(i, { value: e.target.value })} placeholder="valor ou {{variavel}}" spellCheck={false} />
+          <button className="row-btn row-btn--quiet-danger" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Tirar">
+            ✕
+          </button>
+        </div>
+      ))}
+      <button className="row-btn kv__add" onClick={() => onChange([...rows, { name: "", value: "", enabled: true }])}>
+        + Adicionar
+      </button>
+    </div>
+  );
+}
+
+function BodyEditor({ body, onChange }: { body: Body; onChange: (b: Body) => void }) {
+  const text = body.kind === "json" || body.kind === "text" ? body.text : "";
+  const [jsonError, setJsonError] = useState<string | null>(null);
+  const setKind = (kind: Body["kind"]) => {
+    if (kind === body.kind) return;
+    if (kind === "none") onChange({ kind });
+    else if (kind === "form") onChange({ kind, fields: [] });
+    else onChange({ kind, text });
+  };
+  return (
+    <div className="req-body">
+      <div className="req-body__kinds">
+        {(
+          [
+            ["none", "Nenhum"],
+            ["json", "JSON"],
+            ["form", "Formulário"],
+            ["text", "Texto"],
+          ] as [Body["kind"], string][]
+        ).map(([k, label]) => (
+          <button key={k} className={`hchip${body.kind === k ? " is-on" : ""}`} onClick={() => setKind(k)}>
+            {label}
+          </button>
+        ))}
+        {body.kind === "json" && (
+          <button
+            className="row-btn"
+            onClick={() => {
+              try {
+                // Variáveis sem aspas ({{n}}) quebram o JSON: troca por um marcador e volta depois.
+                const marks: string[] = [];
+                const safe = body.text.replace(/\{\{[^{}]*\}\}/g, (m) => `"\u0001${marks.push(m) - 1}"`);
+                const pretty = JSON.stringify(JSON.parse(safe), null, 2).replace(/"\u0001(\d+)"/g, (_, i) => marks[Number(i)]);
+                onChange({ kind: "json", text: pretty });
+                setJsonError(null);
+              } catch (e) {
+                setJsonError(String(e).replace(/^SyntaxError: /, ""));
+              }
+            }}
+          >
+            Formatar
+          </button>
+        )}
+        {jsonError && <span className="req__warn">{jsonError}</span>}
+      </div>
+      {body.kind === "none" && <p className="req__hint">Sem corpo.</p>}
+      {(body.kind === "json" || body.kind === "text") && (
+        <textarea
+          className="req-body__text"
+          value={body.text}
+          onChange={(e) => onChange({ ...body, text: e.target.value })}
+          spellCheck={false}
+          placeholder={body.kind === "json" ? '{\n  "nome": "{{usuario}}"\n}' : ""}
+          aria-label="Corpo"
+        />
+      )}
+      {body.kind === "form" && <KeyValues rows={body.fields} onChange={(fields) => onChange({ kind: "form", fields })} namePlaceholder="Campo" />}
+    </div>
+  );
+}
+
+function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (a: Auth) => void }) {
+  const setKind = (kind: Auth["kind"]) => {
+    if (kind === auth.kind) return;
+    if (kind === "none") onChange({ kind });
+    else if (kind === "bearer") onChange({ kind, token: "" });
+    else if (kind === "basic") onChange({ kind, user: "", password: "" });
+    else onChange({ kind, name: "X-API-Key", value: "", inQuery: false });
+  };
+  const field = (label: string, value: string, set: (v: string) => void, placeholder = "{{variavel}}") => (
+    <label className="req-auth__field">
+      <span>{label}</span>
+      <input value={value} onChange={(e) => set(e.target.value)} placeholder={placeholder} spellCheck={false} />
+    </label>
+  );
+  return (
+    <div className="req-auth">
+      <div className="req-body__kinds">
+        {(
+          [
+            ["none", "Nenhuma"],
+            ["bearer", "Bearer"],
+            ["basic", "Basic"],
+            ["apiKey", "API key"],
+          ] as [Auth["kind"], string][]
+        ).map(([k, label]) => (
+          <button key={k} className={`hchip${auth.kind === k ? " is-on" : ""}`} onClick={() => setKind(k)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {auth.kind === "bearer" && field("Token", auth.token, (token) => onChange({ ...auth, token }))}
+      {auth.kind === "basic" && (
+        <>
+          {field("Usuário", auth.user, (user) => onChange({ ...auth, user }), "usuário")}
+          {field("Senha", auth.password, (password) => onChange({ ...auth, password }))}
+        </>
+      )}
+      {auth.kind === "apiKey" && (
+        <>
+          {field("Nome", auth.name, (name) => onChange({ ...auth, name }), "X-API-Key")}
+          {field("Valor", auth.value, (value) => onChange({ ...auth, value }))}
+          <label className="req-auth__check">
+            <input type="checkbox" checked={auth.inQuery} onChange={(e) => onChange({ ...auth, inQuery: e.target.checked })} /> Mandar na URL (em vez de header)
+          </label>
+        </>
+      )}
+      {auth.kind !== "none" && (
+        <p className="req__hint">Use uma variável marcada como segredo, como {"{{token}}"}: o valor fica no cofre do sistema e não vai para o arquivo da coleção.</p>
+      )}
+    </div>
+  );
+}
+
+// ── Resposta ───────────────────────────────────────────────────────────────
+
+function formatSize(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace(".", ",")} KB`;
+  return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+function prettyBody(res: HttpResponse): { text: string; json: boolean } {
+  const type = res.headers.find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
+  if (type.includes("json") || /^\s*[[{]/.test(res.body)) {
+    try {
+      return { text: JSON.stringify(JSON.parse(res.body), null, 2), json: true };
+    } catch {
+      /* não era JSON */
+    }
+  }
+  return { text: res.body, json: false };
+}
+
+/** Cores do JSON formatado, sem biblioteca. */
+function JsonText({ text }: { text: string }) {
+  const parts: React.ReactNode[] = [];
+  const re = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let k = 0;
+  while ((m = re.exec(text))) {
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    if (m[1]) {
+      parts.push(
+        <span key={k++} className={m[2] ? "j-key" : "j-str"}>
+          {m[1]}
+        </span>,
+      );
+      if (m[2]) parts.push(m[2]);
+    } else if (m[3]) parts.push(<span key={k++} className="j-lit">{m[3]}</span>);
+    else parts.push(<span key={k++} className="j-num">{m[4]}</span>);
+    last = re.lastIndex;
+  }
+  parts.push(text.slice(last));
+  return <>{parts}</>;
+}
+
+function ResponseView({ result, tab, onTab, onCopy }: { result?: Result; tab: ResTab; onTab: (t: ResTab) => void; onCopy: (text: string) => void }) {
+  const res = result?.response;
+  const pretty = useMemo(() => (res ? prettyBody(res) : null), [res]);
+  if (result?.sending) {
+    return (
+      <div className="req__empty">
+        <span className="req__spinner" />
+        <p>Enviando…</p>
+      </div>
+    );
+  }
+  if (result?.error) {
+    return (
+      <div className="req-res">
+        <div className="req-res__bar">
+          <span className="req-res__label">RESPOSTA</span>
+          <span className="req-res__status s-err">Erro</span>
+        </div>
+        <p className="req__error">{result.error}</p>
+      </div>
+    );
+  }
+  if (!res || !pretty) {
+    return (
+      <div className="req__empty">
+        <p>A resposta aparece aqui.</p>
+        <p className="req__hint">Ctrl+Enter envia; Esc cancela.</p>
+      </div>
+    );
+  }
+  const cls = res.status < 300 ? "s-ok" : res.status < 400 ? "s-redir" : "s-err";
+  return (
+    <div className="req-res">
+      <div className="req-res__bar">
+        <span className="req-res__label">RESPOSTA</span>
+        <span className={`req-res__status ${cls}`}>
+          {res.status} {res.statusText}
+        </span>
+        <span className="req-res__meta">
+          {res.timeMs} ms · {formatSize(res.size)}
+        </span>
+        <span className="req__spacer" />
+        {(["corpo", "headers"] as ResTab[]).map((t) => (
+          <button key={t} className={`req-res__tab${tab === t ? " is-on" : ""}`} onClick={() => onTab(t)}>
+            {t === "corpo" ? "Corpo" : `Headers ${res.headers.length}`}
+          </button>
+        ))}
+        <button className="req-res__tab" onClick={() => onCopy(pretty.text)}>
+          Copiar
+        </button>
+      </div>
+      {res.truncated && <p className="req__warn req-res__note">Resposta grande: mostrando só os primeiros 20 MB.</p>}
+      {tab === "corpo" ? (
+        <pre className="req-res__body">{pretty.json ? <JsonText text={pretty.text} /> : pretty.text || "(sem corpo)"}</pre>
+      ) : (
+        <div className="req-res__headers">
+          {res.headers.map(([k, v], i) => (
+            <div key={i}>
+              <span>{k}</span>
+              <code>{v}</code>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Confirmação de produção ────────────────────────────────────────────────
+
+function ProdConfirm(props: { env: string; request: RequestItem; onCancel: () => void; onConfirm: () => void }) {
+  const [typed, setTyped] = useState("");
+  const ok = typed.trim().toLowerCase() === "producao";
+  return (
+    <div className="req__overlay" onMouseDown={props.onCancel}>
+      <div className="req__confirm req__confirm--danger" onMouseDown={(e) => e.stopPropagation()}>
+        <h3>
+          {props.request.method} em {props.env}
+        </h3>
+        <p>
+          Este ambiente é de produção e <b>{props.request.method}</b> altera dados. Para enviar <b>{props.request.name}</b>, digite <code>producao</code>.
+        </p>
+        <input
+          autoFocus
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter" && ok) props.onConfirm();
+            if (e.key === "Escape") props.onCancel();
+          }}
+          placeholder="producao"
+          aria-label="Digite producao para confirmar"
+        />
+        <div className="req__confirm-actions">
+          <button className="row-btn" onClick={props.onCancel}>
+            Cancelar
+          </button>
+          <button className="row-btn row-btn--danger" disabled={!ok} onClick={props.onConfirm}>
+            Enviar em produção
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Importar ───────────────────────────────────────────────────────────────
+
+function ImportDialog(props: {
+  envs: Environment[];
+  currentEnv: string | null;
+  onClose: () => void;
+  onImport: (imported: Imported, targetEnv: string | null) => Promise<void>;
+}) {
+  const [text, setText] = useState("");
+  const [fileName, setFileName] = useState("");
+  const [target, setTarget] = useState<string>(props.currentEnv ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const parsed = useMemo(() => (text.trim() ? importText(text, fileName) : null), [text, fileName]);
+  const secrets = parsed?.variables.filter((v) => v.secret).length ?? 0;
+  return (
+    <div className="req__overlay" onMouseDown={props.onClose}>
+      <div
+        className="req__confirm req-import"
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Escape") props.onClose();
+        }}
+      >
+        <h3>Importar requisições</h3>
+        <p>Cole um curl, um arquivo .http ou o JSON exportado do Postman (v2.1) ou do Insomnia. Ou escolha o arquivo.</p>
+        <textarea
+          autoFocus
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setFileName("");
+          }}
+          spellCheck={false}
+          placeholder={"curl -X POST https://api.exemplo.dev/login -H 'Content-Type: application/json' -d '{\"usuario\":\"ana\"}'"}
+          aria-label="Texto para importar"
+        />
+        <div className="req-import__row">
+          <label className="row-btn req-import__file">
+            Escolher arquivo…
+            <input
+              type="file"
+              accept=".json,.http,.rest,.txt"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (file.size > 20 * 1024 * 1024) {
+                  setError("Arquivo grande demais (máximo 20 MB).");
+                  return;
+                }
+                void file.text().then((t) => {
+                  setText(t);
+                  setFileName(file.name);
+                });
+              }}
+            />
+          </label>
+          {fileName && <span className="req__hint">{fileName}</span>}
+        </div>
+        {text.trim() && !parsed && <p className="req__warn">Não reconheci o formato. Veja se é um curl, um .http ou um JSON do Postman/Insomnia.</p>}
+        {parsed && (
+          <div className="req-import__summary">
+            <p>
+              <b>{parsed.collection.items.length}</b> requisição(ões) na coleção <b>{parsed.collection.name}</b>
+              {parsed.variables.length > 0 && (
+                <>
+                  {" "}
+                  e <b>{parsed.variables.length}</b> variável(is)
+                  {secrets > 0 && <>, {secrets} delas segredo (vão para o cofre, não para o arquivo)</>}
+                </>
+              )}
+              .
+            </p>
+            {parsed.variables.length > 0 && (
+              <label className="req-auth__field">
+                <span>Variáveis vão para</span>
+                <select value={target} onChange={(e) => setTarget(e.target.value)}>
+                  <option value="">Globais (valem em todos os ambientes)</option>
+                  {props.envs.map((e) => (
+                    <option key={e.name} value={e.name}>
+                      {e.name}
+                    </option>
+                  ))}
+                  {!props.envs.some((e) => e.name === parsed.collection.name) && (
+                    <option value={`\u0001${parsed.collection.name}`}>Novo ambiente: {parsed.collection.name}</option>
+                  )}
+                </select>
+              </label>
+            )}
+            {parsed.notes.map((n) => (
+              <p key={n} className="req__warn">
+                {n}
+              </p>
+            ))}
+          </div>
+        )}
+        {error && <p className="req__error">{error}</p>}
+        <div className="req__confirm-actions">
+          <button className="row-btn" onClick={props.onClose}>
+            Cancelar
+          </button>
+          <button
+            className="row-btn row-btn--danger"
+            disabled={!parsed || busy || parsed.collection.items.length === 0}
+            onClick={() => {
+              if (!parsed) return;
+              setBusy(true);
+              const env = target.startsWith("\u0001") ? target.slice(1) : target || null;
+              props.onImport(parsed, env).catch((e) => {
+                setError(String(e));
+                setBusy(false);
+              });
+            }}
+          >
+            {busy ? "Importando…" : "Importar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
