@@ -43,5 +43,5 @@ export type {
 } from "./docker";
 export { addHistory, clearHistory, listHistory, removeHistory, setHistoryFavorite } from "./history";
 export type { HistoryEntry } from "./history";
-export { clearSearchIndex, search } from "./search";
-export type { SearchDoc, SearchFilter, SearchHit, SearchResult } from "./search";
+export { cancelSemantic, clearSearchIndex, disableSemantic, enableSemantic, search, semanticStatus } from "./search";
+export type { SearchDoc, SearchFilter, SearchHit, SearchResult, SemanticStatus } from "./search";

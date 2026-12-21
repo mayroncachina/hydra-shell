@@ -172,23 +172,42 @@ pub struct SearchResult {
     counts: Vec<(String, usize)>,
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn search_query(
+    app: tauri::AppHandle,
     state: tauri::State<'_, SearchState>,
     history: tauri::State<'_, HistoryState>,
     query: String,
     filter: Filter,
     limit: Option<usize>,
+    meaning: Option<bool>,
 ) -> Result<SearchResult, String> {
-    with(&state, |index| {
+    let limit = limit.unwrap_or(100).min(500);
+    // O vetor da pergunta é calculado antes, sem segurar o índice.
+    let vector = match meaning {
+        Some(true) if !query.trim().is_empty() => {
+            with(&state, |index| sync_history(index, &history))?;
+            Some(crate::semantic::query_vector(&app, query.trim())?)
+        }
+        _ => None,
+    };
+    let result = with(&state, |index| {
         sync_history(index, &history)?;
-        let hits = index
-            .store
-            .search(&query, &filter, limit.unwrap_or(100).min(500))
-            .map_err(|e| e.to_string())?;
+        let hits = match &vector {
+            Some(v) => {
+                index
+                    .store
+                    .search_vector(v, &filter, limit, crate::semantic::min_similarity())
+            }
+            None => index.store.search(&query, &filter, limit),
+        }
+        .map_err(|e| e.to_string())?;
         let counts = index.store.counts().map_err(|e| e.to_string())?;
         Ok(SearchResult { hits, counts })
-    })
+    });
+    // Textos novos (histórico, respostas) ganham vetor em segundo plano.
+    crate::semantic::index_in_background(&app);
+    result
 }
 
 /// Apaga as respostas HTTP indexadas (o histórico tem a tela dele).
@@ -198,4 +217,12 @@ pub fn search_clear(state: tauri::State<'_, SearchState>) -> Result<(), String> 
         index.store.clear(Some("http")).map_err(|e| e.to_string())?;
         save(index)
     })
+}
+
+/// Acesso ao índice para outros módulos (ex.: a busca por significado).
+pub fn with_store<T>(
+    state: &SearchState,
+    f: impl FnOnce(&mut Store) -> Result<T, String>,
+) -> Result<T, String> {
+    with(state, |index| f(&mut index.store))
 }

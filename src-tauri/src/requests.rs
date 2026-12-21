@@ -441,7 +441,7 @@ const SAFE_METHODS: [&str; 3] = ["GET", "HEAD", "OPTIONS"];
 /// O `ring` não tem troca de chaves pós-quântica (daí o aviso de obsoleto), mas evita o
 /// `aws-lc-rs`, que pede NASM para compilar no Windows; o SSH já usa `ring`.
 #[allow(deprecated)]
-fn crypto() {
+pub(crate) fn crypto() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let _ = rustls::crypto::ring::default_provider().install_default();

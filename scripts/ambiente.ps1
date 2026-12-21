@@ -26,6 +26,8 @@ $env:RUSTUP_HOME = Join-Path $tools 'rustup'
 $env:CARGO_HOME = Join-Path $tools 'cargo'
 $env:npm_config_cache = Join-Path $tools 'npm-cache'
 $env:npm_config_prefix = Join-Path $tools 'npm-global'
+# Binários do ONNX Runtime (busca por significado) baixados pelo build ficam aqui também.
+$env:ORT_CACHE_DIR = Join-Path $tools 'ort'
 
 $caminhos = @(
     (Join-Path $tools 'node'),

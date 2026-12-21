@@ -8,6 +8,7 @@ mod hosts;
 mod pty;
 mod requests;
 mod search;
+mod semantic;
 mod shells;
 mod ssh;
 mod workspace;
@@ -23,6 +24,7 @@ pub fn run() {
         .manage(history::HistoryState::default())
         .manage(requests::HttpState::default())
         .manage(search::SearchState::default())
+        .manage(semantic::SemanticState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .setup(|app| {
             config::watch(app.handle().clone());
@@ -63,6 +65,10 @@ pub fn run() {
             requests::http_cancel,
             search::search_query,
             search::search_clear,
+            semantic::semantic_status,
+            semantic::semantic_enable,
+            semantic::semantic_cancel,
+            semantic::semantic_disable,
             hosts::list_hosts,
             hosts::save_host,
             hosts::delete_host,

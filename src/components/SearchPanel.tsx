@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clearSearchIndex, search, type SearchHit } from "../core";
+import { cancelSemantic, clearSearchIndex, disableSemantic, enableSemantic, search, semanticStatus, type SearchHit, type SemanticStatus } from "../core";
 import "./Containers.css";
 import "./SearchPanel.css";
 
@@ -55,16 +55,40 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [meaning, setMeaning] = useState(false);
+  const [sem, setSem] = useState<SemanticStatus | null>(null);
+  const [offer, setOffer] = useState(false);
+  const [confirmOff, setConfirmOff] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
 
   useEffect(() => inputRef.current?.focus(), []);
 
+  // Estado da busca por significado (download, indexação). Consulta leve, a cada segundo.
+  useEffect(() => {
+    let alive = true;
+    const tick = () => void semanticStatus().then((s) => alive && setSem(s)).catch(() => {});
+    tick();
+    const t = window.setInterval(tick, 1000);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, []);
+  const ready = sem?.state === "pronto";
+  useEffect(() => {
+    if (meaning && sem && !ready) setMeaning(false);
+    if (ready && offer) {
+      setOffer(false);
+      setMeaning(true);
+    }
+  }, [sem, ready, meaning, offer]);
+
   const run = (q: string) => {
     const id = ++seq.current;
     setBusy(true);
-    search(q, { since: when === "tudo" ? undefined : Date.now() - Number(when) * DAY }, 200)
+    search(q, { since: when === "tudo" ? undefined : Date.now() - Number(when) * DAY }, 200, meaning)
       .then((r) => {
         if (id !== seq.current) return;
         setHits(r.hits);
@@ -79,7 +103,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
     const t = window.setTimeout(() => run(query), 150);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query, when]);
+  }, [query, when, meaning, meaning ? sem?.vectors : 0]);
 
   const shown = useMemo(() => (source ? hits.filter((h) => h.doc.source === source) : hits), [hits, source]);
   const perSource = useMemo(() => {
@@ -87,7 +111,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
     for (const h of hits) m[h.doc.source] = (m[h.doc.source] ?? 0) + 1;
     return m;
   }, [hits]);
-  useEffect(() => setSelected(0), [query, source, when]);
+  useEffect(() => setSelected(0), [query, source, when, meaning]);
   useEffect(() => {
     listRef.current?.querySelector(".search-hit.is-selected")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
@@ -110,7 +134,10 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
     if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      if (confirmClear) setConfirmClear(false);
+      if (confirmClear || confirmOff) {
+        setConfirmClear(false);
+        setConfirmOff(false);
+      } else if (offer) setOffer(false);
       else onClose();
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -145,10 +172,16 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
             aria-label="Buscar"
           />
           <div className="search__modes" role="radiogroup" aria-label="Modo">
-            <button role="radio" aria-checked="false" disabled title="Precisa do modelo local (~118 MB). Vem numa próxima etapa.">
+            <button
+              role="radio"
+              aria-checked={meaning}
+              className={meaning ? "is-on" : undefined}
+              title={ready ? "Acha textos com sentido parecido, mesmo sem as mesmas palavras" : "Precisa ligar o modelo local primeiro"}
+              onClick={() => (ready ? setMeaning(true) : setOffer(true))}
+            >
               Por significado
             </button>
-            <button role="radio" aria-checked="true" className="is-on">
+            <button role="radio" aria-checked={!meaning} className={meaning ? undefined : "is-on"} onClick={() => setMeaning(false)}>
               Por palavra
             </button>
           </div>
@@ -171,13 +204,17 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
           ))}
           <span className="search__spacer" />
           <span className="search__status">
-            {notice ?? `${total.toLocaleString("pt-BR")} itens indexados, só neste computador`}
+            {notice ??
+              (meaning && sem && sem.pending > 0
+                ? `Calculando o significado: ${sem.vectors.toLocaleString("pt-BR")} de ${(sem.vectors + sem.pending).toLocaleString("pt-BR")} trechos`
+                : `${total.toLocaleString("pt-BR")} itens indexados, só neste computador`)}
           </span>
         </div>
         <div className="search__body">
           <div className="search__list" ref={listRef} role="listbox">
             {error && <p className="req__error">{error}</p>}
-            {!query.trim() && (
+            {(offer || sem?.state === "baixando") && sem && <SemanticOffer sem={sem} onClose={() => setOffer(false)} />}
+            {!query.trim() && !offer && sem?.state !== "baixando" && (
               <div className="search__empty">
                 <p>Digite o que procura: um comando, um erro, um campo de uma resposta.</p>
                 <p className="search__hint">Busca no histórico de comandos de todas as abas e nas respostas das Requisições. Senhas e tokens nunca entram no índice.</p>
@@ -186,12 +223,16 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
             {query.trim() && !busy && shown.length === 0 && !error && (
               <div className="search__empty">
                 <p>Nada encontrado para “{query.trim()}”.</p>
-                <p className="search__hint">A busca é por palavra (e começo de palavra). Tente outra palavra ou tire um filtro.</p>
+                <p className="search__hint">
+                  {meaning
+                    ? "Nenhum texto com sentido parecido o bastante. Tente descrever de outro jeito ou busque por palavra."
+                    : "A busca é por palavra (e começo de palavra). Tente outra palavra ou tire um filtro."}
+                </p>
               </div>
             )}
             {query.trim() && shown.length > 0 && (
               <p className="search__count">
-                {shown.length} resultado{shown.length === 1 ? "" : "s"} por palavra
+                {shown.length} resultado{shown.length === 1 ? "" : "s"} {meaning ? "por significado" : "por palavra"}
               </p>
             )}
             {shown.map((h, i) => {
@@ -225,7 +266,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
             })}
           </div>
           <div className="search__detail">
-            {current ? <Detail hit={current} words={words} onCopy={copy} onPrimary={(run) => primary(current, run)} /> : <div className="search__empty" />}
+            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} /> : <div className="search__empty" />}
           </div>
         </div>
         <div className="containers__foot search__foot">
@@ -249,10 +290,36 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
                 Não
               </button>
             </>
+          ) : confirmOff ? (
+            <>
+              <span className="req__warn">Desligar e apagar o modelo e os vetores?</span>
+              <button
+                className="row-btn row-btn--danger"
+                onClick={() => {
+                  setConfirmOff(false);
+                  setMeaning(false);
+                  void disableSemantic()
+                    .then(() => flash("Busca por significado desligada"))
+                    .catch((e) => setError(String(e)));
+                }}
+              >
+                Desligar
+              </button>
+              <button className="row-btn" onClick={() => setConfirmOff(false)}>
+                Não
+              </button>
+            </>
           ) : (
-            <button className="row-btn" disabled={!counts.http} onClick={() => setConfirmClear(true)}>
-              Apagar respostas indexadas…
-            </button>
+            <>
+              {ready && (
+                <button className="row-btn" onClick={() => setConfirmOff(true)}>
+                  Desligar significado…
+                </button>
+              )}
+              <button className="row-btn" disabled={!counts.http} onClick={() => setConfirmClear(true)}>
+                Apagar respostas indexadas…
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -260,7 +327,21 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
   );
 }
 
-function Detail({ hit, words, onCopy, onPrimary }: { hit: SearchHit; words: string[]; onCopy: (t: string) => void; onPrimary: (run: boolean) => void }) {
+function Detail({
+  hit,
+  words,
+  meaning,
+  query,
+  onCopy,
+  onPrimary,
+}: {
+  hit: SearchHit;
+  words: string[];
+  meaning: boolean;
+  query: string;
+  onCopy: (t: string) => void;
+  onPrimary: (run: boolean) => void;
+}) {
   const s = SOURCES[hit.doc.source] ?? { label: hit.doc.source, cls: "" };
   const leafKeys = hit.paths.map(([p]) => p.split(".").pop()?.replace("[]", "") ?? "").filter(Boolean);
   const lines = (hit.doc.body ?? "").split("\n");
@@ -268,6 +349,7 @@ function Detail({ hit, words, onCopy, onPrimary }: { hit: SearchHit; words: stri
   const isMatch = (line: string) => {
     const l = fold(line);
     const key = /^\s*"([^"]+)":/.exec(line)?.[1];
+    if (meaning) return key !== undefined && leafKeys.includes(key);
     return (key !== undefined && leafKeys.includes(key) && words.some((w) => l.includes(w))) || (key === undefined && words.some((w) => l.includes(w)));
   };
   const meta = hit.doc.meta ?? {};
@@ -295,7 +377,14 @@ function Detail({ hit, words, onCopy, onPrimary }: { hit: SearchHit; words: stri
         </pre>
       ) : null}
       <p className="search-detail__why">
-        <b>Por que apareceu:</b> {words.length > 1 ? "as palavras" : "a palavra"} {words.map((w) => `“${w}”`).join(", ")} {words.length > 1 ? "aparecem" : "aparece"} {where}.
+        <b>Por que apareceu:</b>{" "}
+        {meaning ? (
+          <>o sentido de “{query}” é parecido com o texto {where}.</>
+        ) : (
+          <>
+            {words.length > 1 ? "as palavras" : "a palavra"} {words.map((w) => `“${w}”`).join(", ")} {words.length > 1 ? "aparecem" : "aparece"} {where}.
+          </>
+        )}
         {hit.doc.source === "http" && meta.status !== undefined && <> Status {String(meta.status)}.</>}
       </p>
       {hit.paths.length > 1 && (
@@ -336,6 +425,52 @@ function Detail({ hit, words, onCopy, onPrimary }: { hit: SearchHit; words: stri
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function mb(bytes: number) {
+  return `${Math.round(bytes / 1_000_000).toLocaleString("pt-BR")} MB`;
+}
+
+/** Convite para ligar a busca por significado, e o progresso do download. */
+function SemanticOffer({ sem, onClose }: { sem: SemanticStatus; onClose: () => void }) {
+  const d = sem.download;
+  return (
+    <div className="search-offer">
+      <h3>Busca por significado</h3>
+      <p>
+        Acha “timeout no pagamento” mesmo quando o texto diz “gateway não respondeu”. Usa um modelo pequeno (multilingual-e5-small) que roda
+        aqui mesmo, só na CPU. Nada sai deste computador.
+      </p>
+      <ul>
+        <li>Download único de {mb(sem.size)}, do Hugging Face, conferido arquivo por arquivo.</li>
+        <li>Fica em <code>{sem.folder}</code>. Desligar apaga a pasta.</li>
+        <li>Usa uns 200 a 300 MB de memória só enquanto calcula, e sai da memória depois de 5 minutos parado.</li>
+      </ul>
+      {sem.error && <p className="req__error">{sem.error}</p>}
+      {d ? (
+        <div className="search-offer__progress">
+          <div className="search-offer__bar">
+            <span style={{ width: `${d.total ? Math.round((d.done / d.total) * 100) : 0}%` }} />
+          </div>
+          <span>
+            Baixando {mb(d.done)} de {mb(d.total)}
+          </span>
+          <button className="row-btn" onClick={() => void cancelSemantic()}>
+            Cancelar
+          </button>
+        </div>
+      ) : (
+        <div className="search-offer__actions">
+          <button className="row-btn row-btn--primary" onClick={() => void enableSemantic()}>
+            Baixar e ligar ({mb(sem.size)})
+          </button>
+          <button className="row-btn" onClick={onClose}>
+            Agora não
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -328,3 +328,77 @@
 .search__foot {
   gap: 8px;
 }
+
+/* Convite e download da busca por significado */
+.search-offer {
+  margin: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated, rgba(255, 255, 255, 0.03));
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.search-offer h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.search-offer p {
+  margin: 0 0 8px;
+  color: var(--text-secondary);
+}
+
+.search-offer ul {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  color: var(--text-secondary);
+}
+
+.search-offer li {
+  margin: 2px 0;
+}
+
+.search-offer code {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.search-offer__actions,
+.search-offer__progress {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.search-offer__progress span {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.search-offer__bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.search-offer__bar span {
+  display: block;
+  height: 100%;
+  background: var(--brand-red);
+  transition: width 0.3s;
+}
+
+.row-btn--primary {
+  border-color: var(--brand-red-dark);
+  background: var(--brand-red-dark);
+  color: var(--on-accent);
+}
+
+.row-btn--primary:hover:not(:disabled) {
+  background: var(--brand-red);
+  color: var(--on-accent);
+}

@@ -225,8 +225,9 @@ impl Store {
                                 time INTEGER NOT NULL, json TEXT NOT NULL);
              CREATE INDEX docs_source ON docs(source, time);
              CREATE VIRTUAL TABLE chunks USING fts5(
-                 doc_id UNINDEXED, path UNINDEXED, text,
-                 tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');",
+                 doc_id UNINDEXED, path UNINDEXED, text, h UNINDEXED,
+                 tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
+             CREATE TABLE vecs (h TEXT PRIMARY KEY, v BLOB NOT NULL);",
         )?;
         Ok(Store { conn })
     }
@@ -250,8 +251,8 @@ impl Store {
             let text = cut(&text, MAX_CHUNK.min(budget));
             budget -= text.len();
             tx.execute(
-                "INSERT INTO chunks (doc_id, path, text) VALUES (?1, ?2, ?3)",
-                params![doc.id, path, text],
+                "INSERT INTO chunks (doc_id, path, text, h) VALUES (?1, ?2, ?3, ?4)",
+                params![doc.id, path, text, text_hash(text)],
             )?;
         }
         tx.commit()
@@ -427,6 +428,191 @@ impl Store {
     }
 }
 
+// ── Vetores (busca por significado) ────────────────────────────────────────
+//
+// Cada trecho de texto tem um vetor, guardado pela impressão (hash) do texto.
+// Assim um texto igual em dois lugares, ou um documento reescrito sem mudança,
+// não precisa ser calculado de novo.
+
+/// Impressão do texto de um trecho (FNV-1a de 64 bits, em hexadecimal).
+pub fn text_hash(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.as_bytes() {
+        h ^= u64::from(*b);
+        h = h.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+fn to_blob(v: &[f32]) -> Vec<u8> {
+    v.iter().flat_map(|x| x.to_le_bytes()).collect()
+}
+
+fn from_blob(b: &[u8]) -> Vec<f32> {
+    b.as_chunks::<4>()
+        .0
+        .iter()
+        .map(|c| f32::from_le_bytes(*c))
+        .collect()
+}
+
+/// Deixa o vetor com tamanho 1 (aí o produto escalar é o cosseno).
+pub fn normalize(v: &mut [f32]) {
+    let n = v.iter().map(|x| x * x).sum::<f32>().sqrt();
+    if n > 0.0 {
+        v.iter_mut().for_each(|x| *x /= n);
+    }
+}
+
+impl Store {
+    /// Textos ainda sem vetor: (impressão, texto).
+    pub fn pending_vectors(&self, limit: usize) -> rusqlite::Result<Vec<(String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT h, min(text) FROM chunks
+              WHERE h NOT IN (SELECT h FROM vecs)
+              GROUP BY h LIMIT ?1",
+        )?;
+        stmt.query_map([limit as i64], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect()
+    }
+
+    pub fn pending_count(&self) -> rusqlite::Result<usize> {
+        self.conn.query_row(
+            "SELECT COUNT(DISTINCT h) FROM chunks WHERE h NOT IN (SELECT h FROM vecs)",
+            [],
+            |r| r.get::<_, i64>(0).map(|n| n as usize),
+        )
+    }
+
+    pub fn vector_count(&self) -> rusqlite::Result<usize> {
+        self.conn.query_row("SELECT COUNT(*) FROM vecs", [], |r| {
+            r.get::<_, i64>(0).map(|n| n as usize)
+        })
+    }
+
+    pub fn set_vector(&mut self, hash: &str, vector: &[f32]) -> rusqlite::Result<()> {
+        let mut v = vector.to_vec();
+        normalize(&mut v);
+        self.conn.execute(
+            "INSERT OR REPLACE INTO vecs (h, v) VALUES (?1, ?2)",
+            params![hash, to_blob(&v)],
+        )?;
+        Ok(())
+    }
+
+    /// Apaga os vetores de textos que não existem mais.
+    pub fn gc_vectors(&mut self) -> rusqlite::Result<usize> {
+        self.conn
+            .execute("DELETE FROM vecs WHERE h NOT IN (SELECT h FROM chunks)", [])
+    }
+
+    pub fn clear_vectors(&mut self) -> rusqlite::Result<()> {
+        self.conn.execute("DELETE FROM vecs", [])?;
+        Ok(())
+    }
+
+    pub fn export_vectors(&self) -> rusqlite::Result<Vec<(String, Vec<f32>)>> {
+        let mut stmt = self.conn.prepare("SELECT h, v FROM vecs")?;
+        stmt.query_map([], |r| Ok((r.get(0)?, from_blob(&r.get::<_, Vec<u8>>(1)?))))?
+            .collect()
+    }
+
+    pub fn import_vectors(&mut self, vectors: &[(String, Vec<f32>)]) -> rusqlite::Result<()> {
+        let tx = self.conn.transaction()?;
+        for (h, v) in vectors {
+            tx.execute(
+                "INSERT OR REPLACE INTO vecs (h, v) VALUES (?1, ?2)",
+                params![h, to_blob(v)],
+            )?;
+        }
+        tx.commit()
+    }
+
+    /// Busca por significado: compara o vetor da pergunta com o de cada trecho.
+    /// `min`: semelhança mínima (cosseno) para entrar; a nota vai de 0 a 1 a partir dela.
+    pub fn search_vector(
+        &self,
+        query: &[f32],
+        filter: &Filter,
+        limit: usize,
+        min: f32,
+    ) -> rusqlite::Result<Vec<Hit>> {
+        let mut q = query.to_vec();
+        normalize(&mut q);
+        let sources = if filter.sources.is_empty() {
+            String::new()
+        } else {
+            format!(",{},", filter.sources.join(","))
+        };
+        let mut stmt = self.conn.prepare(
+            "SELECT c.doc_id, c.path, c.text, v.v, d.json
+               FROM chunks c JOIN vecs v ON v.h = c.h JOIN docs d ON d.id = c.doc_id
+              WHERE (?1 = '' OR instr(?1, ',' || d.source || ',') > 0)
+                AND d.time >= ?2
+                AND (?3 = '' OR d.place = ?3)",
+        )?;
+        let rows = stmt.query_map(
+            params![
+                sources,
+                filter.since.unwrap_or(0) as i64,
+                filter.place.clone().unwrap_or_default()
+            ],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, Vec<u8>>(3)?,
+                    r.get::<_, String>(4)?,
+                ))
+            },
+        )?;
+        let mut hits: Vec<Hit> = Vec::new();
+        for row in rows {
+            let (id, path, text, blob, json) = row?;
+            let v = from_blob(&blob);
+            if v.len() != q.len() {
+                continue;
+            }
+            let cos: f32 = v.iter().zip(&q).map(|(a, b)| a * b).sum();
+            if cos < min {
+                continue;
+            }
+            let score = f64::from(((cos - min) / (1.0 - min)).clamp(0.0, 1.0));
+            let snippet = cut(&text, 240).to_string();
+            if let Some(hit) = hits.iter_mut().find(|h| h.doc.id == id) {
+                hit.paths.push((path.clone(), score));
+                if score > hit.score {
+                    hit.score = score;
+                    hit.path = path;
+                    hit.snippet = snippet;
+                }
+                continue;
+            }
+            let Ok(doc) = serde_json::from_str::<Doc>(&json) else {
+                continue;
+            };
+            hits.push(Hit {
+                doc,
+                score,
+                path: path.clone(),
+                snippet,
+                paths: vec![(path, score)],
+            });
+        }
+        for h in &mut hits {
+            h.paths.sort_by(|a, b| b.1.total_cmp(&a.1));
+        }
+        hits.sort_by(|a, b| {
+            b.score
+                .total_cmp(&a.score)
+                .then(b.doc.time.cmp(&a.doc.time))
+        });
+        hits.truncate(limit);
+        Ok(hits)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -533,6 +719,41 @@ mod tests {
             s.search("\"); DROP TABLE docs; --", &Filter::default(), 10)
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn searches_by_vector_and_reuses_equal_texts() {
+        let mut s = Store::new().unwrap();
+        s.put_json(
+            doc("http:1", "http", "GET /a", "200", 1),
+            r#"{"msg":"pagamento recusado"}"#,
+        )
+        .unwrap();
+        s.put_json(
+            doc("http:2", "http", "GET /b", "200", 2),
+            r#"{"msg":"pagamento recusado"}"#,
+        )
+        .unwrap();
+        let pending = s.pending_vectors(100).unwrap();
+        // os títulos mudam, mas o corpo é igual: 3 textos distintos, não 4.
+        assert_eq!(pending.len(), 3);
+        for (h, text) in &pending {
+            let v = if text.contains("pagamento") {
+                [1.0, 0.0]
+            } else {
+                [0.0, 1.0]
+            };
+            s.set_vector(h, &v).unwrap();
+        }
+        assert_eq!(s.pending_count().unwrap(), 0);
+        let hits = s
+            .search_vector(&[0.9, 0.1], &Filter::default(), 10, 0.5)
+            .unwrap();
+        assert_eq!(hits.len(), 2);
+        assert_eq!(hits[0].doc.id, "http:2");
+        assert_eq!(hits[0].path, "msg");
+        s.clear(Some("http")).unwrap();
+        assert_eq!(s.gc_vectors().unwrap(), 3);
     }
 
     #[test]
