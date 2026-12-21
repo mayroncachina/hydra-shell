@@ -14,5 +14,29 @@ export {
   targetLabel,
 } from "./hosts";
 export type { Host, HostList, SshTarget } from "./hosts";
-export { containerAction, containerStats, listContainers, openPort, publishedPorts } from "./docker";
-export type { Container, ContainerAction, ContainerStats, DockerContext, DockerSession } from "./docker";
+export {
+  containerAction,
+  containerStats,
+  downloadFile,
+  envValue,
+  inspectContainer,
+  listContainers,
+  listFiles,
+  listResources,
+  openPort,
+  publishedPorts,
+  resourceAction,
+  uploadFile,
+} from "./docker";
+export type {
+  Container,
+  ContainerAction,
+  ContainerInspect,
+  ContainerStats,
+  DockerContext,
+  DockerRow,
+  DockerSession,
+  FileEntry,
+  ResourceAction,
+  ResourceKind,
+} from "./docker";

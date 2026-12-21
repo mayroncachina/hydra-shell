@@ -160,6 +160,23 @@ export default function App() {
     setActiveKey(tab.key);
   }, []);
 
+  /** Logs de um projeto compose numa aba. */
+  const openComposeLogs = useCallback((place: DockerPlace, project: string) => {
+    setContainersOpen(false);
+    const where = place.context.kind === "ssh" ? ` @ ${place.label}` : "";
+    const tab: Tab = {
+      key: `tab-${++tabCounter}`,
+      shellId: "",
+      title: `logs ${project}${where}`,
+      icon: "docker",
+      fixedIcon: true,
+      exited: false,
+      docker: { context: place.context, container: project, mode: "compose-logs" },
+    };
+    setTabs((t) => [...t, tab]);
+    setActiveKey(tab.key);
+  }, []);
+
   const removeTab = useCallback((key: string) => {
     setPendingClose((p) => (p?.key === key ? null : p));
     setTabs((current) => {
@@ -432,6 +449,7 @@ export default function App() {
           initialKey={activeDockerPlace}
           shortcut={label(shortcuts, "docker.painel")}
           onOpen={openContainer}
+          onComposeLogs={openComposeLogs}
           onClose={() => setContainersOpen(false)}
         />
       )}

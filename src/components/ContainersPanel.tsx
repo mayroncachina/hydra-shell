@@ -10,8 +10,11 @@ import {
   type ContainerAction,
   type ContainerStats,
   type DockerContext,
+  type ResourceKind,
 } from "../core";
 import { ShellIcon } from "./ShellIcon";
+import { ContainerDetail } from "./ContainerDetail";
+import { DockerResources } from "./DockerResources";
 import "./Containers.css";
 
 /** Um lugar com Docker: este computador ou uma aba SSH conectada. */
@@ -31,6 +34,7 @@ interface Props {
   initialKey: string;
   shortcut: string;
   onOpen: (place: DockerPlace, container: Container, mode: "shell" | "logs") => void;
+  onComposeLogs: (place: DockerPlace, project: string) => void;
   onClose: () => void;
 }
 
@@ -48,7 +52,17 @@ const STATE_LABEL: Record<string, string> = {
 };
 
 /** Tela de containers: lista por projeto compose, shell, logs e ações. */
-export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose }: Props) {
+type Section = "containers" | ResourceKind;
+
+const SECTIONS: [Section, string][] = [
+  ["containers", "Containers"],
+  ["compose", "Compose"],
+  ["images", "Imagens"],
+  ["volumes", "Volumes"],
+  ["networks", "Redes"],
+];
+
+export function ContainersPanel({ places, initialKey, shortcut, onOpen, onComposeLogs, onClose }: Props) {
   const [placeKey, setPlaceKey] = useState(initialKey);
   const place = places.find((p) => p.key === placeKey) ?? places[0];
   const [containers, setContainers] = useState<Container[] | null>(null);
@@ -61,6 +75,13 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
   const [notice, setNotice] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const contextKey = JSON.stringify(place?.context);
+  // O mesmo objeto enquanto o lugar for o mesmo (as listas recarregam quando ele muda).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const context = useMemo(() => place?.context, [contextKey]);
+  const [section, setSection] = useState<Section>("containers");
+  const [detail, setDetail] = useState<Container | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => setDetail(null), [contextKey]);
 
   useEffect(() => searchRef.current?.focus(), []);
 
@@ -158,10 +179,11 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
     if (e.key === "Escape") {
       e.preventDefault();
       if (confirmRemove) setConfirmRemove(null);
+      else if (detail) setDetail(null);
       else onClose();
       return;
     }
-    if (!ordered.length || !place) return;
+    if (!ordered.length || !place || detail || section !== "containers") return;
     const index = Math.max(0, ordered.findIndex((c) => c.id === current?.id));
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -216,12 +238,53 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
             spellCheck={false}
             onChange={(e) => setFilter(e.target.value)}
           />
-          <button className="dialog__button dialog__button--quiet" onClick={() => void refresh()}>
+          <button
+            className="dialog__button dialog__button--quiet"
+            onClick={() => {
+              void refresh();
+              setTick((t) => t + 1);
+            }}
+          >
             Atualizar
           </button>
         </div>
 
+        {!detail && (
+          <nav className="containers__sections" role="tablist" aria-label="O que ver">
+            {SECTIONS.map(([key, title]) => (
+              <button
+                key={key}
+                role="tab"
+                aria-selected={section === key}
+                className={`containers__section${section === key ? " is-selected" : ""}`}
+                onClick={() => setSection(key)}
+              >
+                {title}
+              </button>
+            ))}
+          </nav>
+        )}
+
         <div className="containers__list">
+          {detail && context ? (
+            <ContainerDetail
+              key={detail.id + tick}
+              context={context}
+              container={detail}
+              onBack={() => setDetail(null)}
+              onNotice={setNotice}
+            />
+          ) : section !== "containers" && context ? (
+            <DockerResources
+              key={section + tick}
+              context={context}
+              kind={section}
+              filter={filter}
+              onNotice={setNotice}
+              onComposeLogs={(project) => place && onComposeLogs(place, project)}
+            />
+          ) : (
+            <>
           {error && (
             <div className="containers__empty containers__empty--error">
               <p>{error}</p>
@@ -339,6 +402,9 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
                           <button className="row-btn" disabled={!running} onClick={() => void act(c, "restart")}>
                             Reiniciar
                           </button>
+                          <button className="row-btn" title="Inspecionar e arquivos" onClick={() => setDetail(c)}>
+                            Detalhes
+                          </button>
                           <button className="row-btn" title="Copiar o ID" onClick={() => copyId(c)}>
                             ID
                           </button>
@@ -357,6 +423,8 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
               })}
             </div>
           ))}
+            </>
+          )}
         </div>
 
         <footer className="containers__foot">
