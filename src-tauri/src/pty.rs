@@ -99,6 +99,7 @@ pub fn open_session(
     }
 
     let profiles = current_profiles(&settings);
+    let shell_id = shell_id.filter(|s| !s.is_empty());
     let profile = match &shell_id {
         Some(id) => profiles.iter().find(|p| &p.id == id),
         None => profiles.first(),

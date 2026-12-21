@@ -54,7 +54,7 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
   );
 
   try {
-    await invoke("open_session", { id, shellId: opts.shellId, cols: opts.cols, rows: opts.rows });
+    await invoke("open_session", { id, shellId: opts.shellId || null, cols: opts.cols, rows: opts.rows });
   } catch (err) {
     stopListening();
     throw err;
