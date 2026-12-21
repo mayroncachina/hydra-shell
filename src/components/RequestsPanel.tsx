@@ -212,7 +212,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     const sendId = newId();
     setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
     try {
-      const response = await sendHttp(sendId, req, env?.name ?? null);
+      const response = await sendHttp(sendId, req, env?.name ?? null, req.name);
       setResults((r) => ({ ...r, [req.id]: { response } }));
       setResTab("corpo");
     } catch (e) {

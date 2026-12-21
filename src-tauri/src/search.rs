@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Busca inteligente: junta o histórico de comandos e as respostas HTTP num índice
+//! (`hydra-store`) e busca por palavra.
+//!
+//! O índice vive em memória. As respostas HTTP indexadas são guardadas em `busca.dat`,
+//! cifradas com a mesma chave do histórico (no cofre do sistema), para nada sensível
+//! ficar em texto puro no disco. O histórico não é copiado: o índice lê o próprio histórico.
+
+use crate::config::config_dir;
+use crate::history::{self, HistoryState};
+use hydra_store::{Doc, Filter, Hit, Store};
+use serde::Serialize;
+use std::sync::Mutex;
+
+const FILE: &str = "busca.dat";
+/// Retenção das respostas HTTP.
+const RETENTION_DAYS: u64 = 90;
+const KEEP_HTTP: usize = 500;
+/// Corpo guardado por resposta.
+const MAX_BODY: usize = 64 * 1024;
+const DAY_MS: u64 = 24 * 60 * 60 * 1000;
+
+struct Index {
+    store: Store,
+    /// Muda quando o histórico muda: (quantidade, último id, última hora).
+    history_sig: (usize, u64, u64),
+}
+
+#[derive(Default)]
+pub struct SearchState(Mutex<Option<Index>>);
+
+fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+fn load() -> Result<Index, String> {
+    let mut store = Store::new().map_err(|e| e.to_string())?;
+    if let Ok(data) = std::fs::read(config_dir().join(FILE)) {
+        let docs = history::key()
+            .and_then(|k| history::open(&k, &data))
+            .and_then(|plain| {
+                serde_json::from_slice::<Vec<Doc>>(&plain).map_err(|e| e.to_string())
+            });
+        match docs {
+            Ok(docs) => store.import(docs).map_err(|e| e.to_string())?,
+            Err(e) => eprintln!("busca: {e}"),
+        }
+    }
+    Ok(Index {
+        store,
+        history_sig: (0, 0, 0),
+    })
+}
+
+fn save(index: &Index) -> Result<(), String> {
+    let docs = index.store.export("http").map_err(|e| e.to_string())?;
+    let plain = serde_json::to_vec(&docs).map_err(|e| e.to_string())?;
+    let data = history::seal(&history::key()?, &plain)?;
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(format!("{FILE}.tmp"));
+    std::fs::write(&tmp, data).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join(FILE)).map_err(|e| e.to_string())
+}
+
+fn with<T>(
+    state: &SearchState,
+    f: impl FnOnce(&mut Index) -> Result<T, String>,
+) -> Result<T, String> {
+    let mut guard = state.0.lock().unwrap();
+    if guard.is_none() {
+        *guard = Some(load()?);
+    }
+    f(guard.as_mut().unwrap())
+}
+
+/// Põe o histórico no índice, se ele mudou desde a última busca.
+fn sync_history(index: &mut Index, history: &HistoryState) -> Result<(), String> {
+    let entries = history::snapshot(history);
+    let sig = (
+        entries.len(),
+        entries.last().map_or(0, |e| e.id),
+        entries.last().map_or(0, |e| e.time),
+    );
+    if sig == index.history_sig {
+        return Ok(());
+    }
+    let store = &mut index.store;
+    store.clear(Some("historico")).map_err(|e| e.to_string())?;
+    for e in entries {
+        let doc = Doc {
+            id: format!("historico:{}", e.id),
+            source: "historico".into(),
+            title: e.command.clone(),
+            place: e.place,
+            time: e.time,
+            summary: String::new(),
+            body: None,
+            meta: serde_json::json!({ "icon": e.icon, "favorite": e.favorite }),
+        };
+        store.put(&doc, &[]).map_err(|e| e.to_string())?;
+    }
+    index.history_sig = sig;
+    Ok(())
+}
+
+fn cut(text: &str, max: usize) -> &str {
+    if text.len() <= max {
+        return text;
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
+/// Guarda uma resposta HTTP no índice. `url` é a da requisição, com as `{{variáveis}}`
+/// ainda sem trocar (assim nenhum segredo entra no índice).
+#[allow(clippy::too_many_arguments)]
+pub fn record_http(
+    state: &SearchState,
+    title: &str,
+    method: &str,
+    url: &str,
+    environment: Option<&str>,
+    status: u16,
+    time_ms: u64,
+    body: &str,
+) {
+    let result = with(state, |index| {
+        let time = now();
+        let doc = Doc {
+            id: format!("http:{time}"),
+            source: "http".into(),
+            title: if title.is_empty() {
+                format!("{method} {url}")
+            } else {
+                title.to_string()
+            },
+            place: environment.unwrap_or("sem ambiente").to_string(),
+            time,
+            summary: format!("{method} {url} · {status}"),
+            body: None,
+            meta: serde_json::json!({ "method": method, "url": url, "status": status, "timeMs": time_ms }),
+        };
+        index
+            .store
+            .put_json(doc, cut(body, MAX_BODY))
+            .map_err(|e| e.to_string())?;
+        index
+            .store
+            .prune(
+                "http",
+                time.saturating_sub(RETENTION_DAYS * DAY_MS),
+                KEEP_HTTP,
+            )
+            .map_err(|e| e.to_string())?;
+        save(index)
+    });
+    if let Err(e) = result {
+        eprintln!("busca: não indexou a resposta: {e}");
+    }
+}
+
+#[derive(Serialize)]
+pub struct SearchResult {
+    hits: Vec<Hit>,
+    /// Itens indexados por origem.
+    counts: Vec<(String, usize)>,
+}
+
+#[tauri::command]
+pub fn search_query(
+    state: tauri::State<'_, SearchState>,
+    history: tauri::State<'_, HistoryState>,
+    query: String,
+    filter: Filter,
+    limit: Option<usize>,
+) -> Result<SearchResult, String> {
+    with(&state, |index| {
+        sync_history(index, &history)?;
+        let hits = index
+            .store
+            .search(&query, &filter, limit.unwrap_or(100).min(500))
+            .map_err(|e| e.to_string())?;
+        let counts = index.store.counts().map_err(|e| e.to_string())?;
+        Ok(SearchResult { hits, counts })
+    })
+}
+
+/// Apaga as respostas HTTP indexadas (o histórico tem a tela dele).
+#[tauri::command]
+pub fn search_clear(state: tauri::State<'_, SearchState>) -> Result<(), String> {
+    with(&state, |index| {
+        index.store.clear(Some("http")).map_err(|e| e.to_string())?;
+        save(index)
+    })
+}

@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Busca inteligente: histórico de comandos e respostas HTTP num índice só (no núcleo).
+import { invoke } from "@tauri-apps/api/core";
+
+export interface SearchDoc {
+  id: string;
+  /** "historico", "http"… */
+  source: string;
+  title: string;
+  place: string;
+  time: number;
+  summary: string;
+  /** Corpo (JSON já com segredos mascarados). */
+  body?: string;
+  meta?: Record<string, unknown>;
+}
+
+export interface SearchHit {
+  doc: SearchDoc;
+  score: number;
+  path: string;
+  /** Palavras achadas entre \u0001 e \u0002. */
+  snippet: string;
+  paths: [string, number][];
+}
+
+export interface SearchFilter {
+  sources?: string[];
+  since?: number;
+  place?: string;
+}
+
+export interface SearchResult {
+  hits: SearchHit[];
+  counts: [string, number][];
+}
+
+export function search(query: string, filter: SearchFilter = {}, limit = 100): Promise<SearchResult> {
+  return invoke<SearchResult>("search_query", { query, filter, limit });
+}
+
+/** Apaga as respostas HTTP do índice. */
+export function clearSearchIndex(): Promise<void> {
+  return invoke("search_clear");
+}

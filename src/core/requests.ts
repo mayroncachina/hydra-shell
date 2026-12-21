@@ -101,8 +101,9 @@ export function revealSecret(environment: string, name: string): Promise<string>
   return invoke<string>("req_reveal_secret", { environment, name });
 }
 
-export function sendHttp(id: string, request: HttpRequest, environment: string | null): Promise<HttpResponse> {
-  return invoke<HttpResponse>("http_send", { id, request, environment });
+/** `label`: nome da requisição, para a busca. */
+export function sendHttp(id: string, request: HttpRequest, environment: string | null, label = ""): Promise<HttpResponse> {
+  return invoke<HttpResponse>("http_send", { id, request, environment, label });
 }
 
 export function cancelHttp(id: string): Promise<void> {

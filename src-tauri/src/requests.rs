@@ -469,11 +469,29 @@ fn explain(err: &reqwest::Error) -> String {
 #[tauri::command]
 pub async fn http_send(
     state: tauri::State<'_, HttpState>,
+    search: tauri::State<'_, crate::search::SearchState>,
     id: String,
     request: HttpRequest,
     environment: Option<String>,
+    label: Option<String>,
 ) -> Result<HttpResponse, String> {
-    perform(&state.0, id, request, environment).await
+    let (method, url) = (
+        request.method.trim().to_uppercase(),
+        request.url.trim().to_string(),
+    );
+    let env = environment.clone().filter(|e| !e.is_empty());
+    let response = perform(&state.0, id, request, environment).await?;
+    crate::search::record_http(
+        &search,
+        label.as_deref().unwrap_or(""),
+        &method,
+        &url,
+        env.as_deref(),
+        response.status,
+        response.time_ms,
+        &response.body,
+    );
+    Ok(response)
 }
 
 async fn perform(

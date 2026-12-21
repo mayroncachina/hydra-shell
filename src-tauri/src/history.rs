@@ -101,7 +101,7 @@ pub fn prepare(command: &str) -> Option<String> {
 
 // ── Arquivo cifrado ────────────────────────────────────────────────────────
 
-fn key() -> Result<[u8; 32], String> {
+pub(crate) fn key() -> Result<[u8; 32], String> {
     let entry = keyring::Entry::new(KEYRING_SERVICE, KEYRING_USER).map_err(|e| e.to_string())?;
     match entry.get_password() {
         Ok(hex) => decode_hex(&hex).ok_or_else(|| "chave do histórico inválida no cofre".into()),
@@ -132,7 +132,7 @@ fn decode_hex(text: &str) -> Option<[u8; 32]> {
     Some(out)
 }
 
-fn seal(key: &[u8; 32], plain: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn seal(key: &[u8; 32], plain: &[u8]) -> Result<Vec<u8>, String> {
     let cipher = Aes256Gcm::new_from_slice(key).map_err(|e| e.to_string())?;
     let mut nonce = [0u8; 12];
     getrandom::fill(&mut nonce).map_err(|e| e.to_string())?;
@@ -146,7 +146,7 @@ fn seal(key: &[u8; 32], plain: &[u8]) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn open(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
+pub(crate) fn open(key: &[u8; 32], data: &[u8]) -> Result<Vec<u8>, String> {
     if data.len() < 16 || &data[..4] != MAGIC {
         return Err("historico.dat em formato desconhecido".into());
     }
@@ -225,6 +225,11 @@ fn push(store: &mut Store, command: String, place: String, icon: String, time: u
         }
     }
     entry
+}
+
+/// Cópia das entradas, para o índice da busca.
+pub fn snapshot(state: &HistoryState) -> Vec<Entry> {
+    with(state, |l| l.store.entries.clone())
 }
 
 // ── Comandos ───────────────────────────────────────────────────────────────

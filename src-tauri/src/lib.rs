@@ -7,6 +7,7 @@ mod history;
 mod hosts;
 mod pty;
 mod requests;
+mod search;
 mod shells;
 mod ssh;
 mod workspace;
@@ -21,6 +22,7 @@ pub fn run() {
         .manage(bench::BenchState::default())
         .manage(history::HistoryState::default())
         .manage(requests::HttpState::default())
+        .manage(search::SearchState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .setup(|app| {
             config::watch(app.handle().clone());
@@ -59,6 +61,8 @@ pub fn run() {
             requests::req_reveal_secret,
             requests::http_send,
             requests::http_cancel,
+            search::search_query,
+            search::search_clear,
             hosts::list_hosts,
             hosts::save_host,
             hosts::delete_host,

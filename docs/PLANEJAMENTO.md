@@ -319,19 +319,19 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 🖼️ Telas: [Requisições HTTP](TELAS.md#requisicoes) · [Requisições › confirmação em produção](TELAS.md#requisicoesproducao) · [Importar coleção](TELAS.md#importarcolecao) · [Busca inteligente](TELAS.md#buscainteligente) · [Requisições › escolher ambiente](TELAS.md#ambienteseletor) · [Ambientes e variáveis](TELAS.md#ambientes) · [Requisições › criar e editar](TELAS.md#requisicaoeditar) · [Requisições › resposta: headers, cookies, tempo](TELAS.md#respostadetalhes) · [Requisições › histórico e comparar](TELAS.md#historicorequisicoes) · [Requisições › salvar valor em variável](TELAS.md#extrairvariavel) · [Requisições › gerar código](TELAS.md#gerarcodigo) · [Requisições › enviando](TELAS.md#requisicaoenviando) · [Erros das requisições](TELAS.md#errosrequisicoes) · [Vazios e espera · Requisições e busca](TELAS.md#vaziosrequisicoes) · [Paleta de comandos › requisições e busca](TELAS.md#paletarequisicoes) · [Configurações › Dados e busca](TELAS.md#configdados) · [Configurações › Requisições HTTP](TELAS.md#confighttp)
 
 **Banco embutido (`hydra-store`)**
-- [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app
-- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets
-- [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros
-- [ ] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
+- [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app — **feito em parte (21/12):** crate em `crates/hydra-store` com SQLite + FTS5 (busca por palavra); o índice fica em memória e as respostas são guardadas cifradas em `busca.dat` (chave no cofre), não num `hydra.db` aberto; sqlite-vec entra com a busca por significado
+- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets — **feito em parte:** histórico de comandos e respostas HTTP; logs, gravações e snippets quando existirem
+- [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros — **feito em parte:** um trecho de texto por caminho (sem vetores ainda); números, datas e IDs ficam de fora
+- [x] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
 - [ ] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra)
-- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar
+- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar — **feito em parte:** 90 dias e 500 respostas, botão de apagar; falta reindexar e exportar
 - [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão)
 
 **Busca inteligente**
-- [ ] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F)
-- [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data
-- [ ] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
-- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos
+- [ ] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F) — **feito em parte:** tela e atalho prontos; o trilho ainda não existe (abre pela paleta)
+- [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data — **feito em parte:** por palavra, filtros por origem e data; "por significado" aparece desligado
+- [x] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
+- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos — **feito em parte:** rodar de novo, escrever no terminal, copiar, abrir Requisições
 
 **Cliente HTTP simples (Requisições)**
 - [x] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
@@ -359,7 +359,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas
 - [x] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
 - [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet" — **feito em parte:** copiar como curl ou PowerShell e rodar no terminal; falta o snippet
-- [ ] Respostas indexadas no `hydra-store` para a busca inteligente
+- [x] Respostas indexadas no `hydra-store` para a busca inteligente
 - [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
 
 ### Fase 4 — Plugins

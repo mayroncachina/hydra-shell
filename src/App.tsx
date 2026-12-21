@@ -37,6 +37,7 @@ import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel"
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { RequestsPanel } from "./components/RequestsPanel";
+import { SearchPanel } from "./components/SearchPanel";
 import { compile, findAction, label } from "./shortcuts";
 import {
   compute,
@@ -121,6 +122,7 @@ export default function App() {
   historyRef.current = history;
   const [historyOpen, setHistoryOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const sessions = useRef(new Map<string, TerminalSession>());
 
   const group = groups.find((g) => g.key === activeGroup) ?? null;
@@ -463,7 +465,7 @@ export default function App() {
   }, [groups, tabs, activeGroup, restoreOn]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
-  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null || historyOpen || requestsOpen;
+  const dialogOpen = quickOpen || editingHost !== null || containersOpen || palette !== null || historyOpen || requestsOpen || searchOpen;
   const state = useRef({
     tabs,
     groups,
@@ -614,6 +616,9 @@ export default function App() {
         case "req.painel":
           setRequestsOpen(true);
           break;
+        case "busca.abrir":
+          setSearchOpen(true);
+          break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
           return;
@@ -682,6 +687,7 @@ export default function App() {
       { id: "app.historico", group: "Histórico", label: "Histórico de comandos", ...key("app.historico"), run: () => setHistoryOpen(true) },
       { id: "docker.painel", group: "Docker", label: "Docker: abrir tela de containers", ...key("docker.painel"), icon: "docker", run: () => setContainersOpen(true) },
       { id: "req.painel", group: "Requisições", label: "Requisições HTTP", ...key("req.painel"), run: () => setRequestsOpen(true) },
+      { id: "busca.abrir", group: "Busca", label: "Busca inteligente (comandos e respostas HTTP)", ...key("busca.abrir"), run: () => setSearchOpen(true) },
       { id: "fonte.maior", group: "Terminal", label: "Aumentar a fonte", ...key("terminal.fonte_maior"), run: () => setFontDelta((d) => d + 1) },
       { id: "fonte.menor", group: "Terminal", label: "Diminuir a fonte", ...key("terminal.fonte_menor"), run: () => setFontDelta((d) => d - 1) },
       { id: "fonte.padrao", group: "Terminal", label: "Fonte no tamanho padrão", ...key("terminal.fonte_padrao"), run: () => setFontDelta(0) },
@@ -956,6 +962,20 @@ export default function App() {
               connect(target, title, host);
             }
           }}
+        />
+      )}
+      {searchOpen && (
+        <SearchPanel
+          shortcut={label(shortcuts, "busca.abrir")}
+          onUseCommand={(command, run) => {
+            setSearchOpen(false);
+            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
+          }}
+          onOpenRequests={() => {
+            setSearchOpen(false);
+            setRequestsOpen(true);
+          }}
+          onClose={() => setSearchOpen(false)}
         />
       )}
       {requestsOpen && (
