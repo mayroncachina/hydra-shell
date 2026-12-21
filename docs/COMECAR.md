@@ -76,6 +76,8 @@ Meta: **uma janela com abas abrindo o shell local**, já no visual da janela C.
 
 ### ⚖️ Ponto de decisão: Tauri ou Electron (fim da semana 1)
 
+> **Decidido em 21/12/2026: segue no Tauri.** No Windows passou com folga; o WSLg limita a ~20 fps e não serve para julgar o Linux. O teste num Linux de verdade fica para quando houver uma máquina. Números em [DESEMPENHO.md](DESEMPENHO.md).
+
 O Tauri foi mantido pela leveza. O risco conhecido é o desempenho do terminal no Linux (WebKitGTK + WebGL). Antes de seguir para a Fase 2:
 
 - [ ] Rodar no **Linux** e no **Windows**:
