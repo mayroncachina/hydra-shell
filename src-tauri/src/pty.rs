@@ -2,7 +2,7 @@
 //! Sessões de terminal locais com `portable-pty` (ConPTY no Windows).
 //!
 //! Comandos: `open_session`, `write_session`, `resize_session`, `close_session`.
-//! Eventos: `session://{id}/data` (texto) e `session://{id}/exit` (código de saída).
+//! Saída: bytes pelo canal passado em `open_session`. Fim: evento `session://{id}/exit`.
 
 use crate::config::SettingsState;
 use crate::shells;
@@ -10,8 +10,12 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use serde::Serialize;
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, State};
+
+/// Maior lote de saída enviado de uma vez para a tela.
+const MAX_BATCH: usize = 1024 * 1024;
 
 struct Session {
     master: Box<dyn MasterPty + Send>,
@@ -47,29 +51,6 @@ fn size(cols: u16, rows: u16) -> PtySize {
     }
 }
 
-/// Tira do buffer o maior trecho que já é UTF-8 completo. Um caractere
-/// cortado no fim da leitura fica guardado para a próxima.
-fn take_utf8(pending: &mut Vec<u8>) -> String {
-    match std::str::from_utf8(pending) {
-        Ok(s) => {
-            let out = s.to_owned();
-            pending.clear();
-            out
-        }
-        Err(e) if e.error_len().is_none() => {
-            let valid = e.valid_up_to();
-            let out = String::from_utf8_lossy(&pending[..valid]).into_owned();
-            pending.drain(..valid);
-            out
-        }
-        Err(_) => {
-            let out = String::from_utf8_lossy(pending).into_owned();
-            pending.clear();
-            out
-        }
-    }
-}
-
 fn current_profiles(settings: &SettingsState) -> Vec<shells::ShellProfile> {
     shells::profiles(&settings.0.lock().unwrap().config)
 }
@@ -80,6 +61,8 @@ pub fn list_shells(settings: State<'_, SettingsState>) -> Vec<shells::ShellProfi
 }
 
 #[tauri::command]
+// Os argumentos são os do comando do Tauri (estado injetado + o que a interface manda).
+#[allow(clippy::too_many_arguments)]
 pub fn open_session(
     app: AppHandle,
     sessions: State<'_, Sessions>,
@@ -88,9 +71,11 @@ pub fn open_session(
     shell_id: Option<String>,
     cols: u16,
     rows: u16,
+    on_data: Channel<InvokeResponseBody>,
 ) -> Result<(), String> {
-    // A interface escolhe o id e já está ouvindo os eventos antes de abrir,
-    // para não perder o primeiro prompt.
+    // A saída vai em bytes pelo canal `on_data` (o xterm.js decodifica o UTF-8).
+    // O fim da sessão vai pelo evento `session://{id}/exit`, que a interface
+    // já está ouvindo antes de abrir.
     if !valid_id(&id) {
         return Err("Id de sessão inválido".into());
     }
@@ -141,22 +126,35 @@ pub fn open_session(
         },
     );
 
-    // Leitura da saída do shell.
-    let data_app = app.clone();
-    let event = format!("session://{id}/data");
+    // Leitura da saída do shell: uma thread só lê, outra junta e envia.
+    let (tx, rx) = mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
-        let mut buf = [0u8; 16 * 1024];
-        let mut pending = Vec::new();
+        let mut buf = vec![0u8; 64 * 1024];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    pending.extend_from_slice(&buf[..n]);
-                    let text = take_utf8(&mut pending);
-                    if !text.is_empty() {
-                        let _ = data_app.emit(&event, text);
+                    if tx.send(buf[..n].to_vec()).is_err() {
+                        break;
                     }
                 }
+            }
+        }
+    });
+    std::thread::spawn(move || {
+        // Envia assim que chega (eco de tecla sem atraso). Se a tela demora a
+        // receber, o que chegou nesse meio tempo vai junto no próximo envio:
+        // menos mensagens quando sai muito texto, sem esperar de propósito.
+        while let Ok(first) = rx.recv() {
+            let mut batch = first;
+            while batch.len() < MAX_BATCH {
+                match rx.try_recv() {
+                    Ok(more) => batch.extend_from_slice(&more),
+                    Err(_) => break,
+                }
+            }
+            if on_data.send(InvokeResponseBody::Raw(batch)).is_err() {
+                break;
             }
         }
     });
@@ -244,29 +242,6 @@ fn running_children(pid: u32) -> Vec<String> {
 pub fn close_session(sessions: State<'_, Sessions>, id: String) {
     if let Some(mut session) = sessions.map.lock().unwrap().remove(&id) {
         let _ = session.killer.kill();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::take_utf8;
-
-    #[test]
-    fn keeps_split_character_for_next_read() {
-        let bytes = "ação".as_bytes();
-        // Corta no meio do "ç" (2 bytes).
-        let mut pending = bytes[..2].to_vec();
-        assert_eq!(take_utf8(&mut pending), "a");
-        assert_eq!(pending.len(), 1);
-        pending.extend_from_slice(&bytes[2..]);
-        assert_eq!(take_utf8(&mut pending), "ção");
-        assert!(pending.is_empty());
-    }
-
-    #[test]
-    fn replaces_invalid_bytes() {
-        let mut pending = vec![b'a', 0xFF, b'b'];
-        assert_eq!(take_utf8(&mut pending), "a\u{FFFD}b");
     }
 }
 

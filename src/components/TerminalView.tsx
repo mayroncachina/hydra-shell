@@ -26,7 +26,7 @@ interface Props {
   /** "dom" desliga o WebGL (para comparar no modo de medição). */
   renderer?: "webgl" | "dom";
   /** Recebe cada pedaço de saída antes de ir para a tela (modo de medição). */
-  onOutput?: (text: string) => void;
+  onOutput?: (bytes: Uint8Array) => void;
   onReady?: (handle: TerminalHandle) => void;
   onSession: (session: TerminalSession | null) => void;
   onTitle: (title: string) => void;
@@ -110,9 +110,9 @@ export function TerminalView({
           shellId,
           cols: term.cols,
           rows: term.rows,
-          onData: (text) => {
-            latest.current.onOutput?.(text);
-            term.write(text);
+          onData: (bytes) => {
+            latest.current.onOutput?.(bytes);
+            term.write(bytes);
           },
           onExit: (code) => {
             term.write(`\r\n\x1b[90m[processo encerrado${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);

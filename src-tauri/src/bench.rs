@@ -67,6 +67,10 @@ pub fn app_stats(state: tauri::State<'_, BenchState>) -> AppStats {
 
     let mut children: HashMap<Pid, Vec<Pid>> = HashMap::new();
     for (pid, p) in system.processes() {
+        // No Linux o sysinfo também lista as threads, cada uma com a memória do processo.
+        if p.thread_kind().is_some() {
+            continue;
+        }
         if let Some(parent) = p.parent() {
             children.entry(parent).or_default().push(*pid);
         }

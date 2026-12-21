@@ -36,9 +36,11 @@ export function BenchApp({ settings }: { settings: BenchSettings }) {
     return p;
   };
 
-  const onOutput = (i: number) => (text: string) => {
+  const decoder = new TextDecoder();
+  const onOutput = (i: number) => (bytes: Uint8Array) => {
     const p = probe(i);
-    p.bytes += text.length;
+    p.bytes += bytes.length;
+    const text = decoder.decode(bytes.length > 4096 ? bytes.subarray(bytes.length - 4096) : bytes);
     p.tail = (p.tail + text).slice(-2048);
     p.listeners.forEach((fn) => fn());
   };
