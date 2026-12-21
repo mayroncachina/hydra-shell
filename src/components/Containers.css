@@ -302,3 +302,11 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+/* Imagens de registry são longas: corta a imagem e deixa o estado visível. */
+.container-row__meta .mono {
+  min-width: 0;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

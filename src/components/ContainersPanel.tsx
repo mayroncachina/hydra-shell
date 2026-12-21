@@ -125,7 +125,12 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onClose 
       list.push(c);
       byProject.set(c.project, list);
     }
-    return [...byProject.entries()].sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)));
+    // Projetos com algo rodando primeiro; "Sem projeto" no fim.
+    const running = (list: Container[]) => Number(list.some((c) => c.state === "running"));
+    return [...byProject.entries()].sort(
+      ([a, la], [b, lb]) =>
+        Number(a === "") - Number(b === "") || running(lb) - running(la) || a.localeCompare(b),
+    );
   }, [visible]);
 
   const ordered = useMemo(() => groups.flatMap(([, list]) => list), [groups]);
