@@ -114,7 +114,7 @@ export function QuickConnect({ hosts, shortcut, onConnect, onClose }: Props) {
                   onMouseEnter={() => setSelected(i)}
                   onClick={() => pick(host)}
                 >
-                  <ShellIcon icon={host.os || "ssh"} />
+                  <ShellIcon icon={host.icon || host.os || "ssh"} />
                   <span className="quick__name">{host.name}</span>
                   <span className="quick__meta">
                     {targetLabel(hostTarget(host))}

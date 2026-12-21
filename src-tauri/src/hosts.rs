@@ -49,6 +49,9 @@ struct Entry {
     os: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     os_version: String,
+    /// Ícone escolhido à mão (vazio = o do sistema detectado).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    icone: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -71,6 +74,8 @@ pub struct Host {
     pub jump: String,
     pub os: String,
     pub os_version: String,
+    /// Ícone escolhido à mão; vazio = automático.
+    pub icon: String,
     /// "hydra" (hosts.toml) ou "ssh_config" (só leitura).
     pub source: String,
 }
@@ -109,6 +114,7 @@ impl From<Entry> for Host {
             jump: e.salto,
             os: e.os,
             os_version: e.os_version,
+            icon: e.icone,
             source: "hydra".into(),
         }
     }
@@ -127,6 +133,7 @@ impl From<&Host> for Entry {
             salto: h.jump.trim().into(),
             os: h.os.clone(),
             os_version: h.os_version.clone(),
+            icone: h.icon.trim().into(),
         }
     }
 }
@@ -246,6 +253,7 @@ pub fn parse_ssh_config(text: &str) -> Vec<Host> {
                 jump: block.jump.clone().unwrap_or_default(),
                 os: String::new(),
                 os_version: String::new(),
+                icon: String::new(),
                 source: "ssh_config".into(),
             });
         }

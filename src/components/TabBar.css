@@ -232,3 +232,44 @@
 .tabbar__drag {
   flex: 1;
 }
+
+.tab__icon {
+  position: relative;
+  display: inline-flex;
+}
+
+/* Bolinha de estado da conexão SSH, no canto do ícone. */
+.tab__status {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--bg-titlebar);
+  border-radius: 50%;
+}
+
+.tab--active .tab__status {
+  border-color: var(--bg-base);
+}
+
+.tab__status--conectado {
+  background: var(--status-ok);
+}
+
+.tab__status--conectando,
+.tab__status--reconectando {
+  background: var(--status-warn);
+  animation: tab-status-pulse 1.2s ease-in-out infinite;
+}
+
+.tab__status--caiu {
+  background: transparent;
+  border-color: var(--text-muted);
+}
+
+@keyframes tab-status-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}

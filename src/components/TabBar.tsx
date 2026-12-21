@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { Host, ShellProfile, SshTarget } from "../core";
+import type { ConnectionState, Host, ShellProfile, SshTarget } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./TabBar.css";
 
@@ -14,6 +14,10 @@ export interface Tab {
   ssh?: SshTarget;
   /** Id da conexão salva, para macros com `so_em = ["host:..."]`. */
   hostId?: string;
+  /** Estado da conexão SSH, para a bolinha no ícone. */
+  status?: ConnectionState;
+  /** Ícone escolhido à mão: a detecção do sistema não troca. */
+  fixedIcon?: boolean;
 }
 
 interface Props {
@@ -32,6 +36,12 @@ interface Props {
   onQuickConnect: () => void;
   onNewHost: () => void;
 }
+
+const STATUS_LABEL: Record<ConnectionState, string> = {
+  conectando: "Conectando…",
+  conectado: "Conectado",
+  reconectando: "Reconectando…",
+};
 
 export function TabBar({
   tabs,
@@ -78,7 +88,15 @@ export function TabBar({
           }}
           onClick={() => onSelect(tab.key)}
         >
-          <ShellIcon icon={tab.icon} />
+          <span className="tab__icon">
+            <ShellIcon icon={tab.icon} />
+            {tab.ssh && (
+              <span
+                className={`tab__status tab__status--${tab.exited ? "caiu" : (tab.status ?? "conectando")}`}
+                title={tab.exited ? "Desconectado" : STATUS_LABEL[tab.status ?? "conectando"]}
+              />
+            )}
+          </span>
           <span className="tab__title">{tab.title}</span>
           {i < 9 && <span className="tab__hint">{i + 1}</span>}
           <button
@@ -135,7 +153,7 @@ export function TabBar({
                     onConnectHost(h);
                   }}
                 >
-                  <ShellIcon icon={h.os || "ssh"} />
+                  <ShellIcon icon={h.icon || h.os || "ssh"} />
                   {h.name}
                   {h.group && <span className="tabbar__menu-meta">{h.group}</span>}
                 </button>

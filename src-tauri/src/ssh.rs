@@ -810,6 +810,15 @@ async fn detect_os(handle: &Handle<Client>) -> Option<RemoteInfo> {
     parse_remote_info(&windows)
 }
 
+/// Avisos da sessão para a interface.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SshEvent {
+    /// Sistema do servidor, descoberto depois de conectar.
+    Info(RemoteInfo),
+    /// "conectando", "conectado" ou "reconectando".
+    State(&'static str),
+}
+
 /// Como a sessão terminou.
 enum Ended {
     /// O shell remoto saiu (exit), com este código.
@@ -829,7 +838,7 @@ pub async fn run(
     cols: u16,
     rows: u16,
     options: Options,
-    on_info: impl Fn(RemoteInfo) + Send + Sync + 'static,
+    on_event: impl Fn(SshEvent) + Send + Sync + 'static,
 ) -> u32 {
     let term = Arc::new(Mutex::new(Term {
         out: out.clone(),
@@ -840,7 +849,8 @@ pub async fn run(
     let mut retries = 0u32;
     let mut was_connected = false;
     loop {
-        let fail = match session(&target, &term, &out, &options, &on_info).await {
+        on_event(SshEvent::State("conectando"));
+        let fail = match session(&target, &term, &out, &options, &on_event).await {
             Ok(Ended::Exit(code)) => return code,
             Ok(Ended::Closed) => return 0,
             Ok(Ended::Lost) => {
@@ -857,6 +867,7 @@ pub async fn run(
         }
         let delay = options.retry_delay(retries);
         retries += 1;
+        on_event(SshEvent::State("reconectando"));
         if !term.lock().await.wait_retry(delay).await {
             return FAILED;
         }
@@ -868,7 +879,7 @@ async fn session(
     term: &SharedTerm,
     out: &mpsc::Sender<Vec<u8>>,
     options: &Options,
-    on_info: &(impl Fn(RemoteInfo) + Send + Sync),
+    on_event: &(impl Fn(SshEvent) + Send + Sync),
 ) -> Result<Ended, Fail> {
     let handles = connect_chain(target, term, options).await?;
     let handle = handles.last().expect("a cadeia tem pelo menos o destino");
@@ -886,6 +897,7 @@ async fn session(
         .await
         .map_err(Fail::lost)?;
     channel.request_shell(true).await.map_err(Fail::lost)?;
+    on_event(SshEvent::State("conectado"));
 
     // Sistema do servidor, em paralelo, sem atrasar o shell.
     let detect = detect_os(handle);
@@ -899,7 +911,7 @@ async fn session(
             info = &mut detect, if detecting => {
                 detecting = false;
                 if let Some(info) = info {
-                    on_info(info);
+                    on_event(SshEvent::Info(info));
                 }
             }
             msg = channel.wait() => match msg {
@@ -1018,8 +1030,10 @@ mod live {
             };
             let info = Arc::new(StdMutex::new(None));
             let seen = Arc::clone(&info);
-            let task = tokio::spawn(run(target, out_tx, rx, 100, 30, options, move |i| {
-                *seen.lock().unwrap() = Some(i);
+            let task = tokio::spawn(run(target, out_tx, rx, 100, 30, options, move |event| {
+                if let SshEvent::Info(i) = event {
+                    *seen.lock().unwrap() = Some(i);
+                }
             }));
             Run {
                 tx,

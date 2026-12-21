@@ -24,7 +24,11 @@ export interface OpenSessionOptions {
   onExit: (code: number | null) => void;
   /** SSH: sistema do servidor, descoberto depois de conectar (e de cada reconexão). */
   onInfo?: (info: RemoteInfo) => void;
+  /** SSH: estado da conexão. */
+  onState?: (state: ConnectionState) => void;
 }
+
+export type ConnectionState = "conectando" | "conectado" | "reconectando";
 
 export interface RemoteInfo {
   /** "ubuntu", "debian", "alpine", "macos", "windows", "freebsd", "linux"… */
@@ -73,6 +77,10 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
   if (opts.onInfo) {
     const onInfo = opts.onInfo;
     unlisten.push(await listen<RemoteInfo>(`session://${id}/info`, (e) => onInfo(e.payload)));
+  }
+  if (opts.onState) {
+    const onState = opts.onState;
+    unlisten.push(await listen<ConnectionState>(`session://${id}/state`, (e) => onState(e.payload)));
   }
 
   try {

@@ -259,3 +259,37 @@ kbd {
 .dialog__button--quiet:hover {
   color: var(--brand-red-light);
 }
+
+.icon-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.icon-picker__item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.icon-picker__item:hover {
+  border-color: var(--text-muted);
+}
+
+.icon-picker__item.is-selected {
+  border-color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 14%, transparent);
+}
+
+.icon-picker__auto {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}

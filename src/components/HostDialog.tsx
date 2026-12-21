@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
 import type { Host } from "../core";
+import { ShellIcon } from "./ShellIcon";
 import "./Connections.css";
+
+/** Ícones que dá para escolher à mão (vazio = o do sistema detectado). */
+const ICONS = ["ubuntu", "debian", "fedora", "centos", "rhel", "rocky", "almalinux", "alpine", "arch", "opensuse", "linuxmint", "kali", "raspbian", "freebsd", "macos", "windows", "linux", "ssh"];
 
 interface Props {
   initial: Host;
@@ -99,6 +103,35 @@ export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onC
                 ))}
               </datalist>
             </label>
+          </div>
+
+          <div className="field">
+            Ícone
+            <div className="icon-picker" role="radiogroup" aria-label="Ícone">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!host.icon}
+                className={`icon-picker__item icon-picker__auto${host.icon ? "" : " is-selected"}`}
+                title={host.os ? `Automático (${host.os})` : "Automático: o do sistema do servidor"}
+                onClick={() => set("icon", "")}
+              >
+                auto
+              </button>
+              {ICONS.map((icon) => (
+                <button
+                  key={icon}
+                  type="button"
+                  role="radio"
+                  aria-checked={host.icon === icon}
+                  className={`icon-picker__item${host.icon === icon ? " is-selected" : ""}`}
+                  title={icon}
+                  onClick={() => set("icon", icon)}
+                >
+                  <ShellIcon icon={icon} />
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="form-section">Servidor</div>

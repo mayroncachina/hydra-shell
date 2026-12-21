@@ -23,6 +23,8 @@ export interface Host {
   jump: string;
   os: string;
   osVersion: string;
+  /** Ícone escolhido à mão; vazio = automático (o do sistema detectado). */
+  icon: string;
   /** "hydra" (hosts.toml, editável) ou "ssh_config" (só leitura). */
   source: "hydra" | "ssh_config";
 }
@@ -56,6 +58,7 @@ export function emptyHost(): Host {
     jump: "",
     os: "",
     osVersion: "",
+    icon: "",
     source: "hydra",
   };
 }

@@ -108,7 +108,8 @@ export default function App() {
       key: `tab-${++tabCounter}`,
       shellId: "",
       title,
-      icon: host?.os || "ssh",
+      icon: host?.icon || host?.os || "ssh",
+      fixedIcon: Boolean(host?.icon),
       exited: false,
       ssh: target,
       hostId: host?.id,
@@ -309,8 +310,9 @@ export default function App() {
                 else sessions.current.delete(tab.key);
               }}
               onTitle={(title) => updateTab(tab.key, { title: cleanTitle(title, tab.title) })}
+              onState={(status) => updateTab(tab.key, { status, exited: false })}
               onInfo={(info) => {
-                updateTab(tab.key, { icon: info.os });
+                if (!tab.fixedIcon) updateTab(tab.key, { icon: info.os });
                 // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
                 const host = hostsRef.current.find((h) => h.id === tab.hostId);
                 if (host?.source === "hydra" && (host.os !== info.os || host.osVersion !== info.osVersion)) {

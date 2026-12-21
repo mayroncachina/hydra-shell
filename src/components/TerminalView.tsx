@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
-import { openSession, type RemoteInfo, type SshTarget, type TerminalSession } from "../core";
+import { openSession, type ConnectionState, type RemoteInfo, type SshTarget, type TerminalSession } from "../core";
 import { terminalTheme } from "../theme/terminal";
 
 export interface TerminalAppearance {
@@ -34,6 +34,7 @@ interface Props {
   onTitle: (title: string) => void;
   onExit: (code: number | null) => void;
   onInfo?: (info: RemoteInfo) => void;
+  onState?: (state: ConnectionState) => void;
 }
 
 const isWindows = navigator.userAgent.includes("Windows");
@@ -60,13 +61,14 @@ export function TerminalView({
   onTitle,
   onExit,
   onInfo,
+  onState,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, onInfo, onOutput, onReady, appearance, ssh });
-  latest.current = { onSession, onTitle, onExit, onInfo, onOutput, onReady, appearance, ssh };
+  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onOutput, onReady, appearance, ssh });
+  latest.current = { onSession, onTitle, onExit, onInfo, onState, onOutput, onReady, appearance, ssh };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -115,6 +117,7 @@ export function TerminalView({
           shellId,
           ssh: latest.current.ssh,
           onInfo: (info) => latest.current.onInfo?.(info),
+          onState: (state) => latest.current.onState?.(state),
           cols: term.cols,
           rows: term.rows,
           onData: (bytes) => {

@@ -92,7 +92,7 @@ pub fn detect() -> Vec<ShellProfile> {
             ));
         }
         if let Some(p) = find_in_path("wsl.exe") {
-            found.push(ShellProfile::new("wsl", "WSL", p, &["--cd", "~"], "ubuntu"));
+            found.extend(wsl_profiles(&p));
         }
         // Git Bash, se instalado no lugar padrão.
         let git_bash = PathBuf::from(r"C:\Program Files\Git\bin\bash.exe");
@@ -137,6 +137,108 @@ pub fn detect() -> Vec<ShellProfile> {
     found
 }
 
+/// Ícone a partir do nome da distro do WSL ("Ubuntu-22.04", "Debian", "kali-linux"…).
+pub fn distro_icon(name: &str) -> &'static str {
+    let name = name.to_lowercase();
+    const KNOWN: &[(&str, &str)] = &[
+        ("ubuntu", "ubuntu"),
+        ("debian", "debian"),
+        ("kali", "kali"),
+        ("alpine", "alpine"),
+        ("fedora", "fedora"),
+        ("opensuse", "opensuse"),
+        ("suse", "opensuse"),
+        ("arch", "arch"),
+        ("almalinux", "almalinux"),
+        ("rocky", "rocky"),
+        ("nixos", "nixos"),
+    ];
+    KNOWN
+        .iter()
+        .find(|(key, _)| name.contains(key))
+        .map(|(_, icon)| *icon)
+        .unwrap_or("linux")
+}
+
+/// Distros da saída de `wsl -l -v` (em UTF-16): nome e se é a padrão.
+pub fn parse_wsl_list(raw: &[u8]) -> Vec<(String, bool)> {
+    let text = if raw.len() >= 2 && raw.iter().skip(1).step_by(2).take(8).all(|b| *b == 0) {
+        let units: Vec<u16> = raw
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| u16::from_le_bytes(*c))
+            .collect();
+        String::from_utf16_lossy(&units)
+    } else {
+        String::from_utf8_lossy(raw).into_owned()
+    };
+    text.lines()
+        .skip(1)
+        .filter_map(|line| {
+            let line = line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+            let (default, rest) = match line.strip_prefix('*') {
+                Some(rest) => (true, rest.trim_start()),
+                None => (false, line),
+            };
+            let name = rest.split_whitespace().next()?;
+            // As distros internas do Docker Desktop não são para abrir.
+            (!name.starts_with("docker-desktop")).then(|| (name.to_string(), default))
+        })
+        .collect()
+}
+
+/// Um perfil por distro do WSL. A padrão fica com o id "wsl". A lista é lida uma vez.
+#[cfg(windows)]
+fn wsl_profiles(wsl: &Path) -> Vec<ShellProfile> {
+    use std::os::windows::process::CommandExt;
+    use std::sync::OnceLock;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    static DISTROS: OnceLock<Vec<(String, bool)>> = OnceLock::new();
+    let distros = DISTROS.get_or_init(|| {
+        std::process::Command::new(wsl)
+            .args(["-l", "-v"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map(|o| parse_wsl_list(&o.stdout))
+            .unwrap_or_default()
+    });
+    if distros.is_empty() {
+        return vec![ShellProfile::new(
+            "wsl",
+            "WSL",
+            wsl.to_path_buf(),
+            &["--cd", "~"],
+            "linux",
+        )];
+    }
+    let mut list: Vec<ShellProfile> = distros
+        .iter()
+        .map(|(name, default)| {
+            if *default {
+                ShellProfile::new(
+                    "wsl",
+                    name,
+                    wsl.to_path_buf(),
+                    &["--cd", "~"],
+                    distro_icon(name),
+                )
+            } else {
+                ShellProfile::new(
+                    &format!("wsl-{name}"),
+                    name,
+                    wsl.to_path_buf(),
+                    &["-d", name, "--cd", "~"],
+                    distro_icon(name),
+                )
+            }
+        })
+        .collect();
+    list.sort_by_key(|p| p.id != "wsl");
+    list
+}
+
 /// Shells detectados mais os perfis do `config.toml`. Um perfil com o mesmo id
 /// substitui o detectado, e o `perfil_padrao` vai para o começo da lista.
 pub fn profiles(config: &crate::config::Config) -> Vec<ShellProfile> {
@@ -166,6 +268,22 @@ pub fn profiles(config: &crate::config::Config) -> Vec<ShellProfile> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_wsl_list_in_utf16() {
+        let text = "  NAME              STATE           VERSION\r\n* Ubuntu-22.04      Running         2\r\n  docker-desktop    Running         2\r\n  Debian            Stopped         2\r\n";
+        let raw: Vec<u8> = text.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        assert_eq!(
+            parse_wsl_list(&raw),
+            vec![
+                ("Ubuntu-22.04".to_string(), true),
+                ("Debian".to_string(), false)
+            ]
+        );
+        assert_eq!(distro_icon("Ubuntu-22.04"), "ubuntu");
+        assert_eq!(distro_icon("kali-linux"), "kali");
+        assert_eq!(distro_icon("OracleLinux_9_1"), "linux");
+    }
 
     #[test]
     fn detects_at_least_one_shell() {
