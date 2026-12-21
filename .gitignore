@@ -1,3 +1,6 @@
+# Ferramentas locais do projeto (Node e Rust), ver scripts/instalar-ambiente.ps1
+.tools/
+
 # Dependências e builds
 node_modules/
 dist/
