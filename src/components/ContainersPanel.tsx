@@ -175,14 +175,25 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onCompos
     void navigator.clipboard.writeText(container.id).then(() => setNotice(`ID de ${container.name} copiado.`));
   };
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") {
+  // Esc pela janela: o foco pode ter saído da tela (botão que ficou desabilitado).
+  const escape = useRef(() => {});
+  escape.current = () => {
+    if (confirmRemove) setConfirmRemove(null);
+    else if (detail) setDetail(null);
+    else onClose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
       e.preventDefault();
-      if (confirmRemove) setConfirmRemove(null);
-      else if (detail) setDetail(null);
-      else onClose();
-      return;
-    }
+      e.stopPropagation();
+      escape.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
     if (!ordered.length || !place || detail || section !== "containers") return;
     const index = Math.max(0, ordered.findIndex((c) => c.id === current?.id));
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -431,6 +442,10 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onCompos
           {notice ? (
             <span className="containers__notice" role="status">
               {notice}
+            </span>
+          ) : detail || section !== "containers" ? (
+            <span className="quick__keys">
+              <kbd>Esc</kbd> {detail ? "voltar" : "fechar"}
             </span>
           ) : (
             <span className="quick__keys">

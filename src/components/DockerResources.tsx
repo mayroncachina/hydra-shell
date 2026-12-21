@@ -52,9 +52,11 @@ const COLUMNS: Record<ResourceKind, Column[]> = {
   ],
 };
 
-/** Nome usado nas ações: imagem pelo ID; o resto pelo nome. */
+/** Nome usado nas ações. Imagem: `repo:tag` (o ID pode ter várias tags); sem tag, o ID. */
 function rowName(kind: ResourceKind, row: DockerRow): string {
-  return kind === "images" ? str(row.ID) : str(row.Name);
+  if (kind !== "images") return str(row.Name);
+  const tagged = str(row.Repository) !== "<none>" && str(row.Tag) !== "<none>";
+  return tagged ? `${str(row.Repository)}:${str(row.Tag)}` : str(row.ID);
 }
 
 function label(row: DockerRow, key: string): string {

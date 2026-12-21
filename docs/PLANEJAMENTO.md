@@ -296,9 +296,11 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Detectar Docker automaticamente ao conectar num host (`docker version` no canal separado, igual à detecção de SO)
 - [x] Lista agrupada por **projeto compose**, com status (rodando / parado / reiniciando), imagem, portas, CPU e memória
 - [x] **Abrir shell no container** (`docker exec -it … bash`, com fallback para `sh`) em nova aba, com ícone do Docker
-- [ ] **Logs** ao vivo com "acompanhar" e busca
+- [x] **Logs** ao vivo (`docker logs -f` numa aba; a busca é a do terminal, que ainda não existe), também por projeto compose
 - [x] Ações: iniciar, parar, reiniciar, remover, copiar ID, abrir porta publicada no navegador
-- [ ] Visões: Logs · Shell · Estatísticas · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (copiar de/para o container)
+- [x] Visões: Logs · Shell · Inspecionar (env com segredos ocultos, volumes, redes) · Arquivos (navegar, baixar para Downloads, enviar). Estatísticas por enquanto são CPU e memória na lista, sem gráfico
+- [x] Imagens, volumes e redes: listar e remover (com confirmação)
+- [x] Compose: projetos com estado e arquivos, logs, subir, reiniciar, parar e derrubar (com confirmação)
 - [x] Compatível com **Podman** (mesma API); **Kubernetes** (`kubectl exec`/logs) numa fase futura
 - [x] Atalho `Mod+D` abre a tela de containers
 
