@@ -83,16 +83,35 @@ pub enum Cmd {
     Resize(u16, u16),
     Close,
     /// Roda um comando num canal separado da mesma conexão (não aparece no terminal).
-    Exec(String, oneshot::Sender<Result<ExecOutput, String>>),
+    Exec(ExecRequest, oneshot::Sender<Result<ExecOutput, String>>),
 }
 
-/// Resultado de [`Cmd::Exec`].
+/// Comando para [`Cmd::Exec`], com o que mandar na entrada dele.
+#[derive(Debug, Clone, Default)]
+pub struct ExecRequest {
+    pub command: String,
+    pub stdin: Vec<u8>,
+}
+
+impl From<&str> for ExecRequest {
+    fn from(command: &str) -> Self {
+        Self {
+            command: command.into(),
+            stdin: Vec::new(),
+        }
+    }
+}
+
+/// Resultado de [`Cmd::Exec`]. A saída vem em bytes (pode ser um arquivo).
 #[derive(Debug, Clone, Default)]
 pub struct ExecOutput {
     pub code: Option<u32>,
-    pub stdout: String,
+    pub stdout: Vec<u8>,
     pub stderr: String,
 }
+
+/// Maior saída aceita de um comando (baixar arquivos do container passa por aqui).
+pub const EXEC_LIMIT: usize = 512 * 1024 * 1024;
 
 const NOT_CONNECTED: &str = "A conexão SSH desta aba não está pronta.";
 
@@ -830,18 +849,35 @@ async fn exec_output(handle: &Handle<Client>, command: &str) -> Option<String> {
 }
 
 /// Roda `command` no canal e junta a saída (até 8 MiB), com o código de saída.
-async fn collect_exec(mut channel: Channel<Msg>, command: &str) -> Result<ExecOutput, String> {
-    const LIMIT: usize = 8 * 1024 * 1024;
+async fn collect_exec(
+    mut channel: Channel<Msg>,
+    request: ExecRequest,
+) -> Result<ExecOutput, String> {
     channel
-        .exec(true, command)
+        .exec(true, request.command.as_str())
         .await
         .map_err(|e| format!("O servidor recusou o comando: {e}"))?;
+    if !request.stdin.is_empty() {
+        channel
+            .data_bytes(request.stdin)
+            .await
+            .map_err(|e| format!("Não foi possível enviar os dados: {e}"))?;
+    }
+    channel
+        .eof()
+        .await
+        .map_err(|e| format!("Não foi possível enviar os dados: {e}"))?;
     let (mut out, mut err) = (Vec::new(), Vec::new());
     let mut code = None;
     while let Some(msg) = channel.wait().await {
         match msg {
-            ChannelMsg::Data { data } if out.len() < LIMIT => out.extend_from_slice(&data),
-            ChannelMsg::ExtendedData { data, .. } if err.len() < LIMIT => {
+            ChannelMsg::Data { data } => {
+                if out.len() + data.len() > EXEC_LIMIT {
+                    return Err("A saída passou de 512 MiB.".into());
+                }
+                out.extend_from_slice(&data);
+            }
+            ChannelMsg::ExtendedData { data, .. } if err.len() < 64 * 1024 => {
                 err.extend_from_slice(&data)
             }
             ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
@@ -851,7 +887,7 @@ async fn collect_exec(mut channel: Channel<Msg>, command: &str) -> Result<ExecOu
     }
     Ok(ExecOutput {
         code,
-        stdout: String::from_utf8_lossy(&out).into_owned(),
+        stdout: out,
         stderr: String::from_utf8_lossy(&err).into_owned(),
     })
 }
@@ -1002,11 +1038,11 @@ async fn session(
                     term.rows = rows;
                     let _ = channel.window_change(cols.into(), rows.into(), 0, 0).await;
                 }
-                Some(Cmd::Exec(command, reply)) => {
+                Some(Cmd::Exec(request, reply)) => {
                     match handle.channel_open_session().await {
                         Ok(ch) => {
                             tokio::spawn(async move {
-                                let _ = reply.send(collect_exec(ch, &command).await);
+                                let _ = reply.send(collect_exec(ch, request).await);
                             });
                         }
                         Err(e) => {
@@ -1169,8 +1205,16 @@ mod live {
             .unwrap();
         let output = answer.await.unwrap().unwrap();
         assert_eq!(output.code, Some(3));
-        assert_eq!(output.stdout, "fora\n");
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "fora\n");
         assert_eq!(output.stderr, "erro\n");
+        // Com entrada e saída binária.
+        let (reply, answer) = oneshot::channel();
+        let request = ExecRequest {
+            command: "cat".into(),
+            stdin: vec![0, 159, 255, 10],
+        };
+        run.tx.send(Cmd::Exec(request, reply)).unwrap();
+        assert_eq!(answer.await.unwrap().unwrap().stdout, vec![0, 159, 255, 10]);
         assert!(!run.text.contains("fora"), "o comando apareceu no terminal");
         run.tx.send(Cmd::Close).unwrap();
         run.task.await.unwrap();
