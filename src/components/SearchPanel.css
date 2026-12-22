@@ -475,3 +475,20 @@
 .search-detail__marks li.is-hit span {
   color: var(--brand-red-light);
 }
+
+.search__host {
+  width: 130px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-size: 12px;
+}
+
+.search__host.is-on {
+  border-color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 12%, transparent);
+}

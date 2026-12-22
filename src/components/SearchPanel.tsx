@@ -51,6 +51,17 @@ function markTime(hit: SearchHit): number {
 }
 
 /** 75.4 → "1:15". */
+/** Host de um resultado: o endereço da requisição, ou a máquina do comando e da gravação. */
+function hitHost(hit: SearchHit): string {
+  if (hit.doc.source === "http") {
+    // A URL guardada ainda tem as {{variáveis}}: o host pode ser "{{base}}".
+    const url = String(hit.doc.meta?.url ?? "").trim();
+    return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0] ?? "";
+  }
+  if (hit.doc.source === "snippets") return "";
+  return hit.doc.place;
+}
+
 function clock(seconds: number): string {
   const s = Math.floor(seconds);
   const m = Math.floor(s / 60);
@@ -74,6 +85,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const [when, setWhen] = useState<When>("tudo");
+  const [host, setHost] = useState("");
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState(0);
@@ -144,13 +156,19 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, when, meaning, meaning ? sem?.vectors : 0]);
 
-  const shown = useMemo(() => (source ? hits.filter((h) => h.doc.source === source) : hits), [hits, source]);
+  const hostShown = useMemo(() => {
+    const want = host.trim().toLowerCase();
+    return want ? hits.filter((h) => hitHost(h).toLowerCase().includes(want)) : hits;
+  }, [hits, host]);
+  const shown = useMemo(() => (source ? hostShown.filter((h) => h.doc.source === source) : hostShown), [hostShown, source]);
+  /** Hosts dos resultados, para sugerir no filtro. */
+  const hosts = useMemo(() => [...new Set(hits.map(hitHost).filter(Boolean))].sort().slice(0, 50), [hits]);
   const perSource = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const h of hits) m[h.doc.source] = (m[h.doc.source] ?? 0) + 1;
+    for (const h of hostShown) m[h.doc.source] = (m[h.doc.source] ?? 0) + 1;
     return m;
-  }, [hits]);
-  useEffect(() => setSelected(0), [query, source, when, meaning]);
+  }, [hostShown]);
+  useEffect(() => setSelected(0), [query, source, when, meaning, host]);
   useEffect(() => {
     listRef.current?.querySelector(".search-hit.is-selected")?.scrollIntoView({ block: "nearest" });
   }, [selected]);
@@ -243,7 +261,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
         </div>
         <div className="search__filters">
           <button className={`hchip${source === null ? " is-on" : ""}`} onClick={() => setSource(null)}>
-            Tudo {query ? hits.length : ""}
+            Tudo {query ? hostShown.length : ""}
           </button>
           {Object.entries(SOURCES).map(([id, s]) => (
             <button key={id} className={`hchip${source === id ? " is-on" : ""}`} onClick={() => setSource(source === id ? null : id)}>
@@ -256,6 +274,28 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
               {w === "tudo" ? "Sempre" : `${w} dias`}
             </button>
           ))}
+          <span className="search__sep" />
+          <input
+            className={`search__host${host.trim() ? " is-on" : ""}`}
+            value={host}
+            onChange={(e) => setHost(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && host) {
+                e.stopPropagation();
+                setHost("");
+              }
+            }}
+            placeholder="Host"
+            list="search-hosts"
+            spellCheck={false}
+            aria-label="Filtrar por host"
+            title="Mostra só o que veio deste host: a máquina do comando ou da gravação, ou o endereço da requisição"
+          />
+          <datalist id="search-hosts">
+            {hosts.map((h) => (
+              <option key={h} value={h} />
+            ))}
+          </datalist>
           <span className="search__spacer" />
           <span className="search__status">
             {notice ??
@@ -295,14 +335,16 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
                 icon="search"
                 title={<>Nada encontrado para “{query.trim()}”</>}
                 note={
-                  (source || when !== "tudo") && (
+                  (source || when !== "tudo" || host.trim()) && (
                     <>
-                      Filtros ativos: {[source && SOURCES[source]?.label, when !== "tudo" && `últimos ${when} dias`].filter(Boolean).join(" · ")}{" "}
+                      Filtros ativos:{" "}
+                      {[source && SOURCES[source]?.label, when !== "tudo" && `últimos ${when} dias`, host.trim() && `host ${host.trim()}`].filter(Boolean).join(" · ")}{" "}
                       <button
                         className="empty__link"
                         onClick={() => {
                           setSource(null);
                           setWhen("tudo");
+                          setHost("");
                         }}
                       >
                         limpar
