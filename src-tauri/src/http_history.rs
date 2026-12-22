@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 
 const FILE: &str = ".historico.dat";
-/// Quantas entradas por coleção.
-pub const PER_COLLECTION: usize = 500;
+/// Mais que isso por coleção, mesmo que o config.toml peça.
+pub const MAX_PER_COLLECTION: usize = 5000;
 /// Quanto do corpo da resposta fica guardado.
 const MAX_STORED_BODY: usize = 64 * 1024;
 
@@ -98,10 +98,14 @@ pub fn push(list: &mut Vec<HistoryEntry>, entry: HistoryEntry, limit: usize) {
 }
 
 /// Guarda uma entrada. Falha de disco não atrapalha o envio: só vai para o log.
-pub fn record(entry: HistoryEntry) {
+/// Guarda o envio; `limit` por coleção (0 = não guarda nada).
+pub fn record(entry: HistoryEntry, limit: usize) {
+    if limit == 0 {
+        return;
+    }
     let _guard = LOCK.lock().unwrap();
     let result = load().and_then(|mut list| {
-        push(&mut list, entry, PER_COLLECTION);
+        push(&mut list, entry, limit.min(MAX_PER_COLLECTION));
         store(&list)
     });
     if let Err(e) = result {

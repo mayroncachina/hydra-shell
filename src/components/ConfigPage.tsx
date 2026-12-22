@@ -17,6 +17,7 @@ import {
 import type { Theme } from "../theme/themes";
 import { PluginsPanel } from "./PluginsPanel";
 import { AboutSection } from "./AboutSection";
+import { HttpConfigSection } from "./HttpConfigSection";
 import { SyncSection } from "./SyncSection";
 import { ShortcutsConfig } from "./ShortcutsConfig";
 import "./Frame.css";
@@ -146,12 +147,7 @@ export function ConfigPage(props: Props) {
             />
           )}
           {section === "sync" && <SyncSection />}
-          {section === "http" && (
-            <Soon
-              title="Requisições HTTP"
-              text="Tempo limite, redirecionamentos, cookies por ambiente e verificação TLS. Hoje vale o padrão: 30 s, segue redirecionamentos, verifica TLS."
-            />
-          )}
+          {section === "http" && <HttpConfigSection settings={settings} onError={setError} />}
           {section === "ia" && <AiSection settings={settings} save={save} />}
           {section === "dados" && (
             <Soon

@@ -48,6 +48,8 @@ export interface HttpResponse {
   image: string | null;
   /** Variáveis atualizadas sozinhas por regras desta requisição. */
   captured?: string[];
+  /** HTTPS sem verificar o certificado (desligado ou host liberado). */
+  insecure?: boolean;
 }
 
 /** Onde o tempo foi gasto; a conexão junta TCP e TLS. */
@@ -225,4 +227,9 @@ export function listCaptures(): Promise<Capture[]> {
 
 export function deleteCapture(collection: string, requestId: string, variable: string): Promise<void> {
   return invoke<void>("req_capture_delete", { collection, requestId, variable });
+}
+
+/** Esquece os cookies guardados de um ambiente (ou de todos, com null). */
+export function clearCookies(environment: string | null): Promise<void> {
+  return invoke<void>("http_clear_cookies", { environment });
 }

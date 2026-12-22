@@ -13,7 +13,7 @@ export {
   setTheme,
 } from "./settings";
 export { loadWorkspace, saveWorkspace } from "./workspace";
-export type { Settings } from "./settings";
+export type { HttpConfig, Settings } from "./settings";
 export {
   deleteHost,
   emptyHost,

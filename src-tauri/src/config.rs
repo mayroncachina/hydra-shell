@@ -39,6 +39,66 @@ pub struct Config {
     pub recording: RecordingConfig,
     #[serde(rename(deserialize = "ia"))]
     pub ai: AiConfig,
+    #[serde(rename(deserialize = "http"))]
+    pub http: HttpConfig,
+}
+
+/// `[http]`: como as Requisições enviam (tempo limite, TLS, proxy, histórico).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct HttpConfig {
+    /// Segundos até desistir.
+    #[serde(rename(deserialize = "tempo_limite"))]
+    pub timeout: u32,
+    /// Segue até 10 redirecionamentos.
+    #[serde(rename(deserialize = "seguir_redirecionamentos"))]
+    pub follow_redirects: bool,
+    /// Cookies recebidos voltam nas próximas requisições do mesmo ambiente.
+    #[serde(rename(deserialize = "cookies_por_ambiente"))]
+    pub cookies: bool,
+    /// Vazio é `HydraShell/<versão>`.
+    #[serde(rename(deserialize = "user_agent"))]
+    pub user_agent: String,
+    /// Acima disso o corpo é cortado (e dá para salvar em arquivo).
+    #[serde(rename(deserialize = "tamanho_maximo_mb"))]
+    pub max_body_mb: u32,
+    #[serde(rename(deserialize = "verificar_certificados"))]
+    pub verify_tls: bool,
+    /// Hosts que podem usar certificado próprio: `localhost`, `*.interno`.
+    #[serde(rename(deserialize = "hosts_sem_verificacao"))]
+    pub insecure_hosts: Vec<String>,
+    /// "sistema", "nenhum" ou "manual".
+    #[serde(rename(deserialize = "proxy"))]
+    pub proxy: String,
+    #[serde(rename(deserialize = "proxy_endereco"))]
+    pub proxy_url: String,
+    #[serde(rename(deserialize = "sem_proxy_para"))]
+    pub no_proxy: Vec<String>,
+    /// Envios guardados por coleção (0 = não guarda).
+    #[serde(rename(deserialize = "historico_por_colecao"))]
+    pub history_per_collection: u32,
+    /// Respostas entram na busca (segredos nunca entram).
+    #[serde(rename(deserialize = "indexar_respostas"))]
+    pub index_responses: bool,
+}
+
+impl Default for HttpConfig {
+    fn default() -> Self {
+        Self {
+            timeout: 30,
+            follow_redirects: true,
+            cookies: true,
+            user_agent: String::new(),
+            max_body_mb: 20,
+            verify_tls: true,
+            insecure_hosts: vec!["localhost".into()],
+            proxy: "sistema".into(),
+            proxy_url: String::new(),
+            no_proxy: vec!["localhost".into(), "127.0.0.1".into()],
+            history_per_collection: 500,
+            index_responses: true,
+        }
+    }
 }
 
 /// `[ia]`: a IA opcional (explicar comando, sugerir comando). Começa desligada.
@@ -531,7 +591,7 @@ mod tests {
 }
 
 /// Chaves que a tela de Configurações pode mudar, e o tipo de cada uma.
-const EDITABLE: [(&str, &str, &str); 13] = [
+const EDITABLE: [(&str, &str, &str); 25] = [
     ("aparencia", "fonte", "texto"),
     ("aparencia", "tamanho_fonte", "numero"),
     ("aparencia", "cursor", "texto"),
@@ -545,6 +605,18 @@ const EDITABLE: [(&str, &str, &str); 13] = [
     ("ia", "modelo_ollama", "texto"),
     ("ia", "endereco_ollama", "texto"),
     ("ia", "modelo_claude", "texto"),
+    ("http", "tempo_limite", "inteiro"),
+    ("http", "seguir_redirecionamentos", "booleano"),
+    ("http", "cookies_por_ambiente", "booleano"),
+    ("http", "user_agent", "texto"),
+    ("http", "tamanho_maximo_mb", "inteiro"),
+    ("http", "verificar_certificados", "booleano"),
+    ("http", "hosts_sem_verificacao", "lista"),
+    ("http", "proxy", "texto"),
+    ("http", "proxy_endereco", "texto"),
+    ("http", "sem_proxy_para", "lista"),
+    ("http", "historico_por_colecao", "inteiro"),
+    ("http", "indexar_respostas", "booleano"),
 ];
 
 /// Grava uma opção da tela de Configurações no config.toml (comentários ficam).

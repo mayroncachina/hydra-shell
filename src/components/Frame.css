@@ -657,3 +657,102 @@
   gap: 8px;
   align-items: center;
 }
+
+/* ── Requisições HTTP ───────────────────────────────────────────────────── */
+
+.config__block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-body);
+}
+
+.config__block small,
+.config__note {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.config__note {
+  margin: 10px 0 0;
+}
+
+.http-hosts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.http-hosts__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-base);
+}
+
+.http-hosts__chip code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.http-hosts__chip button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.http-hosts__chip button:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text-primary);
+}
+
+.config__block .http-hosts__add {
+  width: 120px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.http-seg {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-base);
+}
+
+.http-seg button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.http-seg button.is-on {
+  background: rgb(var(--accent-rgb) / 0.18);
+  color: var(--text-primary);
+}

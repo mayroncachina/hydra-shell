@@ -140,6 +140,7 @@ pub fn run() {
             requests::http_send,
             requests::http_cancel,
             requests::http_save_body,
+            requests::http_clear_cookies,
             http_capture::req_capture_save,
             http_capture::req_capture_list,
             http_capture::req_capture_delete,

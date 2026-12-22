@@ -20,9 +20,11 @@ use std::time::{Duration, Instant};
 const KEYRING_SERVICE: &str = "Hydra Shell";
 /// Ambiente com as variáveis que valem em todos.
 pub const GLOBALS: &str = "_globais";
-/// Corpo maior que isso é cortado na resposta.
-const MAX_BODY: usize = 20 * 1024 * 1024;
-const TIMEOUT: Duration = Duration::from_secs(60);
+/// Limites para o que vem do config.toml.
+const MAX_TIMEOUT_S: u32 = 3600;
+const MAX_BODY_MB: u32 = 500;
+/// Redirecionamentos seguidos, no máximo.
+const MAX_REDIRECTS: usize = 10;
 
 static VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*([^{}\s]+)\s*\}\}").unwrap());
 
@@ -556,6 +558,8 @@ pub struct HttpResponse {
     pub raw: Vec<u8>,
     /// Variáveis atualizadas por regras "atualizar sempre que esta requisição rodar".
     pub captured: Vec<String>,
+    /// HTTPS sem verificar o certificado (desligado ou host liberado): aviso na tela.
+    pub insecure: bool,
 }
 
 /// Onde o tempo foi gasto. A conexão junta TCP e TLS (o reqwest faz os dois juntos).
@@ -711,6 +715,7 @@ pub struct SendInfo {
 pub async fn http_send(
     state: tauri::State<'_, HttpState>,
     search: tauri::State<'_, crate::search::SearchState>,
+    settings: tauri::State<'_, crate::config::SettingsState>,
     id: String,
     request: HttpRequest,
     environment: Option<String>,
@@ -732,7 +737,9 @@ pub async fn http_send(
         .and_then(|n| load_environment(n).ok().flatten())
         .is_some_and(|e| e.protected);
     let sent = request.clone();
-    let result = perform(&state.0, id.clone(), request, environment).await;
+    let cfg = settings.0.lock().unwrap().config.http.clone();
+    let keep = cfg.history_per_collection as usize;
+    let result = perform(&state.0, id.clone(), request, environment, &cfg).await;
     let mut entry = crate::http_history::HistoryEntry {
         id: id.clone(),
         at: std::time::SystemTime::now()
@@ -763,7 +770,7 @@ pub async fn http_send(
             // Cancelar não é erro do servidor: não entra no histórico.
             if e != "Cancelado." {
                 entry.error = Some(e.clone());
-                crate::http_history::record(entry);
+                crate::http_history::record(entry, keep);
             }
             return Err(e);
         }
@@ -782,7 +789,10 @@ pub async fn http_send(
     entry.headers = response.headers.clone();
     entry.body = body;
     entry.body_cut = body_cut || response.truncated;
-    crate::http_history::record(entry);
+    crate::http_history::record(entry, keep);
+    if !cfg.index_responses {
+        return Ok(response);
+    }
     crate::search::record_http(
         &search,
         &label,
@@ -796,12 +806,104 @@ pub async fn http_send(
     Ok(response)
 }
 
+/// O host está na lista (`localhost`, `*.interno`)?
+pub(crate) fn host_matches(host: &str, patterns: &[String]) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    patterns.iter().any(|p| {
+        let p = p.trim().to_ascii_lowercase();
+        match p.strip_prefix("*.") {
+            Some(suffix) => host.ends_with(&format!(".{suffix}")),
+            None => !p.is_empty() && host == p,
+        }
+    })
+}
+
+/// Cookies recebidos, um pote por ambiente ("" = sem ambiente), enquanto o app está aberto.
+static JARS: LazyLock<Mutex<HashMap<String, std::sync::Arc<reqwest::cookie::Jar>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+fn jar_for(environment: Option<&str>) -> std::sync::Arc<reqwest::cookie::Jar> {
+    JARS.lock()
+        .unwrap()
+        .entry(environment.unwrap_or_default().to_string())
+        .or_default()
+        .clone()
+}
+
+/// Esquece os cookies guardados (de um ambiente ou de todos).
+#[tauri::command]
+pub fn http_clear_cookies(environment: Option<String>) {
+    let mut jars = JARS.lock().unwrap();
+    match environment {
+        Some(e) => {
+            jars.remove(&e);
+        }
+        None => jars.clear(),
+    }
+}
+
+/// Cliente HTTP conforme a seção `[http]` do config.toml.
+fn client_for(
+    cfg: &crate::config::HttpConfig,
+    url: &reqwest::Url,
+    environment: Option<&str>,
+    connect_total: std::sync::Arc<Mutex<Duration>>,
+) -> Result<(reqwest::Client, bool), String> {
+    let insecure = url.scheme() == "https"
+        && (!cfg.verify_tls
+            || url
+                .host_str()
+                .is_some_and(|h| host_matches(h, &cfg.insecure_hosts)));
+    let user_agent = if cfg.user_agent.trim().is_empty() {
+        concat!("HydraShell/", env!("CARGO_PKG_VERSION")).to_string()
+    } else {
+        cfg.user_agent.trim().to_string()
+    };
+    let mut builder = reqwest::Client::builder()
+        .connector_layer(ConnectTimer(connect_total))
+        .timeout(Duration::from_secs(
+            cfg.timeout.clamp(1, MAX_TIMEOUT_S) as u64
+        ))
+        .user_agent(user_agent)
+        .redirect(if cfg.follow_redirects {
+            reqwest::redirect::Policy::limited(MAX_REDIRECTS)
+        } else {
+            reqwest::redirect::Policy::none()
+        })
+        .tls_danger_accept_invalid_certs(insecure);
+    if cfg.cookies {
+        builder = builder.cookie_provider(jar_for(environment));
+    }
+    builder = match cfg.proxy.as_str() {
+        "nenhum" => builder.no_proxy(),
+        "manual" => {
+            let address = cfg.proxy_url.trim();
+            if address.is_empty() {
+                return Err(
+                    "Proxy manual sem endereço: preencha em Configurações › Requisições HTTP."
+                        .into(),
+                );
+            }
+            let no_proxy = reqwest::NoProxy::from_string(&cfg.no_proxy.join(","));
+            let proxy = reqwest::Proxy::all(address)
+                .map_err(|e| format!("Proxy inválido ({address}): {e}"))?
+                .no_proxy(no_proxy);
+            builder.proxy(proxy)
+        }
+        _ => builder,
+    };
+    let client = builder.build().map_err(|e| e.to_string())?;
+    Ok((client, insecure))
+}
+
 async fn perform(
     pending: &Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     id: String,
     request: HttpRequest,
     environment: Option<String>,
+    cfg: &crate::config::HttpConfig,
 ) -> Result<HttpResponse, String> {
+    let max_body = cfg.max_body_mb.clamp(1, MAX_BODY_MB) as usize * 1024 * 1024;
     crypto();
     let env_name = environment.filter(|e| !e.is_empty());
     let (values, env) = variables_for(env_name.as_deref())?;
@@ -920,12 +1022,7 @@ async fn perform(
         parsed.query_pairs_mut().append_pair(&k, &v);
     }
     let connect_total = std::sync::Arc::new(Mutex::new(Duration::ZERO));
-    let client = reqwest::Client::builder()
-        .connector_layer(ConnectTimer(connect_total.clone()))
-        .timeout(TIMEOUT)
-        .user_agent(concat!("HydraShell/", env!("CARGO_PKG_VERSION")))
-        .build()
-        .map_err(|e| e.to_string())?;
+    let (client, insecure) = client_for(cfg, &parsed, env_name.as_deref(), connect_total.clone())?;
     let mut builder = client.request(method, parsed.clone());
     let has_content_type = !is_multipart
         && headers
@@ -986,8 +1083,8 @@ async fn perform(
         let mut size = 0usize;
         while let Some(chunk) = response.chunk().await.map_err(|e| explain(&e))? {
             size += chunk.len();
-            if bytes.len() < MAX_BODY {
-                let room = MAX_BODY - bytes.len();
+            if bytes.len() < max_body {
+                let room = max_body - bytes.len();
                 bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
             }
         }
@@ -1021,6 +1118,7 @@ async fn perform(
             image,
             raw: bytes,
             captured: Vec::new(),
+            insecure,
         })
     };
     let result = tokio::select! {
@@ -1100,6 +1198,45 @@ mod tests {
     }
 
     #[test]
+    fn matches_hosts() {
+        let list = vec!["localhost".to_string(), "*.interno".to_string()];
+        assert!(host_matches("localhost", &list));
+        assert!(host_matches("API.Interno", &list));
+        assert!(host_matches("a.b.interno.", &list));
+        assert!(!host_matches("interno", &list));
+        assert!(!host_matches("localhost.evil.com", &list));
+        assert!(!host_matches("x", &[String::new()]));
+    }
+
+    #[test]
+    fn client_follows_config() {
+        crypto();
+        let cfg = crate::config::HttpConfig::default();
+        let t = std::sync::Arc::new(Mutex::new(Duration::ZERO));
+        let https = |u: &str| reqwest::Url::parse(u).unwrap();
+        assert!(
+            client_for(&cfg, &https("https://localhost/"), None, t.clone())
+                .unwrap()
+                .1
+        );
+        assert!(
+            !client_for(&cfg, &https("https://exemplo.com/"), None, t.clone())
+                .unwrap()
+                .1
+        );
+        assert!(
+            !client_for(&cfg, &https("http://localhost/"), None, t.clone())
+                .unwrap()
+                .1
+        );
+        let manual = crate::config::HttpConfig {
+            proxy: "manual".into(),
+            ..Default::default()
+        };
+        assert!(client_for(&manual, &https("https://exemplo.com/"), None, t).is_err());
+    }
+
+    #[test]
     fn builds_multipart_with_files() {
         let path = std::env::temp_dir().join(format!("hydra-mp-{}.json", std::process::id()));
         std::fs::write(&path, b"{\"a\":1}").unwrap();
@@ -1151,7 +1288,13 @@ mod tests {
         }))
         .unwrap();
         let r = rt
-            .block_on(perform(&pending, "t".into(), request, None))
+            .block_on(perform(
+                &pending,
+                "t".into(),
+                request,
+                None,
+                &crate::config::HttpConfig::default(),
+            ))
             .unwrap();
         assert_eq!(r.status, 200);
         let echo: serde_json::Value = serde_json::from_str(&r.body).unwrap();
@@ -1169,7 +1312,13 @@ mod tests {
         }))
         .unwrap();
         let err = rt
-            .block_on(perform(&pending, "u".into(), missing, None))
+            .block_on(perform(
+                &pending,
+                "u".into(),
+                missing,
+                None,
+                &crate::config::HttpConfig::default(),
+            ))
             .unwrap_err();
         assert!(err.contains("nada_aqui"), "{err}");
         let refused: HttpRequest = serde_json::from_value(
@@ -1177,7 +1326,13 @@ mod tests {
         )
         .unwrap();
         let err = rt
-            .block_on(perform(&pending, "v".into(), refused, None))
+            .block_on(perform(
+                &pending,
+                "v".into(),
+                refused,
+                None,
+                &crate::config::HttpConfig::default(),
+            ))
             .unwrap_err();
         assert!(err.contains("recusada"), "{err}");
     }
@@ -1201,7 +1356,13 @@ mod tests {
         }))
         .unwrap();
         let r = rt
-            .block_on(perform(&pending, "m".into(), request, None))
+            .block_on(perform(
+                &pending,
+                "m".into(),
+                request,
+                None,
+                &crate::config::HttpConfig::default(),
+            ))
             .unwrap();
         assert!(r.timing.dns_ms.is_none(), "IP não resolve nome");
         assert!(r.timing.connect_ms.is_some(), "mede a conexão");

@@ -130,7 +130,14 @@ export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming, o
           </button>
         ))}
       </div>
-      {res.truncated && <p className="req__warn req-res__note">Resposta grande: mostrando só os primeiros 20 MB.</p>}
+      {res.truncated && (
+        <p className="req__warn req-res__note">
+          Resposta grande: mostrando só o começo. O limite fica em Configurações › Requisições HTTP.
+        </p>
+      )}
+      {res.insecure && (
+        <p className="req__warn req-res__note">Certificado não verificado, como pedem as Configurações › Requisições HTTP.</p>
+      )}
 
       {tab === "corpo" && (
         <>

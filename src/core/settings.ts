@@ -4,6 +4,22 @@ import type { AiProvider } from "./ai";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
+/** `[http]` do config.toml: como as Requisições enviam. */
+export interface HttpConfig {
+  timeout: number;
+  followRedirects: boolean;
+  cookies: boolean;
+  userAgent: string;
+  maxBodyMb: number;
+  verifyTls: boolean;
+  insecureHosts: string[];
+  proxy: "sistema" | "nenhum" | "manual" | string;
+  proxyUrl: string;
+  noProxy: string[];
+  historyPerCollection: number;
+  indexResponses: boolean;
+}
+
 export interface Settings {
   config: {
     appearance: { font: string; fontSize: number; cursor: "bloco" | "barra" | "sublinhado" | string; theme: string };
@@ -15,6 +31,7 @@ export interface Settings {
     };
     recording: { groups: string[]; days: number };
     ai: { provider: AiProvider; ollamaModel: string; ollamaUrl: string; claudeModel: string };
+    http: HttpConfig;
   };
   /** Ação (ex.: "aba.nova") → combinações. Lista vazia = sem atalho. */
   shortcuts: Record<string, string[]>;
@@ -41,7 +58,7 @@ export function setTheme(theme: string): Promise<void> {
 
 /** Grava uma opção da tela de Configurações (só as que o núcleo aceita). */
 export function setConfigValue(
-  section: "aparencia" | "terminal" | "gravacao" | "ia",
+  section: "aparencia" | "terminal" | "gravacao" | "ia" | "http",
   key: string,
   value: string | number | boolean | string[],
 ): Promise<void> {
