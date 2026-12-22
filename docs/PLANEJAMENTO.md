@@ -322,7 +322,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 
 **Banco embutido (`hydra-store`)**
 - [ ] Crate Rust próprio `hydra-store`: **SQLite + sqlite-vec** num arquivo só (`dados/hydra.db`), sem instalar nada; abre junto com o app — **feito em parte (21/12):** crate em `crates/hydra-store` com SQLite + FTS5 (busca por palavra); o índice fica em memória e as respostas são guardadas cifradas em `busca.dat` (chave no cofre), não num `hydra.db` aberto; vetores numa tabela do mesmo índice, guardados cifrados em `vetores.dat` (comparação direta, sem sqlite-vec por enquanto)
-- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets — **feito em parte:** histórico de comandos e respostas HTTP; logs, gravações e snippets quando existirem
+- [ ] Indexação em segundo plano de: histórico de comandos, logs (linhas de aviso/erro), respostas HTTP, gravações, snippets — **feito em parte:** histórico de comandos, respostas HTTP e snippets (nome, comando e descrição; abre na tela de Snippets); faltam logs e gravações
 - [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros — **feito em parte:** um trecho de texto por caminho (sem vetores ainda); números, datas e IDs ficam de fora
 - [x] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
 - [x] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra) — **feito (21/12):** fastembed + ONNX Runtime na CPU, versão int8 de 118 MB (135 MB com o tokenizador) em `modelos/multilingual-e5-small`, revisão fixa e SHA-256 conferido; sai da memória após 5 min parado
@@ -330,7 +330,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão)
 
 **Busca inteligente**
-- [ ] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F) — **feito em parte:** tela e atalho prontos; o trilho ainda não existe (abre pela paleta)
+- [x] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F) — feito: tela, atalho e o ícone no trilho
 - [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data — **feito em parte:** por palavra, filtros por origem e data; "por significado" pronto também
 - [x] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
 - [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos — **feito em parte:** rodar de novo, escrever no terminal, copiar, abrir Requisições

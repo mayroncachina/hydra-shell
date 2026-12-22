@@ -24,6 +24,8 @@ struct Index {
     store: Store,
     /// Muda quando o histórico muda: (quantidade, último id, última hora).
     history_sig: (usize, u64, u64),
+    /// Muda quando o snippets.toml muda (hash do conteúdo).
+    snippets_sig: u64,
 }
 
 #[derive(Default)]
@@ -51,6 +53,7 @@ fn load() -> Result<Index, String> {
     Ok(Index {
         store,
         history_sig: (0, 0, 0),
+        snippets_sig: 0,
     })
 }
 
@@ -103,6 +106,54 @@ fn sync_history(index: &mut Index, history: &HistoryState) -> Result<(), String>
         store.put(&doc, &[]).map_err(|e| e.to_string())?;
     }
     index.history_sig = sig;
+    Ok(())
+}
+
+/// Põe os snippets no índice, se o arquivo mudou. Os valores das variáveis não são
+/// guardados nos snippets, então nada sensível entra aqui.
+fn sync_snippets(index: &mut Index) -> Result<(), String> {
+    use std::hash::{Hash, Hasher};
+    let snippets = crate::snippets::snippets_list().unwrap_or_default();
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for s in &snippets {
+        (
+            &s.id,
+            &s.name,
+            &s.command,
+            &s.group,
+            &s.description,
+            s.last_used,
+        )
+            .hash(&mut hasher);
+    }
+    let sig = hasher.finish() | 1;
+    if sig == index.snippets_sig {
+        return Ok(());
+    }
+    let store = &mut index.store;
+    store.clear(Some("snippets")).map_err(|e| e.to_string())?;
+    for s in snippets {
+        let doc = Doc {
+            id: format!("snippets:{}", s.id),
+            source: "snippets".into(),
+            title: s.name.clone(),
+            place: if s.group.is_empty() {
+                "Sem grupo".into()
+            } else {
+                s.group.clone()
+            },
+            time: s.last_used,
+            summary: s.command.clone(),
+            body: None,
+            meta: serde_json::json!({ "id": s.id, "uses": s.uses }),
+        };
+        let extra: Vec<(String, String)> = (!s.description.is_empty())
+            .then(|| ("descrição".to_string(), s.description.clone()))
+            .into_iter()
+            .collect();
+        store.put(&doc, &extra).map_err(|e| e.to_string())?;
+    }
+    index.snippets_sig = sig;
     Ok(())
 }
 
@@ -186,13 +237,17 @@ pub fn search_query(
     // O vetor da pergunta é calculado antes, sem segurar o índice.
     let vector = match meaning {
         Some(true) if !query.trim().is_empty() => {
-            with(&state, |index| sync_history(index, &history))?;
+            with(&state, |index| {
+                sync_history(index, &history)?;
+                sync_snippets(index)
+            })?;
             Some(crate::semantic::query_vector(&app, query.trim())?)
         }
         _ => None,
     };
     let result = with(&state, |index| {
         sync_history(index, &history)?;
+        sync_snippets(index)?;
         let hits = match &vector {
             Some(v) => {
                 index

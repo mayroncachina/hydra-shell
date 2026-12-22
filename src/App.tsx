@@ -1827,6 +1827,11 @@ export default function App() {
                     setSearchOpen(false);
                     openArea("requisicoes");
                   }}
+                  onOpenSnippet={(id) => {
+                    setSearchOpen(false);
+                    openArea("snippets");
+                    setSnippetFocus(id);
+                  }}
                   onClose={() => setSearchOpen(false)}
                 />
               )}

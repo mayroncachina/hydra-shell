@@ -10,6 +10,8 @@ interface Props {
   /** Escreve o comando no painel com foco; `run` aperta Enter também. */
   onUseCommand: (command: string, run: boolean) => void;
   onOpenRequests: () => void;
+  /** Abre o snippet na tela de Snippets. */
+  onOpenSnippet: (id: string) => void;
   /** Pedido da paleta: modo de busca ou ligar a busca por significado; `n` muda a cada pedido. */
   command?: { kind: "palavra" | "significado"; n: number } | null;
   onCommandDone?: () => void;
@@ -21,6 +23,7 @@ type When = "tudo" | "7" | "30";
 const SOURCES: Record<string, { label: string; cls: string }> = {
   historico: { label: "Histórico", cls: "src-hist" },
   http: { label: "Respostas HTTP", cls: "src-http" },
+  snippets: { label: "Snippets", cls: "src-snip" },
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -38,6 +41,8 @@ function Marked({ text }: { text: string }) {
 }
 
 function formatTime(ms: number): string {
+  // Snippet que nunca rodou.
+  if (!ms) return "nunca rodou";
   const d = new Date(ms);
   const today = new Date();
   const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
@@ -48,7 +53,7 @@ function formatTime(ms: number): string {
 }
 
 /** Busca no histórico de comandos e nas respostas HTTP. */
-export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, command, onCommandDone, onClose }: Props) {
+export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnippet, command, onCommandDone, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const [when, setWhen] = useState<When>("tudo");
@@ -141,6 +146,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, command, o
   const primary = (hit: SearchHit, run: boolean) => {
     if (hit.doc.source === "historico") onUseCommand(hit.doc.title, run);
     else if (hit.doc.source === "http") onOpenRequests();
+    else if (hit.doc.source === "snippets") onOpenSnippet(String(hit.doc.meta?.id ?? ""));
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -429,8 +435,8 @@ function Detail({
         </span>
       </div>
       <h3>{hit.doc.title}</h3>
-      {hit.doc.source === "historico" ? (
-        <pre className="search-detail__body">{hit.doc.title}</pre>
+      {hit.doc.source === "historico" || hit.doc.source === "snippets" ? (
+        <pre className="search-detail__body">{hit.doc.source === "snippets" ? hit.doc.summary : hit.doc.title}</pre>
       ) : hit.doc.body ? (
         <pre className="search-detail__body">
           {lines.slice(0, 400).map((line, i) => (
@@ -477,6 +483,15 @@ function Detail({
             </button>
             <button className="row-btn" onClick={() => onCopy(hit.doc.title)}>
               Copiar
+            </button>
+          </>
+        ) : hit.doc.source === "snippets" ? (
+          <>
+            <button className="req__send" onClick={() => onPrimary(false)}>
+              Abrir em Snippets
+            </button>
+            <button className="row-btn" onClick={() => onCopy(hit.doc.summary)}>
+              Copiar comando
             </button>
           </>
         ) : (

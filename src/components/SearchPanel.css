@@ -414,3 +414,7 @@
 .search__indexing .search-offer__bar {
   width: 100%;
 }
+
+.src-snip {
+  color: var(--status-warn);
+}
