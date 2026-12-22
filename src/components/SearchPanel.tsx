@@ -10,6 +10,9 @@ interface Props {
   /** Escreve o comando no painel com foco; `run` aperta Enter também. */
   onUseCommand: (command: string, run: boolean) => void;
   onOpenRequests: () => void;
+  /** Pedido da paleta: modo de busca ou ligar a busca por significado; `n` muda a cada pedido. */
+  command?: { kind: "palavra" | "significado"; n: number } | null;
+  onCommandDone?: () => void;
   onClose: () => void;
 }
 
@@ -45,7 +48,7 @@ function formatTime(ms: number): string {
 }
 
 /** Busca no histórico de comandos e nas respostas HTTP. */
-export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }: Props) {
+export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, command, onCommandDone, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const [when, setWhen] = useState<When>("tudo");
@@ -78,6 +81,15 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
     };
   }, []);
   const ready = sem?.state === "pronto";
+  const doneCommand = useRef(0);
+  useEffect(() => {
+    if (!command || !sem || doneCommand.current === command.n) return;
+    doneCommand.current = command.n;
+    onCommandDone?.();
+    if (command.kind === "palavra") setMeaning(false);
+    else if (sem.state === "pronto") setMeaning(true);
+    else setOffer(true);
+  }, [command, sem]);
   useEffect(() => {
     if (meaning && sem && !ready) setMeaning(false);
     if (ready && offer) {

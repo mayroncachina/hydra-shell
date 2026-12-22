@@ -77,13 +77,25 @@ interface Props {
   /** Escreve o comando no painel com foco. `windows`: o terminal é PowerShell/cmd local. */
   onRunInTerminal: ((command: string) => void) | null;
   terminalIsWindows: boolean;
+  /** Ação pedida pela paleta de comandos; `n` muda a cada pedido. */
+  command?: RequestsCommand | null;
+  onCommandDone?: () => void;
   onClose: () => void;
+}
+
+/** O que a paleta pode pedir às Requisições. */
+export interface RequestsCommand {
+  kind: "nova" | "importar" | "historico" | "ambientes" | "abrir" | "enviar" | "curl";
+  /** "abrir": coleção e chave estável ("pasta/nome") da requisição. */
+  collection?: string;
+  key?: string;
+  n: number;
 }
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 const ENV_KEY = "hydra.requisicoes.ambiente";
 
-export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, onClose }: Props) {
+export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, command, onCommandDone, onClose }: Props) {
   const [cols, setCols] = useState<Col[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [envs, setEnvs] = useState<Environment[]>([]);
@@ -430,6 +442,51 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     update(req.id, { url });
     void send({ ...req, url });
   };
+
+  // Pedidos da paleta: esperam as coleções carregarem; cada `n` roda uma vez.
+  const doneCommand = useRef(0);
+  useEffect(() => {
+    if (!command || !colsReady || doneCommand.current === command.n) return;
+    doneCommand.current = command.n;
+    onCommandDone?.();
+    const target =
+      command.kind === "abrir"
+        ? cols.find((c) => c.name === command.collection)?.items.find((i) => keyOf(i) === command.key)
+        : item;
+    switch (command.kind) {
+      case "nova":
+        setHistoryOpen(false);
+        addRequest();
+        break;
+      case "importar":
+        setImporting(true);
+        break;
+      case "historico":
+        setHistoryOpen(true);
+        break;
+      case "ambientes":
+        setManaging(true);
+        break;
+      case "abrir":
+        if (!target) {
+          showNotice("Essa requisição não está mais nas coleções.");
+          break;
+        }
+        setHistoryOpen(false);
+        setSelected(target.id);
+        break;
+      case "enviar":
+        if (target) void send(target);
+        else showNotice("Escolha uma requisição para enviar.");
+        break;
+      case "curl":
+        if (target) copy(curlFor(target), "curl");
+        else showNotice("Escolha uma requisição para copiar.");
+        break;
+    }
+    // Só reage a um pedido novo da paleta.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [command, colsReady]);
 
   const cancel = () => {
     const id = item && results[item.id]?.sending;

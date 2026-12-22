@@ -47,7 +47,9 @@ import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
-import { RequestsPanel } from "./components/RequestsPanel";
+import { RequestsPanel, type RequestsCommand } from "./components/RequestsPanel";
+import { listCollections } from "./core/requests";
+import { parseHttpFile } from "./http/formats";
 import { SearchPanel } from "./components/SearchPanel";
 import { compile, findAction, label } from "./shortcuts";
 import {
@@ -162,6 +164,31 @@ export default function App() {
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
   const [palette, setPalette] = useState<string | null>(null);
+  /** Pedidos da paleta para as Requisições e a busca (cada um com um `n` novo). */
+  const [reqCommand, setReqCommand] = useState<RequestsCommand | null>(null);
+  const [searchCommand, setSearchCommand] = useState<{ kind: "palavra" | "significado"; n: number } | null>(null);
+  /** Requisições salvas, para "abrir" pela paleta (lidas quando ela abre). */
+  const [savedRequests, setSavedRequests] = useState<
+    { collection: string; key: string; name: string; method: string; url: string }[]
+  >([]);
+  useEffect(() => {
+    if (palette === null) return;
+    listCollections()
+      .then((cols) =>
+        setSavedRequests(
+          cols.flatMap((c) =>
+            parseHttpFile(c.name, c.content).items.map((i) => ({
+              collection: c.name,
+              key: i.folder ? `${i.folder}/${i.name}` : i.name,
+              name: i.folder ? `${i.folder} / ${i.name}` : i.name,
+              method: i.method,
+              url: i.url,
+            })),
+          ),
+        ),
+      )
+      .catch(() => setSavedRequests([]));
+  }, [palette]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const historyRef = useRef<HistoryEntry[]>([]);
   historyRef.current = history;
@@ -1203,6 +1230,42 @@ export default function App() {
         ...key("req.painel"),
         run: () => openArea("requisicoes"),
       },
+      ...(
+        [
+          ["req.nova", "Nova requisição", "nova"],
+          ["req.importar", "Importar coleção (Postman, Insomnia, .http ou curl)", "importar"],
+          ["req.historico", "Histórico de envios", "historico"],
+          ["req.ambientes", "Ambientes e variáveis", "ambientes"],
+          ["req.enviar", "Enviar a requisição aberta", "enviar"],
+          ["req.curl", "Copiar a requisição aberta como curl", "curl"],
+        ] as const
+      ).map(([id, text, kind]) => ({
+        id,
+        group: "Requisições",
+        label: text,
+        run: () => {
+          setReqCommand({ kind, n: Date.now() });
+          openArea("requisicoes");
+        },
+      })),
+      {
+        id: "busca.significado",
+        group: "Busca",
+        label: "Buscar por significado",
+        run: () => {
+          setSearchCommand({ kind: "significado", n: Date.now() });
+          openArea("busca");
+        },
+      },
+      {
+        id: "busca.palavra",
+        group: "Busca",
+        label: "Buscar por palavra",
+        run: () => {
+          setSearchCommand({ kind: "palavra", n: Date.now() });
+          openArea("busca");
+        },
+      },
       {
         id: "busca.abrir",
         group: "Busca",
@@ -1284,6 +1347,16 @@ export default function App() {
       hint: `${h.user ? `${h.user}@` : ""}${h.address}`,
       icon: h.icon || h.os || "ssh",
       run: () => connect(hostTarget(h, hosts), h.name, h),
+    })),
+    ...savedRequests.map((r) => ({
+      id: `req.${r.collection}.${r.key}`,
+      group: "Requisições salvas",
+      label: r.name.toUpperCase().startsWith(`${r.method} `) ? r.name : `${r.method} ${r.name}`,
+      hint: r.collection,
+      run: () => {
+        setReqCommand({ kind: "abrir", collection: r.collection, key: r.key, n: Date.now() });
+        openArea("requisicoes");
+      },
     })),
     ...shells.map((s) => ({
       id: `perfil.${s.id}`,
@@ -1567,6 +1640,8 @@ export default function App() {
               )}
               {searchOpen && (
                 <SearchPanel
+                  command={searchCommand}
+                  onCommandDone={() => setSearchCommand(null)}
                   shortcut={label(shortcuts, "busca.abrir")}
                   onUseCommand={(command, run) => {
                     setSearchOpen(false);
@@ -1581,6 +1656,8 @@ export default function App() {
               )}
               {requestsOpen && (
                 <RequestsPanel
+                  command={reqCommand}
+                  onCommandDone={() => setReqCommand(null)}
                   shortcut={label(shortcuts, "req.painel")}
                   terminalIsWindows={isWindowsTerminal}
                   onRunInTerminal={
