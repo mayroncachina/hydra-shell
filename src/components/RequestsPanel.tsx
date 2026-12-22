@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFile } from "../core";
+import { ResponseView, type ResponseResult, type ResTab } from "./ResponseView";
 import {
   cancelHttp,
   deleteCollection,
@@ -15,7 +16,6 @@ import {
   type Auth,
   type Body,
   type Environment,
-  type HttpResponse,
   type KeyValue,
 } from "../core/requests";
 import {
@@ -43,14 +43,9 @@ interface Col {
   dirty: boolean;
 }
 
-interface Result {
-  response?: HttpResponse;
-  error?: string;
-  sending?: string;
-}
+type Result = ResponseResult;
 
 type ReqTab = "body" | "headers" | "params" | "auth";
-type ResTab = "corpo" | "headers";
 
 interface Props {
   shortcut: string;
@@ -271,7 +266,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
     try {
       const response = await sendHttp(sendId, req, env?.name ?? null, req.name);
-      setResults((r) => ({ ...r, [req.id]: { response } }));
+      setResults((r) => ({ ...r, [req.id]: { response, sentId: sendId } }));
       setResTab("corpo");
     } catch (e) {
       setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
@@ -563,7 +558,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
           </section>
 
           <section className="req__response">
-            <ResponseView result={result} tab={resTab} onTab={setResTab} onCopy={(t) => copy(t, "Corpo")} />
+            <ResponseView result={result} tab={resTab} onTab={setResTab} onCopy={(t) => copy(t, "Corpo")} onNotice={showNotice} />
           </section>
         </div>
 
@@ -954,118 +949,6 @@ function AuthEditor({ auth, onChange }: { auth: Auth; onChange: (a: Auth) => voi
       )}
       {auth.kind !== "none" && (
         <p className="req__hint">Use uma variável marcada como segredo, como {"{{token}}"}: o valor fica no cofre do sistema e não vai para o arquivo da coleção.</p>
-      )}
-    </div>
-  );
-}
-
-// ── Resposta ───────────────────────────────────────────────────────────────
-
-function formatSize(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1).replace(".", ",")} KB`;
-  return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
-}
-
-function prettyBody(res: HttpResponse): { text: string; json: boolean } {
-  const type = res.headers.find(([k]) => k.toLowerCase() === "content-type")?.[1] ?? "";
-  if (type.includes("json") || /^\s*[[{]/.test(res.body)) {
-    try {
-      return { text: JSON.stringify(JSON.parse(res.body), null, 2), json: true };
-    } catch {
-      /* não era JSON */
-    }
-  }
-  return { text: res.body, json: false };
-}
-
-/** Cores do JSON formatado, sem biblioteca. */
-function JsonText({ text }: { text: string }) {
-  const parts: React.ReactNode[] = [];
-  const re = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;
-  let last = 0;
-  let m: RegExpExecArray | null;
-  let k = 0;
-  while ((m = re.exec(text))) {
-    if (m.index > last) parts.push(text.slice(last, m.index));
-    if (m[1]) {
-      parts.push(
-        <span key={k++} className={m[2] ? "j-key" : "j-str"}>
-          {m[1]}
-        </span>,
-      );
-      if (m[2]) parts.push(m[2]);
-    } else if (m[3]) parts.push(<span key={k++} className="j-lit">{m[3]}</span>);
-    else parts.push(<span key={k++} className="j-num">{m[4]}</span>);
-    last = re.lastIndex;
-  }
-  parts.push(text.slice(last));
-  return <>{parts}</>;
-}
-
-function ResponseView({ result, tab, onTab, onCopy }: { result?: Result; tab: ResTab; onTab: (t: ResTab) => void; onCopy: (text: string) => void }) {
-  const res = result?.response;
-  const pretty = useMemo(() => (res ? prettyBody(res) : null), [res]);
-  if (result?.sending) {
-    return (
-      <div className="req__empty">
-        <span className="req__spinner" />
-        <p>Enviando…</p>
-      </div>
-    );
-  }
-  if (result?.error) {
-    return (
-      <div className="req-res">
-        <div className="req-res__bar">
-          <span className="req-res__label">RESPOSTA</span>
-          <span className="req-res__status s-err">Erro</span>
-        </div>
-        <p className="req__error">{result.error}</p>
-      </div>
-    );
-  }
-  if (!res || !pretty) {
-    return (
-      <div className="req__empty">
-        <p>A resposta aparece aqui.</p>
-        <p className="req__hint">Ctrl+Enter envia; Esc cancela.</p>
-      </div>
-    );
-  }
-  const cls = res.status < 300 ? "s-ok" : res.status < 400 ? "s-redir" : "s-err";
-  return (
-    <div className="req-res">
-      <div className="req-res__bar">
-        <span className="req-res__label">RESPOSTA</span>
-        <span className={`req-res__status ${cls}`}>
-          {res.status} {res.statusText}
-        </span>
-        <span className="req-res__meta">
-          {res.timeMs} ms · {formatSize(res.size)}
-        </span>
-        <span className="req__spacer" />
-        {(["corpo", "headers"] as ResTab[]).map((t) => (
-          <button key={t} className={`req-res__tab${tab === t ? " is-on" : ""}`} onClick={() => onTab(t)}>
-            {t === "corpo" ? "Corpo" : `Headers ${res.headers.length}`}
-          </button>
-        ))}
-        <button className="req-res__tab" onClick={() => onCopy(pretty.text)}>
-          Copiar
-        </button>
-      </div>
-      {res.truncated && <p className="req__warn req-res__note">Resposta grande: mostrando só os primeiros 20 MB.</p>}
-      {tab === "corpo" ? (
-        <pre className="req-res__body">{pretty.json ? <JsonText text={pretty.text} /> : pretty.text || "(sem corpo)"}</pre>
-      ) : (
-        <div className="req-res__headers">
-          {res.headers.map(([k, v], i) => (
-            <div key={i}>
-              <span>{k}</span>
-              <code>{v}</code>
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );

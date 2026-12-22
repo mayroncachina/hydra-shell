@@ -546,6 +546,106 @@ pub struct HttpResponse {
     pub truncated: bool,
     pub time_ms: u64,
     pub url: String,
+    pub timing: Timing,
+    /// Versão do HTTP usada (HTTP/1.1, HTTP/2).
+    pub version: String,
+    /// Imagem até [`MAX_IMAGE`], em base64, para a prévia.
+    pub image: Option<String>,
+    /// Corpo cru, guardado para "Salvar em arquivo" (não vai para a tela).
+    #[serde(skip)]
+    pub raw: Vec<u8>,
+}
+
+/// Onde o tempo foi gasto. A conexão junta TCP e TLS (o reqwest faz os dois juntos).
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Timing {
+    /// Resolução do nome; `None` quando o endereço já é um IP.
+    pub dns_ms: Option<u64>,
+    /// TCP + TLS; somado quando há redirecionamentos.
+    pub connect_ms: Option<u64>,
+    /// Envio e espera até chegar o cabeçalho da resposta.
+    pub wait_ms: u64,
+    /// Leitura do corpo.
+    pub download_ms: u64,
+}
+
+const MAX_IMAGE: usize = 5 * 1024 * 1024;
+
+/// Camada no conector do reqwest que mede quanto cada conexão (TCP + TLS) levou.
+#[derive(Clone)]
+struct ConnectTimer(std::sync::Arc<Mutex<Duration>>);
+
+#[derive(Clone)]
+struct TimedConnect<S> {
+    inner: S,
+    total: std::sync::Arc<Mutex<Duration>>,
+}
+
+impl<S> tower_layer::Layer<S> for ConnectTimer {
+    type Service = TimedConnect<S>;
+    fn layer(&self, inner: S) -> Self::Service {
+        TimedConnect {
+            inner,
+            total: self.0.clone(),
+        }
+    }
+}
+
+impl<S, R> tower_service::Service<R> for TimedConnect<S>
+where
+    S: tower_service::Service<R>,
+    S::Future: Send + 'static,
+{
+    type Response = S::Response;
+    type Error = S::Error;
+    type Future =
+        std::pin::Pin<Box<dyn std::future::Future<Output = Result<S::Response, S::Error>> + Send>>;
+
+    fn poll_ready(
+        &mut self,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Result<(), Self::Error>> {
+        self.inner.poll_ready(cx)
+    }
+
+    fn call(&mut self, req: R) -> Self::Future {
+        let start = Instant::now();
+        let total = self.total.clone();
+        let fut = self.inner.call(req);
+        Box::pin(async move {
+            let out = fut.await;
+            *total.lock().unwrap() += start.elapsed();
+            out
+        })
+    }
+}
+
+/// Últimos corpos recebidos, por requisição, para salvar em arquivo.
+/// (id da requisição, corpo cru)
+type Bodies = Vec<(String, Vec<u8>)>;
+static LAST_BODIES: LazyLock<Mutex<Bodies>> = LazyLock::new(|| Mutex::new(Vec::new()));
+const KEEP_BODIES: usize = 8;
+
+fn keep_body(id: &str, raw: Vec<u8>) {
+    let mut list = LAST_BODIES.lock().unwrap();
+    list.retain(|(k, _)| k != id);
+    list.push((id.to_string(), raw));
+    if list.len() > KEEP_BODIES {
+        list.remove(0);
+    }
+}
+
+/// Grava o corpo da última resposta de `id` no arquivo que a pessoa escolheu.
+#[tauri::command]
+pub fn http_save_body(id: String, path: String) -> Result<usize, String> {
+    let list = LAST_BODIES.lock().unwrap();
+    let (_, raw) = list
+        .iter()
+        .find(|(k, _)| *k == id)
+        .ok_or("Essa resposta não está mais na memória: envie de novo.")?;
+    std::fs::write(&path, raw).map_err(|e| format!("Não deu para gravar o arquivo: {e}"))?;
+    Ok(raw.len())
 }
 
 #[derive(Default)]
@@ -596,7 +696,8 @@ pub async fn http_send(
         request.url.trim().to_string(),
     );
     let env = environment.clone().filter(|e| !e.is_empty());
-    let response = perform(&state.0, id, request, environment).await?;
+    let mut response = perform(&state.0, id.clone(), request, environment).await?;
+    keep_body(&id, std::mem::take(&mut response.raw));
     crate::search::record_http(
         &search,
         label.as_deref().unwrap_or(""),
@@ -733,7 +834,9 @@ async fn perform(
     if let Some((k, v)) = query_key {
         parsed.query_pairs_mut().append_pair(&k, &v);
     }
+    let connect_total = std::sync::Arc::new(Mutex::new(Duration::ZERO));
     let client = reqwest::Client::builder()
+        .connector_layer(ConnectTimer(connect_total.clone()))
         .timeout(TIMEOUT)
         .user_agent(concat!("HydraShell/", env!("CARGO_PKG_VERSION")))
         .build()
@@ -764,8 +867,23 @@ async fn perform(
     let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
     pending.lock().unwrap().insert(id.clone(), cancel_tx);
     let start = Instant::now();
+    let host = parsed.host_str().unwrap_or("").to_string();
+    let port = parsed.port_or_known_default().unwrap_or(80);
     let work = async {
+        // O nome é resolvido antes, só para medir: o reqwest resolve de novo, já do cache.
+        let dns_ms = if host.parse::<std::net::IpAddr>().is_err()
+            && !host.starts_with('[')
+            && !host.is_empty()
+        {
+            let t = Instant::now();
+            let _ = tokio::net::lookup_host((host.as_str(), port)).await;
+            Some(t.elapsed().as_millis() as u64)
+        } else {
+            None
+        };
         let response = builder.send().await.map_err(|e| explain(&e))?;
+        let headers_at = start.elapsed();
+        let version = format!("{:?}", response.version());
         let status = response.status();
         let final_url = response.url().to_string();
         let headers: Vec<(String, String)> = response
@@ -788,6 +906,22 @@ async fn perform(
                 bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
             }
         }
+        let total = start.elapsed();
+        let connect = *connect_total.lock().unwrap();
+        let connect_ms = (!connect.is_zero()).then_some(connect.as_millis() as u64);
+        let before_wait = dns_ms.unwrap_or(0) + connect_ms.unwrap_or(0);
+        let timing = Timing {
+            dns_ms,
+            connect_ms,
+            wait_ms: (headers_at.as_millis() as u64).saturating_sub(before_wait),
+            download_ms: (total - headers_at).as_millis() as u64,
+        };
+        let image = headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+            .filter(|(_, v)| v.trim().to_ascii_lowercase().starts_with("image/"))
+            .filter(|_| size <= MAX_IMAGE && size == bytes.len())
+            .map(|_| base64(&bytes));
         Ok::<_, String>(HttpResponse {
             status: status.as_u16(),
             status_text: status.canonical_reason().unwrap_or("").to_string(),
@@ -795,8 +929,12 @@ async fn perform(
             truncated: size > bytes.len(),
             body: String::from_utf8_lossy(&bytes).into_owned(),
             size,
-            time_ms: start.elapsed().as_millis() as u64,
+            time_ms: total.as_millis() as u64,
             url: final_url,
+            timing,
+            version,
+            image,
+            raw: bytes,
         })
     };
     let result = tokio::select! {
@@ -979,6 +1117,10 @@ mod tests {
         let r = rt
             .block_on(perform(&pending, "m".into(), request, None))
             .unwrap();
+        assert!(r.timing.dns_ms.is_none(), "IP não resolve nome");
+        assert!(r.timing.connect_ms.is_some(), "mede a conexão");
+        assert_eq!(r.version, "HTTP/1.1");
+        assert!(r.image.is_none());
         let echo: serde_json::Value = serde_json::from_str(&r.body).unwrap();
         let tipo = echo["tipo"].as_str().unwrap();
         assert!(

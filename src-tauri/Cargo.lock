@@ -2519,6 +2519,8 @@ dependencies = [
  "tauri-plugin-opener",
  "tokio",
  "toml",
+ "tower-layer",
+ "tower-service",
 ]
 
 [[package]]

@@ -137,6 +137,7 @@ pub fn run() {
             requests::req_load_draft,
             requests::http_send,
             requests::http_cancel,
+            requests::http_save_body,
             search::search_query,
             search::search_clear,
             semantic::semantic_status,

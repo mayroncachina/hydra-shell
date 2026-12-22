@@ -41,6 +41,19 @@ export interface HttpResponse {
   truncated: boolean;
   timeMs: number;
   url: string;
+  timing: HttpTiming;
+  /** HTTP/1.1, HTTP/2… */
+  version: string;
+  /** Imagem em base64, para a prévia. */
+  image: string | null;
+}
+
+/** Onde o tempo foi gasto; a conexão junta TCP e TLS. */
+export interface HttpTiming {
+  dnsMs: number | null;
+  connectMs: number | null;
+  waitMs: number;
+  downloadMs: number;
 }
 
 export interface Collection {
@@ -125,4 +138,9 @@ export function sendHttp(
 
 export function cancelHttp(id: string): Promise<void> {
   return invoke("http_cancel", { id });
+}
+
+/** Grava o corpo da última resposta de `id` em `path` (escolhido pela pessoa). Devolve os bytes gravados. */
+export function saveResponseBody(id: string, path: string): Promise<number> {
+  return invoke<number>("http_save_body", { id, path });
 }
