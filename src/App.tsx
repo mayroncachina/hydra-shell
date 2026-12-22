@@ -60,6 +60,7 @@ import { Rail, type Area } from "./components/Rail";
 import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSidebar";
 import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
+import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
@@ -135,6 +136,7 @@ export default function App() {
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
+  const [tunnelsOpen, setTunnelsOpen] = useState(false);
   const [configSection, setConfigSection] = useState<ConfigSection | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("hydra.lateral") !== "fechada");
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
@@ -605,7 +607,9 @@ export default function App() {
           ? "historico"
           : filesOpen
             ? "arquivos"
-            : "terminal";
+            : tunnelsOpen
+              ? "tuneis"
+              : "terminal";
   const openArea = (next: Area) => {
     if (next === "terminal" && area === "terminal") {
       setSidebarOpen((open) => {
@@ -618,12 +622,14 @@ export default function App() {
     setSearchOpen(next === "busca");
     setHistoryOpen(next === "historico");
     setFilesOpen(next === "arquivos");
+    setTunnelsOpen(next === "tuneis");
   };
   const dialogOpen =
     quickOpen ||
     editingHost !== null ||
     containersOpen ||
     filesOpen ||
+    tunnelsOpen ||
     palette !== null ||
     historyOpen ||
     requestsOpen ||
@@ -827,6 +833,16 @@ export default function App() {
         hasDocker: t.hasDocker,
       })),
   ];
+  const sshPlaces: TunnelPlace[] = tabs
+    .filter((t) => t.ssh && !t.docker && !t.exited && t.status === "conectado" && sessions.current.has(t.key))
+    .map((t) => ({
+      key: t.key,
+      label: t.title,
+      icon: t.icon,
+      hostId: t.hostId,
+      sessionId: sessions.current.get(t.key)!.id,
+    }));
+  const tunnels = useTunnels(sshPlaces);
   const activeDockerPlace = dockerPlaces.some((p) => p.key === activeKey) ? activeKey! : "local";
   const closeLabel = label(shortcuts, "aba.fechar");
   const cancelClose = useCallback(() => {
@@ -932,6 +948,12 @@ export default function App() {
         label: "Histórico de comandos",
         ...key("app.historico"),
         run: () => openArea("historico"),
+      },
+      {
+        id: "app.tuneis",
+        group: "Túneis",
+        label: "Túneis (redirecionar portas)",
+        run: () => openArea("tuneis"),
       },
       {
         id: "app.arquivos",
@@ -1323,6 +1345,16 @@ export default function App() {
                   onClose={() => setRequestsOpen(false)}
                 />
               )}
+              {tunnelsOpen && (
+                <TunnelsPage
+                  tunnels={tunnels}
+                  places={sshPlaces}
+                  initialKey={sshPlaces.some((p) => p.key === activeKey) ? activeKey : null}
+                  localIcon={localIcon()}
+                  onConnect={() => openArea("terminal")}
+                  onClose={() => setTunnelsOpen(false)}
+                />
+              )}
               {filesOpen && (
                 <FilesPage
                   places={dockerPlaces
@@ -1359,6 +1391,7 @@ export default function App() {
       </div>
       <StatusBar
         tabs={tabs}
+        tunnels={tunnels.active}
         active={tabs.find((t) => t.key === activeKey) ?? null}
         paletteHint={label(shortcuts, "app.paleta")}
         onPalette={() => setPalette(">")}

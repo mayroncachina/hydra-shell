@@ -250,6 +250,7 @@ pub(crate) fn spawn_ssh(
     if target.host.trim().is_empty() {
         return Err("Falta o endereço do servidor".into());
     }
+    let forwards = ssh::Forwards::default();
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     {
         let mut map = sessions.map.lock().unwrap();
@@ -261,6 +262,7 @@ pub(crate) fn spawn_ssh(
             tx,
             label,
             target: target.clone(),
+            forwards: Arc::clone(&forwards),
         };
         map.insert(id.clone(), Session::Ssh(handle));
     }
@@ -276,7 +278,10 @@ pub(crate) fn spawn_ssh(
                 ssh::SshEvent::State(state) => info_app.emit(&state_event, state),
             };
         };
-        let options = ssh::Options::default();
+        let options = ssh::Options {
+            forwards,
+            ..Default::default()
+        };
         let code = ssh::run(target, out, rx, cols, rows, options, on_event).await;
         finish(&app, &map, &id, Some(code));
     });
@@ -372,6 +377,7 @@ pub fn close_session(app: AppHandle, sessions: State<'_, Sessions>, id: String) 
         }
         Some(Session::Ssh(remote)) => {
             let _ = remote.tx.send(ssh::Cmd::Close);
+            crate::tunnel::forget(&app.state::<crate::tunnel::TunnelState>(), &sessions, &id);
             tauri::async_runtime::spawn(async move {
                 crate::sftp::forget(&app.state::<crate::sftp::SftpState>(), &id).await;
             });

@@ -16,8 +16,10 @@ use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::{self, HashAlg, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate};
 use russh::{Channel, ChannelMsg, Disconnect};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex as StdMutex, mpsc};
 use std::time::Duration;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 use tokio::sync::{Mutex, oneshot};
@@ -86,6 +88,83 @@ pub enum Cmd {
     Exec(ExecRequest, oneshot::Sender<Result<ExecOutput, String>>),
     /// Abre um subsistema (ex.: "sftp") num canal separado da mesma conexão.
     Subsystem(String, oneshot::Sender<Result<Channel<Msg>, String>>),
+    /// Abre um canal `direct-tcpip` até `host:porta`, visto do servidor (túnel local e SOCKS).
+    DirectTcpip(String, u16, oneshot::Sender<Result<Channel<Msg>, String>>),
+    /// Pede ao servidor para escutar na porta (túnel remoto). O destino já está em [`Forwards`].
+    Forward(String, u32, oneshot::Sender<Result<(), String>>),
+    /// Para de escutar na porta do servidor.
+    Unforward(String, u32),
+}
+
+/// Contadores de um túnel, lidos pela tela.
+#[derive(Debug, Default)]
+pub struct Traffic {
+    /// Bytes que chegaram a este computador.
+    pub down: AtomicU64,
+    /// Bytes que saíram deste computador.
+    pub up: AtomicU64,
+    /// Conexões abertas agora.
+    pub open: AtomicU64,
+    pub total: AtomicU64,
+}
+
+/// Destino, neste computador, de uma porta que o servidor escuta (túnel remoto).
+#[derive(Debug, Clone)]
+pub struct ForwardTarget {
+    pub bind: String,
+    pub host: String,
+    pub port: u16,
+    pub traffic: Arc<Traffic>,
+}
+
+/// Túneis remotos da conexão, pela porta do servidor. Pedidos de novo a cada reconexão.
+pub type Forwards = Arc<StdMutex<HashMap<u32, ForwardTarget>>>;
+
+/// Erro ao abrir `direct-tcpip`, em palavras.
+fn explain_open(e: &russh::Error, host: &str, port: u16) -> String {
+    match e {
+        russh::Error::ChannelOpenFailure(reason) => match reason {
+            russh::ChannelOpenFailure::AdministrativelyProhibited => {
+                "O servidor não permite túneis (AllowTcpForwarding no sshd).".into()
+            }
+            russh::ChannelOpenFailure::ConnectFailed => {
+                format!("O servidor não conseguiu chegar a {host}:{port}.")
+            }
+            other => format!("O servidor recusou o túnel até {host}:{port} ({other:?})."),
+        },
+        other => format!("Não deu para abrir o túnel até {host}:{port}: {other}"),
+    }
+}
+
+/// Liga um canal SSH a uma conexão TCP deste computador, contando os bytes.
+pub async fn pump(channel: Channel<Msg>, tcp: tokio::net::TcpStream, traffic: Arc<Traffic>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    traffic.open.fetch_add(1, Ordering::Relaxed);
+    traffic.total.fetch_add(1, Ordering::Relaxed);
+    let (mut ch_read, mut ch_write) = tokio::io::split(channel.into_stream());
+    let (mut tcp_read, mut tcp_write) = tcp.into_split();
+    let up = async {
+        let mut buf = vec![0u8; 32 * 1024];
+        while let Ok(n) = tcp_read.read(&mut buf).await {
+            if n == 0 || ch_write.write_all(&buf[..n]).await.is_err() {
+                break;
+            }
+            traffic.up.fetch_add(n as u64, Ordering::Relaxed);
+        }
+        let _ = ch_write.shutdown().await;
+    };
+    let down = async {
+        let mut buf = vec![0u8; 32 * 1024];
+        while let Ok(n) = ch_read.read(&mut buf).await {
+            if n == 0 || tcp_write.write_all(&buf[..n]).await.is_err() {
+                break;
+            }
+            traffic.down.fetch_add(n as u64, Ordering::Relaxed);
+        }
+        let _ = tcp_write.shutdown().await;
+    };
+    tokio::join!(up, down);
+    traffic.open.fetch_sub(1, Ordering::Relaxed);
 }
 
 /// Comando para [`Cmd::Exec`], com o que mandar na entrada dele.
@@ -123,6 +202,7 @@ pub struct SshHandle {
     pub label: String,
     /// Para abrir outra sessão no mesmo servidor (shell e logs de container).
     pub target: SshTarget,
+    pub forwards: Forwards,
 }
 
 /// Opções que os testes trocam; o app usa as padrão.
@@ -134,6 +214,8 @@ pub struct Options {
     pub isolated: bool,
     /// Primeira espera antes de reconectar (dobra a cada tentativa, até 30 s). Padrão: 2 s.
     pub retry_base: Option<Duration>,
+    /// Túneis remotos (o mesmo mapa que fica em [`SshHandle`]).
+    pub forwards: Forwards,
 }
 
 impl Options {
@@ -167,9 +249,13 @@ impl Term {
                 Cmd::Exec(_, reply) => {
                     let _ = reply.send(Err(NOT_CONNECTED.into()));
                 }
-                Cmd::Subsystem(_, reply) => {
+                Cmd::Subsystem(_, reply) | Cmd::DirectTcpip(_, _, reply) => {
                     let _ = reply.send(Err(NOT_CONNECTED.into()));
                 }
+                Cmd::Forward(_, _, reply) => {
+                    let _ = reply.send(Err(NOT_CONNECTED.into()));
+                }
+                Cmd::Unforward(..) => {}
                 Cmd::Resize(cols, rows) => {
                     self.cols = cols;
                     self.rows = rows;
@@ -242,9 +328,13 @@ impl Term {
                     Some(Cmd::Exec(_, reply)) => {
                         let _ = reply.send(Err(NOT_CONNECTED.into()));
                     }
-                    Some(Cmd::Subsystem(_, reply)) => {
+                    Some(Cmd::Subsystem(_, reply)) | Some(Cmd::DirectTcpip(_, _, reply)) => {
                         let _ = reply.send(Err(NOT_CONNECTED.into()));
                     }
+                    Some(Cmd::Forward(_, _, reply)) => {
+                        let _ = reply.send(Err(NOT_CONNECTED.into()));
+                    }
+                    Some(Cmd::Unforward(..)) => {}
                     Some(Cmd::Resize(cols, rows)) => {
                         self.cols = cols;
                         self.rows = rows;
@@ -289,6 +379,7 @@ struct Client {
     term: SharedTerm,
     /// Chave aceita na primeira troca; trocas de chave seguintes têm que bater com ela.
     accepted: Option<PublicKey>,
+    forwards: Forwards,
 }
 
 fn key_type(key: &PublicKey) -> String {
@@ -300,6 +391,31 @@ fn key_type(key: &PublicKey) -> String {
 
 impl client::Handler for Client {
     type Error = russh::Error;
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<Msg>,
+        _connected_address: &str,
+        connected_port: u32,
+        _originator_address: &str,
+        _originator_port: u32,
+        reply: client::ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<(), Self::Error> {
+        let target = self.forwards.lock().unwrap().get(&connected_port).cloned();
+        // Porta que não pedimos: recusa (soltar `reply` recusa).
+        let Some(target) = target else { return Ok(()) };
+        reply.accept().await;
+        tokio::spawn(async move {
+            match tokio::net::TcpStream::connect((target.host.as_str(), target.port)).await {
+                Ok(tcp) => pump(channel, tcp, target.traffic).await,
+                Err(_) => {
+                    let _ = channel.close().await;
+                }
+            }
+        });
+        Ok(())
+    }
 
     async fn check_server_key(
         &mut self,
@@ -743,6 +859,7 @@ async fn connect_chain(
             known_hosts: options.known_hosts.clone(),
             term: Arc::clone(term),
             accepted: None,
+            forwards: Arc::clone(&options.forwards),
         };
         let connected = match handles.last() {
             None => {
@@ -1007,6 +1124,22 @@ async fn session(
     }
     on_event(SshEvent::State("conectado"));
 
+    // Túneis remotos que já existiam (reconexão): pede as portas de novo.
+    let again: Vec<(String, u32)> = options
+        .forwards
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|(port, t)| (t.bind.clone(), *port))
+        .collect();
+    for (bind, port) in again {
+        if handle.tcpip_forward(bind, port).await.is_err() {
+            term.lock().await.print(&format!(
+                "{DIM}O servidor não voltou a escutar na porta {port} do túnel.{RESET}\n"
+            ));
+        }
+    }
+
     // Sistema do servidor, em paralelo, sem atrasar o shell.
     let detect = detect_os(handle);
     tokio::pin!(detect);
@@ -1067,6 +1200,24 @@ async fn session(
                         Err(e) => Err(format!("O servidor não abriu o canal: {e}")),
                     };
                     let _ = reply.send(opened);
+                }
+                Some(Cmd::DirectTcpip(host, port, reply)) => {
+                    let opened = handle
+                        .channel_open_direct_tcpip(host.as_str(), port.into(), "127.0.0.1", 0)
+                        .await
+                        .map_err(|e| explain_open(&e, &host, port));
+                    let _ = reply.send(opened);
+                }
+                Some(Cmd::Forward(bind, port, reply)) => {
+                    let done = handle
+                        .tcpip_forward(bind, port)
+                        .await
+                        .map(|_| ())
+                        .map_err(|_| format!("O servidor não aceitou escutar na porta {port} (porta em uso ou túneis desligados no sshd)."));
+                    let _ = reply.send(done);
+                }
+                Some(Cmd::Unforward(bind, port)) => {
+                    let _ = handle.cancel_tcpip_forward(bind, port).await;
                 }
                 Some(Cmd::Close) | None => break Ended::Closed,
             },
@@ -1160,6 +1311,7 @@ mod live {
                 known_hosts: Some(known_hosts),
                 isolated: true,
                 retry_base: Some(Duration::from_millis(500)),
+                forwards: Default::default(),
             };
             let info = Arc::new(StdMutex::new(None));
             let seen = Arc::clone(&info);
@@ -1423,5 +1575,104 @@ mod live {
         let mut run = Run::start(target(2222, Some(test_key())), known);
         run.wait_for("MUDOU").await;
         assert_eq!(run.task.await.unwrap(), FAILED);
+    }
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_tunnels() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let known = temp_known_hosts("tuneis");
+        let forwards = Forwards::default();
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        let (out_tx, out) = mpsc::channel();
+        let options = Options {
+            known_hosts: Some(known),
+            isolated: true,
+            retry_base: Some(Duration::from_millis(500)),
+            forwards: Arc::clone(&forwards),
+        };
+        let task = tokio::spawn(run(
+            target(2222, Some(test_key())),
+            out_tx,
+            rx,
+            100,
+            30,
+            options,
+            |_| {},
+        ));
+        let mut run = Run {
+            tx,
+            out,
+            text: String::new(),
+            info: Arc::new(StdMutex::new(None)),
+            task,
+        };
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+
+        // Local: um canal até o sshd do próprio servidor responde com a versão.
+        let (reply, answer) = oneshot::channel();
+        run.tx
+            .send(Cmd::DirectTcpip("127.0.0.1".into(), 22, reply))
+            .unwrap();
+        let channel = answer.await.unwrap().unwrap();
+        let mut stream = channel.into_stream();
+        let mut banner = [0u8; 7];
+        stream.read_exact(&mut banner).await.unwrap();
+        assert_eq!(&banner, b"SSH-2.0");
+        drop(stream);
+        // Destino que não existe: erro em palavras.
+        let (reply, answer) = oneshot::channel();
+        run.tx
+            .send(Cmd::DirectTcpip("127.0.0.1".into(), 1, reply))
+            .unwrap();
+        let err = answer.await.unwrap().unwrap_err();
+        assert!(err.contains("127.0.0.1:1"), "{err}");
+
+        // Remoto: o servidor escuta na 9001 e manda para um eco aqui.
+        let echo = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let echo_port = echo.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut s, _)) = echo.accept().await {
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 64];
+                    let n = s.read(&mut buf).await.unwrap_or(0);
+                    let _ = s
+                        .write_all(format!("eco:{}", String::from_utf8_lossy(&buf[..n])).as_bytes())
+                        .await;
+                });
+            }
+        });
+        let traffic = Arc::new(Traffic::default());
+        forwards.lock().unwrap().insert(
+            9001,
+            ForwardTarget {
+                bind: "localhost".into(),
+                host: "127.0.0.1".into(),
+                port: echo_port,
+                traffic: Arc::clone(&traffic),
+            },
+        );
+        let (reply, answer) = oneshot::channel();
+        run.tx
+            .send(Cmd::Forward("localhost".into(), 9001, reply))
+            .unwrap();
+        answer.await.unwrap().unwrap();
+        let (reply, answer) = oneshot::channel();
+        run.tx
+            .send(Cmd::Exec(
+                "printf oi | nc -w 3 127.0.0.1 9001".into(),
+                reply,
+            ))
+            .unwrap();
+        let output = answer.await.unwrap().unwrap();
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "eco:oi");
+        assert_eq!(traffic.total.load(Ordering::Relaxed), 1);
+        assert_eq!(traffic.down.load(Ordering::Relaxed), 2);
+        run.tx
+            .send(Cmd::Unforward("localhost".into(), 9001))
+            .unwrap();
+        run.tx.send(Cmd::Close).unwrap();
+        run.task.await.unwrap();
     }
 }

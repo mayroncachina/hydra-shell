@@ -64,3 +64,5 @@ export {
   sftpTransfer,
 } from "./sftp";
 export type { RemoteFile, TransferProgress } from "./sftp";
+export { tunnelList, tunnelStart, tunnelStop } from "./tunnels";
+export type { TunnelInfo, TunnelKind } from "./tunnels";

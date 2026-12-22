@@ -7,13 +7,14 @@ import "./Frame.css";
 
 interface Props {
   tabs: Tab[];
+  tunnels: number;
   active: Tab | null;
   paletteHint?: string;
   onPalette: () => void;
   onAbout: () => void;
 }
 
-export function StatusBar({ tabs, active, paletteHint, onPalette, onAbout }: Props) {
+export function StatusBar({ tabs, tunnels, active, paletteHint, onPalette, onAbout }: Props) {
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion()
@@ -32,6 +33,7 @@ export function StatusBar({ tabs, active, paletteHint, onPalette, onAbout }: Pro
           ● {connected} SSH {connected === 1 ? "conectado" : "conectados"}
         </span>
       )}
+      {tunnels > 0 && <span>{tunnels === 1 ? "1 túnel ativo" : `${tunnels} túneis ativos`}</span>}
       {pending > 0 && <span className="statusbar__warn">◌ {pending} conectando</span>}
       {local > 0 && <span>{local === 1 ? "1 terminal local" : `${local} terminais locais`}</span>}
       {docker > 0 && <span>{docker === 1 ? "1 aba de container" : `${docker} abas de container`}</span>}

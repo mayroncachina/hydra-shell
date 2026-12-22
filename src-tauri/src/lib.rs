@@ -13,6 +13,7 @@ mod semantic;
 mod sftp;
 mod shells;
 mod ssh;
+mod tunnel;
 mod workspace;
 
 use std::sync::Mutex;
@@ -30,6 +31,7 @@ pub fn run() {
         .manage(semantic::SemanticState::default())
         .manage(config::SettingsState(Mutex::new(config::load())))
         .manage(sftp::SftpState::default())
+        .manage(tunnel::TunnelState::default())
         .setup(|app| {
             config::watch(app.handle().clone());
             Ok(())
@@ -78,6 +80,9 @@ pub fn run() {
             sftp::local_list,
             sftp::local_mkdir,
             sftp::local_rename,
+            tunnel::tunnel_start,
+            tunnel::tunnel_stop,
+            tunnel::tunnel_list,
             plugins::plugins_list,
             plugins::plugins_set,
             plugins::plugins_open_folder,
