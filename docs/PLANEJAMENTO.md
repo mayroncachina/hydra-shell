@@ -338,7 +338,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 **Cliente HTTP simples (Requisições)**
 - [x] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado
 - [x] Segredos encontrados na importação vão para o cofre; no arquivo fica só a variável
-- [ ] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador — **feito em parte:** por enquanto as coleções ficam em `requisicoes/` na pasta de configuração (`.http`); falta a pasta do projeto
+- [x] Salvar coleções em `.hydra/requisicoes/` (como `.http`, vai no git) ou só no computador — feito em 22/12/2026: "Pastas de projeto" na lateral das Requisições; cada coleção escolhe onde fica (neste computador ou num projeto) e aparece com o nome do projeto
 - [x] Rodar: método, URL, Body, Headers, Params, Auth (Bearer, Basic, API key); resposta com JSON formatado, status, tempo e tamanho
 - [x] **Ambientes:** seletor no topo das Requisições (lista com cor e endereço; abre com `Mod+E` e depois as teclas 1, 2, 3, opção "Sem ambiente" e "Gerenciar ambientes…") — feito com lista e cor; falta o atalho `Mod+E` com 1, 2, 3
 - [x] Tela **Ambientes e variáveis**: criar ambiente, cor, marcar como ativo; tabela com nome, valor e "de onde vem" (manual, importado, cofre, resposta de outra requisição) — falta "resposta de outra requisição" como origem

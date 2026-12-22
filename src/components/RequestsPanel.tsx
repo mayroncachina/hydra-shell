@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pickFile } from "../core";
+import { pickFile, pickFolder } from "../core";
+import { addProject, listProjects, removeProject, splitCollection, type Project } from "../core/requests";
 import { CapturePanel } from "./CapturePanel";
 import { RequestHistory } from "./RequestHistory";
 import { EmptyState } from "./EmptyState";
@@ -325,9 +326,65 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
   };
 
   const renameCollection = (c: Col, name: string) => {
-    const clean = name.trim().replace(/[^\p{L}\p{N} _.-]/gu, "");
-    if (!clean || clean === c.name || cols.some((x) => x.name === clean)) return;
+    const { project } = splitCollection(c.name);
+    const base = name.trim().replace(/[^\p{L}\p{N} _.-]/gu, "").replace(/^\.+/, "");
+    const clean = project ? `@${project}/${base}` : base;
+    if (!base || clean === c.name || cols.some((x) => x.name === clean)) return;
     setCols((list) => list.map((x) => (x === c ? { ...x, name: clean, dirty: true } : x)));
+  };
+
+  // Pastas de projeto: coleções que vão no git, em <pasta>/.hydra/requisicoes/.
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [addingProject, setAddingProject] = useState(false);
+  const [projectPath, setProjectPath] = useState("");
+  useEffect(() => {
+    listProjects()
+      .then(setProjects)
+      .catch(() => {});
+  }, []);
+
+  /** Muda onde a coleção fica (salva já, e o arquivo antigo sai). */
+  const moveCollection = (c: Col, project: string | null) => {
+    const { base } = splitCollection(c.name);
+    const name = project ? `@${project}/${base}` : base;
+    if (name === c.name) return;
+    if (cols.some((x) => x.name === name)) {
+      showNotice(`Já existe uma coleção ${base} ${project ? `no projeto ${project}` : "neste computador"}.`);
+      return;
+    }
+    setCols((list) => list.map((x) => (x === c ? { ...x, name, dirty: true } : x)));
+  };
+
+  const addProjectFolder = async (path: string) => {
+    if (!path.trim()) return;
+    try {
+      const p = await addProject(path.trim());
+      setProjects(await listProjects());
+      // Coleções que já estavam na pasta entram na lista.
+      const found = await listCollections();
+      setCols((list) => [
+        ...list,
+        ...found
+          .filter((c) => c.name.startsWith(`@${p.name}/`) && !list.some((x) => x.name === c.name))
+          .map((c) => ({ ...parseHttpFile(c.name, c.content), saved: c.name, dirty: false })),
+      ]);
+      setAddingProject(false);
+      setProjectPath("");
+      showNotice(`Pasta de projeto ${p.name} adicionada`);
+    } catch (e) {
+      setLoadError(String(e));
+    }
+  };
+
+  const removeProjectFolder = async (name: string) => {
+    try {
+      await removeProject(name);
+      setProjects((list) => list.filter((p) => p.name !== name));
+      // As coleções saem da lista (os arquivos ficam no projeto); as não salvas ficam.
+      setCols((list) => list.filter((c) => !(c.name.startsWith(`@${name}/`) && !c.dirty)));
+    } catch (e) {
+      setLoadError(String(e));
+    }
   };
 
   const removeCollection = async (c: Col) => {
@@ -690,6 +747,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
                   onAdd={() => addRequest(c.name)}
                   onAddFolder={() => addFolder(c.name)}
                   onRename={(name) => renameCollection(c, name)}
+                  projects={projects}
+                  onMove={(project) => moveCollection(c, project)}
                   onRemove={() => void removeCollection(c)}
                 />
               ))}
@@ -698,6 +757,63 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
                   + Nova coleção
                 </button>
               )}
+              <div className="req-projects">
+                <div className="req-projects__title" title="Coleções guardadas em .hydra/requisicoes/ dentro da pasta, para irem no git">
+                  Pastas de projeto
+                </div>
+                {projects.map((p) => (
+                  <div key={p.name} className="req-projects__item" title={p.path}>
+                    <span>{p.name}</span>
+                    <button
+                      className="row-btn row-btn--quiet-danger"
+                      aria-label={`Tirar a pasta ${p.name} da lista`}
+                      title="Tirar da lista (os arquivos ficam no projeto)"
+                      onClick={() => void removeProjectFolder(p.name)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                {addingProject ? (
+                  <div className="req-projects__add">
+                    <input
+                      autoFocus
+                      value={projectPath}
+                      placeholder="Caminho da pasta"
+                      spellCheck={false}
+                      aria-label="Caminho da pasta do projeto"
+                      onChange={(e) => setProjectPath(e.target.value)}
+                      onKeyDown={(e) => {
+                        e.stopPropagation();
+                        if (e.key === "Enter") void addProjectFolder(projectPath);
+                        if (e.key === "Escape") setAddingProject(false);
+                      }}
+                    />
+                    <div>
+                      <button
+                        className="row-btn"
+                        onClick={() =>
+                          void pickFolder("Pasta do projeto").then((p) => {
+                            if (p) void addProjectFolder(p);
+                          })
+                        }
+                      >
+                        Escolher…
+                      </button>
+                      <button className="row-btn" onClick={() => setAddingProject(false)}>
+                        Cancelar
+                      </button>
+                      <button className="row-btn row-btn--danger" onClick={() => void addProjectFolder(projectPath)}>
+                        Adicionar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button className="req__new-col" onClick={() => setAddingProject(true)}>
+                    + Pasta de projeto
+                  </button>
+                )}
+              </div>
             </div>
           </aside>
 
@@ -767,7 +883,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
                     >
                       {cols.map((c) => (
                         <option key={c.name} value={c.name}>
-                          {c.name}
+                          {splitCollection(c.name).project ? `${splitCollection(c.name).base} (projeto ${splitCollection(c.name).project})` : c.name}
                         </option>
                       ))}
                     </select>
@@ -1068,6 +1184,9 @@ function CollectionTree(props: {
   onAddFolder: () => void;
   onRename: (name: string) => void;
   onRemove: () => void;
+  projects: Project[];
+  /** null = neste computador. */
+  onMove: (project: string | null) => void;
 }) {
   const { col, selected, visible, onSelect } = props;
   const [open, setOpen] = useState(true);
@@ -1083,7 +1202,7 @@ function CollectionTree(props: {
         {renaming ? (
           <input
             autoFocus
-            defaultValue={col.name}
+            defaultValue={splitCollection(col.name).base}
             onBlur={(e) => {
               props.onRename(e.target.value);
               setRenaming(false);
@@ -1098,7 +1217,12 @@ function CollectionTree(props: {
         ) : (
           <button className="req-col__name" onClick={() => setOpen((o) => !o)} onDoubleClick={() => setRenaming(true)} title="Duplo clique para renomear">
             <span className={`req-col__caret${open ? " is-open" : ""}`}>▸</span>
-            {col.name}
+            {splitCollection(col.name).base}
+            {splitCollection(col.name).project && (
+              <span className="req-col__project" title="Fica na pasta do projeto (.hydra/requisicoes), vai no git">
+                {splitCollection(col.name).project}
+              </span>
+            )}
             {col.dirty && <span className="req__dot" title="Não salva" />}
           </button>
         )}
@@ -1123,6 +1247,22 @@ function CollectionTree(props: {
             <button className="row-btn" onClick={() => setRenaming(true)} aria-label="Renomear coleção" title="Renomear">
               ✎
             </button>
+            {(props.projects.length > 0 || splitCollection(col.name).project) && (
+              <select
+                className="row-btn req-col__where"
+                value={splitCollection(col.name).project ?? ""}
+                onChange={(e) => props.onMove(e.target.value || null)}
+                aria-label="Onde a coleção fica"
+                title="Onde a coleção fica: neste computador ou na pasta de um projeto (vai no git)"
+              >
+                <option value="">Neste computador</option>
+                {props.projects.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    Projeto {p.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <button className="row-btn row-btn--quiet-danger" onClick={() => setConfirm(true)} aria-label="Excluir coleção" title="Excluir coleção">
               ✕
             </button>

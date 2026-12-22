@@ -101,6 +101,31 @@ export function deleteCollection(name: string): Promise<void> {
   return invoke("req_delete_collection", { name });
 }
 
+/** Pasta de projeto: as coleções dela ficam em `<path>/.hydra/requisicoes/` e se chamam `@name/…`. */
+export interface Project {
+  name: string;
+  path: string;
+}
+
+export function listProjects(): Promise<Project[]> {
+  return invoke<Project[]>("req_projects");
+}
+
+export function addProject(path: string): Promise<Project> {
+  return invoke<Project>("req_add_project", { path });
+}
+
+/** Tira da lista; os arquivos do projeto ficam onde estão. */
+export function removeProject(name: string): Promise<void> {
+  return invoke("req_remove_project", { name });
+}
+
+/** "@api/Pedidos" → { project: "api", base: "Pedidos" }. */
+export function splitCollection(name: string): { project: string | null; base: string } {
+  const m = /^@([^/]+)\/(.+)$/.exec(name);
+  return m ? { project: m[1], base: m[2] } : { project: null, base: name };
+}
+
 /** Rascunho do que não foi salvo (guardado cifrado no núcleo). `null` apaga. */
 export function saveDraft(content: string | null): Promise<void> {
   return invoke("req_save_draft", { content });

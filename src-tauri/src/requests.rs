@@ -70,13 +70,10 @@ pub struct Collection {
     pub content: String,
 }
 
-#[tauri::command]
-pub fn req_list_collections() -> Result<Vec<Collection>, String> {
-    let mut out = Vec::new();
-    let entries = match std::fs::read_dir(dir()) {
-        Ok(e) => e,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
-        Err(e) => return Err(e.to_string()),
+/// As coleções `.http` de uma pasta, com o prefixo (`@projeto/`) no nome.
+fn read_collections(folder: &std::path::Path, prefix: &str, out: &mut Vec<Collection>) {
+    let Ok(entries) = std::fs::read_dir(folder) else {
+        return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
@@ -86,15 +83,56 @@ pub fn req_list_collections() -> Result<Vec<Collection>, String> {
         let Some(name) = path.file_stem().and_then(|s| s.to_str()) else {
             continue;
         };
+        if valid_name(name).is_err() {
+            continue;
+        }
         if let Ok(content) = std::fs::read_to_string(&path) {
             out.push(Collection {
-                name: name.to_string(),
+                name: format!("{prefix}{name}"),
                 content,
             });
         }
     }
+}
+
+#[tauri::command]
+pub fn req_list_collections() -> Result<Vec<Collection>, String> {
+    let mut out = Vec::new();
+    match std::fs::metadata(dir()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.to_string()),
+        _ => read_collections(&dir(), "", &mut out),
+    }
+    for p in projects() {
+        read_collections(&project_dir(&p.path), &format!("@{}/", p.name), &mut out);
+    }
     out.sort_by_key(|c| c.name.to_lowercase());
     Ok(out)
+}
+
+/// Arquivo de uma coleção: `nome` fica neste computador; `@projeto/nome`, na pasta
+/// `.hydra/requisicoes/` do projeto (vai no git).
+fn collection_path(name: &str) -> Result<PathBuf, String> {
+    collection_path_in(&projects(), name)
+}
+
+fn collection_path_in(projects: &[Project], name: &str) -> Result<PathBuf, String> {
+    match name.strip_prefix('@') {
+        Some(rest) => {
+            let (project, col) = rest
+                .split_once('/')
+                .ok_or_else(|| format!("nome inválido: {name}"))?;
+            valid_name(col)?;
+            let p = projects
+                .iter()
+                .find(|p| p.name == project)
+                .ok_or_else(|| format!("A pasta do projeto {project} não está mais na lista."))?;
+            Ok(project_dir(&p.path).join(format!("{col}.http")))
+        }
+        None => {
+            valid_name(name)?;
+            Ok(dir().join(format!("{name}.http")))
+        }
+    }
 }
 
 #[tauri::command]
@@ -103,19 +141,101 @@ pub fn req_save_collection(
     content: String,
     previous: Option<String>,
 ) -> Result<(), String> {
-    valid_name(&name)?;
-    write_atomic(&dir().join(format!("{name}.http")), &content)?;
+    write_atomic(&collection_path(&name)?, &content)?;
     if let Some(old) = previous.filter(|p| *p != name) {
-        valid_name(&old)?;
-        let _ = std::fs::remove_file(dir().join(format!("{old}.http")));
+        let _ = std::fs::remove_file(collection_path(&old)?);
     }
     Ok(())
 }
 
 #[tauri::command]
 pub fn req_delete_collection(name: String) -> Result<(), String> {
-    valid_name(&name)?;
-    std::fs::remove_file(dir().join(format!("{name}.http"))).map_err(|e| e.to_string())
+    std::fs::remove_file(collection_path(&name)?).map_err(|e| e.to_string())
+}
+
+// ── Pastas de projeto ──────────────────────────────────────────────────────
+//
+// Uma pasta de projeto guarda coleções em `<pasta>/.hydra/requisicoes/`, para irem no git.
+// A lista fica em `requisicoes/projetos.json` (só nome e caminho).
+
+const PROJECTS: &str = "projetos.json";
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Project {
+    pub name: String,
+    pub path: String,
+}
+
+fn project_dir(path: &str) -> PathBuf {
+    PathBuf::from(path).join(".hydra").join("requisicoes")
+}
+
+fn projects() -> Vec<Project> {
+    std::fs::read_to_string(dir().join(PROJECTS))
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+fn save_projects(list: &[Project]) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(list).map_err(|e| e.to_string())?;
+    write_atomic(&dir().join(PROJECTS), &text)
+}
+
+/// Nome curto de uma pasta (o último pedaço), só com o que vale num nome de coleção.
+fn project_name(path: &std::path::Path, taken: &[Project]) -> String {
+    let base: String = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("projeto")
+        .chars()
+        .filter(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        .collect();
+    let base = base.trim_start_matches('.');
+    let base = if base.is_empty() { "projeto" } else { base };
+    let mut name = base.chars().take(40).collect::<String>();
+    let mut n = 2;
+    while taken.iter().any(|p| p.name == name) {
+        name = format!("{base}-{n}");
+        n += 1;
+    }
+    name
+}
+
+#[tauri::command]
+pub fn req_projects() -> Vec<Project> {
+    projects()
+}
+
+#[tauri::command]
+pub fn req_add_project(path: String) -> Result<Project, String> {
+    let folder = PathBuf::from(path.trim());
+    if !folder.is_absolute() || !folder.is_dir() {
+        return Err(format!("{} não é uma pasta.", folder.display()));
+    }
+    let mut list = projects();
+    let shown = folder.to_string_lossy().into_owned();
+    if let Some(p) = list.iter().find(|p| p.path == shown) {
+        return Ok(p.clone());
+    }
+    if list.len() >= 30 {
+        return Err("No máximo 30 pastas de projeto.".into());
+    }
+    let project = Project {
+        name: project_name(&folder, &list),
+        path: shown,
+    };
+    list.push(project.clone());
+    save_projects(&list)?;
+    Ok(project)
+}
+
+/// Tira a pasta da lista; os arquivos do projeto ficam onde estão.
+#[tauri::command]
+pub fn req_remove_project(name: String) -> Result<(), String> {
+    let mut list = projects();
+    list.retain(|p| p.name != name);
+    save_projects(&list)
 }
 
 // ── Rascunho ───────────────────────────────────────────────────────────────
@@ -1792,6 +1912,39 @@ mod tests {
         for bad in ["", "../x", "a/b", ".oculto", "a\\b"] {
             assert!(valid_name(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn names_project_folders() {
+        let p = |name: &str| Project {
+            name: name.into(),
+            path: String::new(),
+        };
+        let path = std::path::Path::new;
+        assert_eq!(project_name(path("/repo/minha-api"), &[]), "minha-api");
+        assert_eq!(
+            project_name(path("/repo/minha-api"), &[p("minha-api")]),
+            "minha-api-2"
+        );
+        assert_eq!(project_name(path("/repo/.oculto"), &[]), "oculto");
+        assert_eq!(project_name(path("/repo/a b+c"), &[]), "abc");
+        assert!(collection_path("@nao-existe/x").is_err());
+        assert!(collection_path("@sem-barra").is_err());
+        assert!(collection_path("../fora").is_err());
+        let list = [Project {
+            name: "api".into(),
+            path: "/repo/api".into(),
+        }];
+        assert_eq!(
+            collection_path_in(&list, "@api/Pedidos").unwrap(),
+            PathBuf::from("/repo/api")
+                .join(".hydra")
+                .join("requisicoes")
+                .join("Pedidos.http")
+        );
+        assert!(collection_path_in(&list, "@api/../x").is_err());
+        assert!(collection_path_in(&list, "@api/a/b").is_err());
+        assert!(collection_path_in(&list, "@outro/x").is_err());
     }
 
     #[test]
