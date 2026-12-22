@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "./EmptyState";
-import { cancelSemantic, clearSearchIndex, disableSemantic, enableSemantic, search, semanticStatus, type SearchHit, type SemanticStatus } from "../core";
+import { cancelSemantic, clearSearchIndex, disableSemantic, enableSemantic, exportSearch, reindexSearch, search, semanticStatus, type SearchHit, type SemanticStatus } from "../core";
+import { pickSavePath } from "../core/dialog";
 import "./Containers.css";
 import "./SearchPanel.css";
 
@@ -121,6 +122,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
 
   /** Busca cujo resultado está na tela (evita "nada encontrado" antes de a busca rodar). */
   const [doneQuery, setDoneQuery] = useState<string | null>(null);
+  const [reindexing, setReindexing] = useState(false);
   const run = (q: string) => {
     const id = ++seq.current;
     setBusy(true);
@@ -420,6 +422,36 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
                   Desligar significado…
                 </button>
               )}
+              <button
+                className="row-btn"
+                disabled={reindexing}
+                title="Relê histórico, snippets e gravações e recorta de novo as respostas guardadas"
+                onClick={() => {
+                  setReindexing(true);
+                  void reindexSearch()
+                    .then((c) => {
+                      const n = c.reduce((a, [, k]) => a + k, 0);
+                      flash(`Índice refeito: ${n} ${n === 1 ? "item" : "itens"}`);
+                      run(query);
+                    })
+                    .catch((e) => setError(String(e)))
+                    .finally(() => setReindexing(false));
+                }}
+              >
+                {reindexing ? "Reindexando…" : "Reindexar"}
+              </button>
+              <button
+                className="row-btn"
+                disabled={total === 0}
+                title="Salva o que está indexado num arquivo JSON (senhas e tokens nunca entram)"
+                onClick={() =>
+                  void pickSavePath("Exportar o índice da busca", "busca-hydra.json")
+                    .then((path) => (path ? exportSearch(path).then((n) => flash(`${n} itens exportados`)) : undefined))
+                    .catch((e) => setError(String(e)))
+                }
+              >
+                Exportar…
+              </button>
               <button className="row-btn" disabled={!counts.http} onClick={() => setConfirmClear(true)}>
                 Apagar respostas indexadas…
               </button>

@@ -161,6 +161,8 @@ pub fn run() {
             http_history::req_history_clear,
             search::search_query,
             search::search_clear,
+            search::search_reindex,
+            search::search_export,
             semantic::semantic_status,
             semantic::semantic_enable,
             semantic::semantic_cancel,

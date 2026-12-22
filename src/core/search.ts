@@ -64,3 +64,13 @@ export const disableSemantic = () => invoke<void>("semantic_disable");
 export function clearSearchIndex(): Promise<void> {
   return invoke("search_clear");
 }
+
+/** Refaz o índice; volta os itens por origem. */
+export function reindexSearch(): Promise<[string, number][]> {
+  return invoke("search_reindex");
+}
+
+/** Grava o que está indexado num JSON; volta quantos itens. */
+export function exportSearch(path: string): Promise<number> {
+  return invoke("search_export", { path });
+}

@@ -326,7 +326,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [ ] **Multi-vetor por estrutura JSON:** um vetor por caminho de texto (`erro.mensagem`, `itens[].descricao`); números, datas e booleanos viram filtros — **feito em parte:** um trecho de texto por caminho (sem vetores ainda); números, datas e IDs ficam de fora
 - [x] Caminhos que **nunca** são indexados: `*.senha`, `*.password`, `*.token`, `*.secret`, `headers.authorization` e tudo que vem do cofre
 - [x] Modelo de vetores local com `fastembed` (multilingual-e5-small, ~118 MB), **baixado só ao ligar o recurso**; opção de API externa ou de desligar (só busca por palavra) — **feito (21/12):** fastembed + ONNX Runtime na CPU, versão int8 de 118 MB (135 MB com o tokenizador) em `modelos/multilingual-e5-small`, revisão fixa e SHA-256 conferido; sai da memória após 5 min parado
-- [ ] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar — **feito em parte:** 90 dias e 500 respostas, botão de apagar; falta reindexar e exportar
+- [x] Retenção (padrão 90 dias), limite de tamanho, reindexar, exportar, apagar — feito: 90 dias e 500 respostas, apagar, reindexar (relê as origens e solta vetores sem uso) e exportar para JSON (já mascarado)
 - [ ] Plano B: trocar para LanceDB se o volume de vetores ou o multi-vetor exigirem (ver IDEIAS.md, histórico da decisão)
 
 **Busca inteligente**

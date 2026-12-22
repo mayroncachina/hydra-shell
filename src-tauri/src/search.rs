@@ -342,6 +342,61 @@ pub fn search_clear(state: tauri::State<'_, SearchState>) -> Result<(), String> 
     })
 }
 
+/// Refaz o índice: relê histórico, snippets e gravações, recorta de novo as respostas
+/// guardadas e solta os vetores que ninguém usa (os que faltam são feitos em segundo plano).
+#[tauri::command(async)]
+pub fn search_reindex(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, SearchState>,
+    history: tauri::State<'_, HistoryState>,
+) -> Result<Vec<(String, usize)>, String> {
+    let counts = with(&state, |index| {
+        let http = index.store.export("http").map_err(|e| e.to_string())?;
+        index.store.clear(None).map_err(|e| e.to_string())?;
+        index.store.import(http).map_err(|e| e.to_string())?;
+        index.history_sig = (0, 0, 0);
+        index.snippets_sig = 0;
+        index.recordings.clear();
+        sync_history(index, &history)?;
+        sync_snippets(index)?;
+        sync_recordings(index)?;
+        index.store.gc_vectors().map_err(|e| e.to_string())?;
+        save(index)?;
+        index.store.counts().map_err(|e| e.to_string())
+    })?;
+    crate::semantic::index_in_background(&app);
+    Ok(counts)
+}
+
+/// Grava o que está indexado num arquivo JSON escolhido pela pessoa. Os corpos já
+/// estão mascarados (senhas e tokens nunca entram no índice). Volta quantos itens.
+#[tauri::command(async)]
+pub fn search_export(
+    state: tauri::State<'_, SearchState>,
+    history: tauri::State<'_, HistoryState>,
+    path: String,
+) -> Result<usize, String> {
+    let docs = with(&state, |index| {
+        sync_history(index, &history)?;
+        sync_snippets(index)?;
+        sync_recordings(index)?;
+        let mut docs = Vec::new();
+        for (source, _) in index.store.counts().map_err(|e| e.to_string())? {
+            docs.extend(index.store.export(&source).map_err(|e| e.to_string())?);
+        }
+        Ok(docs)
+    })?;
+    let json = serde_json::to_vec_pretty(&serde_json::json!({
+        "formato": "hydra-busca",
+        "versao": 1,
+        "exportadoEm": now(),
+        "itens": docs,
+    }))
+    .map_err(|e| e.to_string())?;
+    std::fs::write(&path, json).map_err(|e| format!("{path}: {e}"))?;
+    Ok(docs.len())
+}
+
 /// Acesso ao índice para outros módulos (ex.: a busca por significado).
 pub fn with_store<T>(
     state: &SearchState,
