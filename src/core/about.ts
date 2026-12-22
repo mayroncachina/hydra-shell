@@ -12,6 +12,7 @@ export interface AboutInfo {
   configDir: string;
   /** "dono/projeto" no GitHub. */
   repository: string;
+  user: string;
 }
 
 export interface UpdateCheck {

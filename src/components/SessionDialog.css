@@ -1,0 +1,221 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Personalizar sessão (docs/telas/PersonalizarSessao.webp). */
+
+.session-dialog {
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+}
+
+/* O corpo rola; título e botões ficam sempre à vista. */
+.session-dialog .host-dialog__body {
+  min-height: 0;
+  overflow: auto;
+}
+
+.session-preview {
+  display: flex;
+  padding: 8px 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+}
+
+.session-preview__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 320px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  background: var(--bg-base);
+  box-shadow: inset 0 2px 0 var(--brand-red);
+  color: var(--text-strong);
+  font-size: 13px;
+}
+
+.session-preview__tab[data-color] {
+  background: color-mix(in srgb, var(--tab-color) 16%, var(--bg-base));
+  box-shadow: inset 0 2px 0 var(--tab-color);
+}
+
+.session-preview__tab > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.session-preview__tab small {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.session-name {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  outline: none;
+  background: var(--bg-base);
+  color: var(--text-strong);
+  font-size: 13px;
+}
+
+.session-name:focus {
+  border-color: var(--brand-red);
+}
+
+.session-vars {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.session-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  color: var(--text-body);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.session-chip:hover {
+  border-color: var(--text-muted);
+}
+
+.session-auto {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-auto.is-selected {
+  border-color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 10%, transparent);
+}
+
+.session-auto .shell-icon {
+  width: 22px;
+  height: 22px;
+}
+
+.session-auto span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.session-auto b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.session-auto small {
+  color: var(--text-muted);
+}
+
+.session-auto em {
+  color: var(--status-ok, #22c55e);
+  font-size: 11px;
+  font-style: normal;
+}
+
+.session-icons__label {
+  color: var(--text-body);
+  font-size: 12px;
+}
+
+.session-icons {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 8px;
+}
+
+.session-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.session-icon:hover {
+  border-color: var(--text-muted);
+}
+
+.session-icon.is-selected {
+  border-color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 14%, transparent);
+  color: var(--text-strong);
+}
+
+.session-icon .shell-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.session-colors {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.session-colors small {
+  margin-left: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.session-color {
+  width: 26px;
+  height: 26px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  outline: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.session-color--none {
+  background: var(--bg-base);
+}
+
+.session-color.is-selected {
+  border-color: var(--text-strong);
+}
+
+.session-scope {
+  display: grid;
+  gap: 8px;
+}
+
+.check.is-disabled {
+  color: var(--text-muted);
+}

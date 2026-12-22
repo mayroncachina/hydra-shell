@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ConnectionState, DockerSession, Host, SerialOptions, ShellProfile, SshTarget } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./TabBar.css";
@@ -30,6 +30,18 @@ export interface Tab {
   panes?: number;
   /** Na barra: o broadcast da aba está ligado. */
   broadcast?: boolean;
+  /** Nome escolhido à mão (com variáveis); vazio = o título que o programa manda. */
+  name?: string;
+  /** O título que o programa ou o shell mandou por último. */
+  autoTitle?: string;
+  /** Com nome próprio: o programa pode trocar o título mesmo assim. */
+  allowTitle?: boolean;
+  /** O autoTitle quando o nome foi escolhido (só o que mudar depois conta). */
+  nameBase?: string;
+  /** Cor da aba ("#rrggbb"). */
+  color?: string;
+  /** Sistema detectado (o ícone automático). */
+  osIcon?: string;
 }
 
 interface Props {
@@ -43,6 +55,8 @@ interface Props {
   containersHint: string;
   onSelect: (key: string) => void;
   onClose: (key: string) => void;
+  /** Abre "Personalizar sessão" (lápis, duplo clique). */
+  onCustomize: (key: string) => void;
   /** Arrastou a aba `key` para a posição `index`. */
   onMove: (key: string, index: number) => void;
   onNew: (shellId?: string) => void;
@@ -71,6 +85,7 @@ export function TabBar({
   containersHint,
   onSelect,
   onClose,
+  onCustomize,
   onMove,
   onNew,
   onConnectHost,
@@ -136,6 +151,11 @@ export function TabBar({
           aria-selected={tab.key === activeKey}
           className={`tab${tab.key === activeKey ? " tab--active" : ""}${tab.exited ? " tab--exited" : ""}${drag?.key === tab.key ? " tab--dragging" : ""}${drag && drag.to === i && drag.key !== tab.key ? " tab--drop-before" : ""}${drag && drag.to === tabs.length && i === tabs.length - 1 && drag.key !== tab.key ? " tab--drop-after" : ""}`}
           title={tab.title}
+          style={tab.color ? ({ "--tab-color": tab.color } as CSSProperties) : undefined}
+          data-color={tab.color ? "" : undefined}
+          onDoubleClick={(e) => {
+            if (!(e.target as HTMLElement).closest("button")) onCustomize(tab.key);
+          }}
           onMouseDown={(e) => {
             if (e.button === 1) {
               e.preventDefault();
@@ -169,6 +189,17 @@ export function TabBar({
             </span>
           )}
           {i < 9 && <span className="tab__hint">{i + 1}</span>}
+          <button
+            className="tab__edit"
+            aria-label={`Personalizar ${tab.title}`}
+            title="Nome, ícone e cor"
+            onClick={(e) => {
+              e.stopPropagation();
+              onCustomize(tab.key);
+            }}
+          >
+            ✎
+          </button>
           <button
             className="tab__close"
             aria-label={`Fechar ${tab.title}`}

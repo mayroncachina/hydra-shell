@@ -52,6 +52,12 @@ struct Entry {
     /// Ícone escolhido à mão (vazio = o do sistema detectado).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     icone: String,
+    /// Nome da aba ao abrir (aceita {usuario}, {host}, {pasta}, {programa}, {so}).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    nome_aba: String,
+    /// Cor da aba (ex.: "#ef4444" para produção).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    cor: String,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -76,6 +82,10 @@ pub struct Host {
     pub os_version: String,
     /// Ícone escolhido à mão; vazio = automático.
     pub icon: String,
+    /// Nome da aba ao abrir; vazio = o título de sempre.
+    pub tab_name: String,
+    /// Cor da aba; vazio = sem cor.
+    pub color: String,
     /// "hydra" (hosts.toml) ou "ssh_config" (só leitura).
     pub source: String,
 }
@@ -101,6 +111,17 @@ fn slug(name: &str) -> String {
     if out.is_empty() { "host".into() } else { out }
 }
 
+/// Só cores "#rrggbb"; o resto vira "sem cor".
+fn valid_color(color: &str) -> String {
+    let c = color.trim();
+    let ok = c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|ch| ch.is_ascii_hexdigit());
+    if ok {
+        c.to_ascii_lowercase()
+    } else {
+        String::new()
+    }
+}
+
 impl From<Entry> for Host {
     fn from(e: Entry) -> Self {
         Host {
@@ -115,6 +136,8 @@ impl From<Entry> for Host {
             os: e.os,
             os_version: e.os_version,
             icon: e.icone,
+            tab_name: e.nome_aba,
+            color: e.cor,
             source: "hydra".into(),
         }
     }
@@ -134,6 +157,8 @@ impl From<&Host> for Entry {
             os: h.os.clone(),
             os_version: h.os_version.clone(),
             icone: h.icon.trim().into(),
+            nome_aba: h.tab_name.trim().into(),
+            cor: valid_color(&h.color),
         }
     }
 }
@@ -254,6 +279,8 @@ pub fn parse_ssh_config(text: &str) -> Vec<Host> {
                 os: String::new(),
                 os_version: String::new(),
                 icon: String::new(),
+                tab_name: String::new(),
+                color: String::new(),
                 source: "ssh_config".into(),
             });
         }
@@ -491,10 +518,14 @@ mod tests {
         // Atualiza pelo id.
         let mut changed = saved.clone();
         changed.port = Some(2222);
+        changed.tab_name = "{usuario}@prod".into();
+        changed.color = "#EF4444".into();
         save_in(&path, changed).unwrap();
         let hosts = read_hydra_hosts(&path).unwrap();
         assert_eq!(hosts.len(), 2);
         assert_eq!(hosts[0].port, Some(2222));
+        assert_eq!(hosts[0].tab_name, "{usuario}@prod");
+        assert_eq!(hosts[0].color, "#ef4444");
 
         delete_in(&path, "prod-api-01").unwrap();
         let hosts = read_hydra_hosts(&path).unwrap();

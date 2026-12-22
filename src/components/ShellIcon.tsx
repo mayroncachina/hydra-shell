@@ -54,7 +54,67 @@ const simple: Record<string, [SimpleIcon, string?]> = {
   docker: [siDocker],
 };
 
+/** Ícones genéricos (traço, 16×16) para escolher à mão na aba ou na conexão. */
+const GENERIC: Record<string, string> = {
+  desktop: "M2 3h12v8H2z M6 14h4 M8 11v3",
+  servidor: "M2 2.5h12v4.5H2z M2 9h12v4.5H2z M4.5 4.75h.5 M4.5 11.25h.5",
+  banco:
+    "M3 4c0-1.1 2.2-2 5-2s5 .9 5 2v8c0 1.1-2.2 2-5 2s-5-.9-5-2z M3 4c0 1.1 2.2 2 5 2s5-.9 5-2 M3 8c0 1.1 2.2 2 5 2s5-.9 5-2",
+  nuvem: "M4.5 12.5h7a3 3 0 0 0 .4-6 4 4 0 0 0-7.7 1A2.5 2.5 0 0 0 4.5 12.5z",
+  container: "M8 1.8 14 5v6L8 14.2 2 11V5z M2 5l6 3.2L14 5 M8 8.2v6",
+  roteador: "M2 9.5h12v4H2z M4.5 11.5h.5 M7 11.5h.5 M5 7a4.2 4.2 0 0 1 6 0 M3.2 5a6.8 6.8 0 0 1 9.6 0",
+  terminal: "M2 2.5h12v11H2z M4.5 6l2 2-2 2 M8 10.5h3.5",
+  seguro: "M4 7.5h8v6H4z M5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5 M8 10v1.5",
+  rapido: "M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z",
+};
+
+/** Nomes na tela (os ids ficam em hosts.toml e sessoes.json). */
+export const GENERIC_ICONS: [string, string][] = [
+  ["desktop", "Desktop"],
+  ["servidor", "Servidor"],
+  ["banco", "Banco"],
+  ["nuvem", "Nuvem"],
+  ["container", "Container"],
+  ["roteador", "Roteador"],
+  ["terminal", "Terminal"],
+  ["seguro", "Seguro"],
+  ["rapido", "Rápido"],
+];
+
+export const SYSTEM_ICONS: [string, string][] = [
+  ["windows", "Windows"],
+  ["macos", "macOS"],
+  ["ubuntu", "Ubuntu"],
+  ["debian", "Debian"],
+  ["fedora", "Fedora"],
+  ["arch", "Arch"],
+  ["alpine", "Alpine"],
+  ["raspbian", "Raspberry"],
+  ["freebsd", "FreeBSD"],
+  ["centos", "CentOS"],
+  ["rhel", "Red Hat"],
+  ["rocky", "Rocky"],
+  ["almalinux", "AlmaLinux"],
+  ["opensuse", "openSUSE"],
+  ["linuxmint", "Mint"],
+  ["kali", "Kali"],
+  ["linux", "Linux"],
+];
+
+/** Nome do sistema para mostrar ("ubuntu" → "Ubuntu"). */
+export function iconName(icon: string): string {
+  return [...SYSTEM_ICONS, ...GENERIC_ICONS].find(([id]) => id === icon)?.[1] ?? icon;
+}
+
 export function ShellIcon({ icon }: { icon: string }) {
+  const generic = GENERIC[icon];
+  if (generic) {
+    return (
+      <svg className="shell-icon shell-icon--generic" viewBox="0 0 16 16" aria-hidden>
+        <path d={generic} />
+      </svg>
+    );
+  }
   const src = files[icon];
   if (src) return <img className="shell-icon" src={src} alt="" />;
   const known = simple[icon];

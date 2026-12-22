@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  aboutInfo,
   deleteHost,
   emptyHost,
   getSettings,
@@ -39,6 +40,8 @@ import {
   type TerminalHandle,
 } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
+import { SessionDialog, type CustomizeScope, type SessionDraft } from "./components/SessionDialog";
+import { setLocalUser, withName } from "./tabName";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
@@ -106,6 +109,9 @@ interface SavedPane {
   shellId?: string;
   ssh?: SshTarget;
   hostId?: string;
+  name?: string;
+  allowTitle?: boolean;
+  color?: string;
 }
 
 interface SavedWorkspace {
@@ -149,6 +155,8 @@ export default function App() {
     context: string;
   } | null>(null);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
+  /** Aba (painel) aberta em "Personalizar sessão". */
+  const [customizing, setCustomizing] = useState<string | null>(null);
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
   const [palette, setPalette] = useState<string | null>(null);
@@ -185,6 +193,13 @@ export default function App() {
         setHostErrors(list.errors);
       })
       .catch((err) => setHostErrors([String(err)]));
+  }, []);
+
+  // O {usuario} das abas locais.
+  useEffect(() => {
+    aboutInfo()
+      .then((info) => setLocalUser(info.user))
+      .catch(() => {});
   }, []);
 
   // Configuração: carrega e recarrega quando um dos arquivos é salvo.
@@ -389,7 +404,7 @@ export default function App() {
     (target: SshTarget, title: string, host?: Host, where: "tab" | Dir = "tab") => {
       if (host) rememberRecent(host.id);
       place(
-        {
+        withName({
           key: newPaneKey(),
           shellId: "",
           title,
@@ -398,12 +413,59 @@ export default function App() {
           exited: false,
           ssh: target,
           hostId: host?.id,
-        },
+          osIcon: host?.os || undefined,
+          name: host?.tabName || undefined,
+          nameBase: title,
+          color: host?.color || undefined,
+        }),
         where,
       );
     },
     [place],
   );
+
+  /** Ícone automático de uma aba: o sistema detectado, o da conexão ou o do perfil. */
+  const autoIconOf = (tab: Tab): string => {
+    if (tab.osIcon) return tab.osIcon;
+    if (tab.ssh) return hostsRef.current.find((h) => h.id === tab.hostId)?.os || "ssh";
+    return shells.find((s) => s.id === tab.shellId)?.icon ?? tab.icon;
+  };
+
+  /** "Personalizar sessão": aplica na aba e, se pedido, guarda na conexão ou no grupo todo. */
+  const customizeTab = async (key: string, draft: SessionDraft, scope: CustomizeScope) => {
+    const tab = tabs.find((t) => t.key === key);
+    if (!tab) return;
+    const host = hostsRef.current.find((h) => h.id === tab.hostId);
+    const name = draft.name.trim();
+    const targets =
+      scope === "aba" || host?.source !== "hydra"
+        ? []
+        : scope === "host"
+          ? [host]
+          : hostsRef.current.filter((h) => h.source === "hydra" && h.group === host.group);
+    for (const h of targets) {
+      await saveHost({ ...h, tabName: name, icon: draft.icon, color: draft.color });
+    }
+    if (targets.length) reloadHosts();
+    const ids = new Set(targets.map((h) => h.id));
+    setTabs((current) =>
+      current.map((t) => {
+        if (t.key !== key && !(t.hostId && ids.has(t.hostId))) return t;
+        const auto = t.autoTitle ?? t.title;
+        return withName({
+          ...t,
+          name: name || undefined,
+          allowTitle: draft.allowTitle,
+          nameBase: auto,
+          autoTitle: auto,
+          title: auto,
+          color: draft.color || undefined,
+          icon: draft.icon || autoIconOf(t),
+          fixedIcon: Boolean(draft.icon),
+        });
+      }),
+    );
+  };
 
   /** Abre a IA para a aba em foco: o último comando e o que ele mostrou, ou um pedido novo. */
   const openAi = (mode: AiMode) => {
@@ -609,7 +671,7 @@ export default function App() {
   }, [activeKey, tabs, requestClose]);
 
   const updateTab = useCallback((key: string, patch: Partial<Tab>) => {
-    setTabs((current) => current.map((t) => (t.key === key ? { ...t, ...patch } : t)));
+    setTabs((current) => current.map((t) => (t.key === key ? withName({ ...t, ...patch }) : t)));
   }, []);
 
   const toggleBroadcast = useCallback(() => {
@@ -705,6 +767,7 @@ export default function App() {
     sheetOpen ||
     ai !== null ||
     editingHost !== null ||
+    customizing !== null ||
     containersOpen ||
     filesOpen ||
     tunnelsOpen ||
@@ -788,6 +851,10 @@ export default function App() {
       const index = s.groups.findIndex((x) => x.key === g?.key);
       const panes = g ? leaves(g.root).length : 0;
       switch (match.action) {
+        case "aba.renomear":
+          if (!g) return;
+          setCustomizing(g.focus);
+          break;
         case "aba.nova":
           s.newTab();
           break;
@@ -984,6 +1051,13 @@ export default function App() {
         label: "Fechar aba",
         ...key("aba.fechar"),
         run: () => group && closeGroup(group.key),
+      },
+      {
+        id: "aba.renomear",
+        group: "Abas",
+        label: "Personalizar sessão (nome, ícone e cor)",
+        ...key("aba.renomear"),
+        run: () => group && setCustomizing(group.focus),
       },
       {
         id: "painel.lado",
@@ -1218,6 +1292,10 @@ export default function App() {
         newHostHint={label(shortcuts, "ssh.nova_conexao")}
         onSelect={setActiveGroup}
         onClose={closeGroup}
+        onCustomize={(key) => {
+          const g = groups.find((x) => x.key === key);
+          if (g) setCustomizing(g.focus);
+        }}
         onMove={moveGroup}
         onNew={newTab}
         onConnectHost={(host) => connect(hostTarget(host, hosts), host.name, host)}
@@ -1371,18 +1449,17 @@ export default function App() {
                                     lastCommand.current.delete(tab.key);
                                   }
                                 }}
-                                onTitle={(title) =>
-                                  updateTab(tab.key, {
-                                    title: cleanTitle(title, tab.title),
-                                  })
-                                }
+                                onTitle={(title) => {
+                                  const clean = cleanTitle(title, tab.autoTitle ?? tab.title);
+                                  updateTab(tab.key, { title: clean, autoTitle: clean });
+                                }}
                                 onState={(status) => updateTab(tab.key, { status, exited: false })}
                                 onInfo={(info) => {
                                   updateTab(
                                     tab.key,
                                     tab.fixedIcon
-                                      ? { hasDocker: info.docker }
-                                      : { icon: info.os, hasDocker: info.docker },
+                                      ? { hasDocker: info.docker, osIcon: info.os }
+                                      : { icon: info.os, hasDocker: info.docker, osIcon: info.os },
                                   );
                                   // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
                                   const host = hostsRef.current.find((h) => h.id === tab.hostId);
@@ -1561,6 +1638,23 @@ export default function App() {
         onShortcuts={() => setSheetOpen(true)}
         onAbout={() => setConfigSection("sobre")}
       />
+      {customizing &&
+        (() => {
+          const tab = tabs.find((t) => t.key === customizing);
+          if (!tab) return null;
+          return (
+            <SessionDialog
+              tab={tab}
+              host={hosts.find((h) => h.id === tab.hostId)}
+              autoIcon={autoIconOf(tab)}
+              onApply={(draft, scope) => customizeTab(tab.key, draft, scope)}
+              onClose={() => {
+                setCustomizing(null);
+                terms.current.get(tab.key)?.focus();
+              }}
+            />
+          );
+        })()}
       {pendingClose && (
         <CloseTabDialog
           title={pendingClose.title}
@@ -1762,15 +1856,23 @@ function serializeWorkspace(groups: Group[], tabs: Tab[], activeGroup: string | 
         root = root && remove(root, key);
         continue;
       }
+      const custom = { name: t.name, allowTitle: t.allowTitle, color: t.color };
       panes[key] = t.ssh
         ? {
-            title: t.title,
+            title: t.autoTitle ?? t.title,
             icon: t.icon,
             fixedIcon: t.fixedIcon,
             ssh: t.ssh,
             hostId: t.hostId,
+            ...custom,
           }
-        : { title: t.title, icon: t.icon, shellId: t.shellId };
+        : {
+            title: t.autoTitle ?? t.title,
+            icon: t.icon,
+            fixedIcon: t.fixedIcon,
+            shellId: t.shellId,
+            ...custom,
+          };
     }
     if (!root) continue;
     if (g.key === activeGroup) out.active = out.groups.length;
@@ -1809,26 +1911,31 @@ function restoreWorkspace(
       }
       const key = newPaneKey();
       names.set(old, key);
-      tabs.push(
-        p.ssh
-          ? {
-              key,
-              shellId: "",
-              title: p.title,
-              icon: p.icon || "ssh",
-              fixedIcon: p.fixedIcon,
-              exited: false,
-              ssh: p.ssh,
-              hostId: p.hostId,
-            }
-          : {
-              key,
-              shellId: shell!.id,
-              title: shell!.name,
-              icon: shell!.icon,
-              exited: false,
-            },
-      );
+      const custom = {
+        name: typeof p.name === "string" && p.name ? p.name : undefined,
+        allowTitle: p.allowTitle === true,
+        color: typeof p.color === "string" && /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : undefined,
+      };
+      const base: Tab = p.ssh
+        ? {
+            key,
+            shellId: "",
+            title: p.title,
+            icon: p.icon || "ssh",
+            fixedIcon: p.fixedIcon,
+            exited: false,
+            ssh: p.ssh,
+            hostId: p.hostId,
+          }
+        : {
+            key,
+            shellId: shell!.id,
+            title: shell!.name,
+            icon: p.fixedIcon && p.icon ? p.icon : shell!.icon,
+            fixedIcon: p.fixedIcon && Boolean(p.icon),
+            exited: false,
+          };
+      tabs.push(withName({ ...base, ...custom, nameBase: base.title }));
     }
     if (!root) continue;
     root = rename(root, names);

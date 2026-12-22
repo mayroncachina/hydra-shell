@@ -25,6 +25,8 @@ pub struct AboutInfo {
     /// A pasta de configuração como a pessoa escreveria (`%APPDATA%\HydraShell`, `~/.config/…`).
     config_dir: String,
     repository: String,
+    /// Usuário deste computador, para o {usuario} do nome das abas locais.
+    user: String,
 }
 
 fn friendly_dir(path: &std::path::Path) -> String {
@@ -58,6 +60,9 @@ pub fn about_info() -> AboutInfo {
         webview: tauri::webview_version().unwrap_or_else(|_| "desconhecido".into()),
         config_dir: friendly_dir(&crate::config::config_dir()),
         repository: REPOSITORY.into(),
+        user: std::env::var("USERNAME")
+            .or_else(|_| std::env::var("USER"))
+            .unwrap_or_default(),
     }
 }
 

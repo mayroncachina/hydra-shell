@@ -25,6 +25,10 @@ export interface Host {
   osVersion: string;
   /** Ícone escolhido à mão; vazio = automático (o do sistema detectado). */
   icon: string;
+  /** Nome da aba ao abrir (aceita {usuario}, {host}, {pasta}, {programa}, {so}); vazio = o de sempre. */
+  tabName: string;
+  /** Cor da aba ("#rrggbb"); vazio = sem cor. */
+  color: string;
   /** "hydra" (hosts.toml, editável) ou "ssh_config" (só leitura). */
   source: "hydra" | "ssh_config";
 }
@@ -59,6 +63,8 @@ export function emptyHost(): Host {
     os: "",
     osVersion: "",
     icon: "",
+    tabName: "",
+    color: "",
     source: "hydra",
   };
 }
