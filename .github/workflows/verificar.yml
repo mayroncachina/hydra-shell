@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# A cada push e pull request: formatação, clippy sem avisos, testes e TypeScript.
+name: Verificar
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            src-tauri
+            crates/hydra-store
+
+      - run: npm ci
+
+      - name: TypeScript
+        run: npx tsc --noEmit -p .
+
+      # O tauri-build exige a pasta do frontend pronta.
+      - run: npm run build
+
+      - name: Formatação
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Clippy
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Testes do app
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - name: Testes do hydra-store
+        working-directory: crates/hydra-store
+        run: cargo test

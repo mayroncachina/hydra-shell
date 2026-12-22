@@ -511,7 +511,7 @@ novo-cmd/  (raiz do projeto)
 - [x] **Plugins:** JS/TS em sandbox primeiro (decidido em 21/12/2026); WASM pode entrar depois com a mesma API
 - [x] **Sync:** sem servidor nosso — pasta, git ou arquivo exportado (decidido em 22/12/2026, pode mudar depois)
 - [x] **IA:** opcional e desligada por padrão; local (Ollama) ou nuvem (Claude), a pessoa escolhe (decidido em 22/12/2026)
-- [ ] **Distribuição:** winget e instaladores no GitHub primeiro (decidido em 22/12/2026); Homebrew, Flathub e AUR depois. Falta: assinatura de código do Windows e a primeira versão publicada
+- [ ] **Distribuição:** winget e instaladores no GitHub primeiro (decidido em 22/12/2026); Homebrew, Flathub e AUR depois. Pronto: instaladores, atualizador, manifesto do winget e GitHub Actions (verificar e gerar versão). Falta: repositório público, segredos da chave no GitHub, primeira versão publicada; assinatura de código (SignPath) fica para depois
 
 ---
 

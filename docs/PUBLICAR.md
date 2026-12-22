@@ -28,7 +28,28 @@ Flathub e AUR ficam para depois.
 Essa chave não é a assinatura de código do Windows: ela só protege a atualização
 automática.
 
-## Passo a passo de uma versão
+## Pelo GitHub Actions (o caminho normal)
+
+- `.github/workflows/verificar.yml`: a cada push na `main` e em todo pull request, roda
+  formatação, clippy sem avisos, testes e TypeScript no Windows.
+- `.github/workflows/versao.yml`: ao enviar uma tag `v<versão>`, gera o `-setup.exe`, os
+  `.msi`, as assinaturas e o `latest.json`, e cria a versão no GitHub como **rascunho**.
+  Também dá para rodar à mão pela aba Actions.
+
+Antes da primeira vez, cadastre em Settings › Secrets and variables › Actions:
+`TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo da chave) e
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (a senha). Sem eles o build da versão falha.
+
+Para lançar:
+
+1. Suba a versão em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
+2. `git tag v<versão>` e `git push origin v<versão>`. O workflow confere se a tag bate
+   com a versão do app.
+3. Na página de versões, confira o rascunho e publique. O atualizador só enxerga a versão
+   publicada e marcada como Latest.
+4. Mande o manifesto para o winget (passo 4 abaixo).
+
+## Passo a passo de uma versão gerada no computador
 
 1. Suba a versão em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
 2. Rode `.\scripts\gerar-instaladores.ps1 -Notas "o que mudou"`.
@@ -60,6 +81,5 @@ publicar sem assinatura e avisar na página da versão que o aviso do SmartScree
 
 ## Depois
 
-- Um workflow do GitHub Actions que gera e publica a versão a cada tag (com o
-  `tauri-action`), incluindo macOS e Linux.
+- macOS e Linux no workflow de versão (hoje só Windows).
 - Homebrew (cask), Flathub e AUR.
