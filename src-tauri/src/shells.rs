@@ -152,12 +152,145 @@ pub fn distro_icon(name: &str) -> &'static str {
         ("almalinux", "almalinux"),
         ("rocky", "rocky"),
         ("nixos", "nixos"),
+        ("rhel", "rhel"),
+        ("redhat", "rhel"),
+        ("centos", "centos"),
+        ("linuxmint", "linuxmint"),
+        ("raspbian", "raspbian"),
     ];
     KNOWN
         .iter()
         .find(|(key, _)| name.contains(key))
         .map(|(_, icon)| *icon)
         .unwrap_or("linux")
+}
+
+/// Ícone pelo `/etc/os-release` (o `ID`, e o `ID_LIKE` se o `ID` não for conhecido).
+pub fn os_release_icon(text: &str) -> &'static str {
+    let field = |key: &str| {
+        text.lines().find_map(|l| {
+            l.trim()
+                .strip_prefix(key)
+                .and_then(|v| v.strip_prefix('='))
+                .map(|v| v.trim().trim_matches('"').to_string())
+        })
+    };
+    let id = field("ID").unwrap_or_default();
+    match distro_icon(&id) {
+        "linux" => field("ID_LIKE")
+            .and_then(|like| {
+                like.split_whitespace()
+                    .map(distro_icon)
+                    .find(|icon| *icon != "linux")
+            })
+            .unwrap_or("linux"),
+        icon => icon,
+    }
+}
+
+/// Distros do WSL cujo nome não diz o sistema ("dev", "trabalho"…): o ícone vem do
+/// `/etc/os-release` delas, lido uma vez em segundo plano e guardado em `wsl-sistemas.json`.
+#[cfg(windows)]
+mod wsl_os {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+
+    const FILE: &str = "wsl-sistemas.json";
+    /// Chamado quando um ícone novo foi descoberto (a interface recarrega os perfis).
+    pub static ON_CHANGE: OnceLock<Box<dyn Fn() + Send + Sync>> = OnceLock::new();
+    static CACHE: OnceLock<Mutex<BTreeMap<String, String>>> = OnceLock::new();
+    static STARTED: OnceLock<()> = OnceLock::new();
+
+    fn path() -> PathBuf {
+        crate::config::config_dir().join(FILE)
+    }
+
+    fn cache() -> &'static Mutex<BTreeMap<String, String>> {
+        CACHE.get_or_init(|| {
+            let map = std::fs::read(path())
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_default();
+            Mutex::new(map)
+        })
+    }
+
+    pub fn known(name: &str) -> Option<String> {
+        cache().lock().unwrap().get(name).cloned()
+    }
+
+    /// `wsl -d <distro> -e cat /etc/os-release`, com limite de tempo (a distro pode estar quebrada).
+    pub(super) fn read_os_release(wsl: &Path, name: &str) -> Option<String> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let mut child = std::process::Command::new(wsl)
+            .args(["-d", name, "-e", "cat", "/etc/os-release"])
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .ok()?;
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            match child.try_wait() {
+                Ok(Some(_)) => break,
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(100))
+                }
+                _ => {
+                    let _ = child.kill();
+                    return None;
+                }
+            }
+        }
+        let out = child.wait_with_output().ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    /// Descobre, uma vez por execução, o sistema das distros que ainda não estão no cache.
+    pub fn probe(wsl: &Path, names: Vec<String>) {
+        let missing: Vec<String> = names.into_iter().filter(|n| known(n).is_none()).collect();
+        if missing.is_empty() || STARTED.set(()).is_err() {
+            return;
+        }
+        let wsl = wsl.to_path_buf();
+        std::thread::spawn(move || {
+            let mut changed = false;
+            for name in missing {
+                let Some(text) = read_os_release(&wsl, &name) else {
+                    continue;
+                };
+                let icon = super::os_release_icon(&text).to_string();
+                cache().lock().unwrap().insert(name, icon);
+                changed = true;
+            }
+            if changed {
+                let map = cache().lock().unwrap().clone();
+                if let Ok(json) = serde_json::to_vec_pretty(&map) {
+                    let _ = std::fs::write(path(), json);
+                }
+                if let Some(notify) = ON_CHANGE.get() {
+                    notify();
+                }
+            }
+        });
+    }
+}
+
+#[cfg(windows)]
+pub use wsl_os::ON_CHANGE as WSL_ICONS_CHANGED;
+
+/// Ícone de uma distro: pelo nome; se o nome não diz, pelo que o os-release mostrou.
+#[cfg(windows)]
+fn wsl_icon(name: &str) -> String {
+    match distro_icon(name) {
+        "linux" => wsl_os::known(name).unwrap_or_else(|| "linux".into()),
+        icon => icon.into(),
+    }
 }
 
 /// Distros da saída de `wsl -l -v` (em UTF-16): nome e se é a padrão.
@@ -213,6 +346,14 @@ fn wsl_profiles(wsl: &Path) -> Vec<ShellProfile> {
             "linux",
         )];
     }
+    wsl_os::probe(
+        wsl,
+        distros
+            .iter()
+            .filter(|(name, _)| distro_icon(name) == "linux")
+            .map(|(name, _)| name.clone())
+            .collect(),
+    );
     let mut list: Vec<ShellProfile> = distros
         .iter()
         .map(|(name, default)| {
@@ -222,7 +363,7 @@ fn wsl_profiles(wsl: &Path) -> Vec<ShellProfile> {
                     name,
                     wsl.to_path_buf(),
                     &["--cd", "~"],
-                    distro_icon(name),
+                    &wsl_icon(name),
                 )
             } else {
                 ShellProfile::new(
@@ -230,7 +371,7 @@ fn wsl_profiles(wsl: &Path) -> Vec<ShellProfile> {
                     name,
                     wsl.to_path_buf(),
                     &["-d", name, "--cd", "~"],
-                    distro_icon(name),
+                    &wsl_icon(name),
                 )
             }
         })
@@ -283,6 +424,13 @@ mod tests {
         assert_eq!(distro_icon("Ubuntu-22.04"), "ubuntu");
         assert_eq!(distro_icon("kali-linux"), "kali");
         assert_eq!(distro_icon("OracleLinux_9_1"), "linux");
+        assert_eq!(
+            os_release_icon("NAME=\"Ubuntu\"\nID=ubuntu\nVERSION_ID=\"24.04\"\n"),
+            "ubuntu"
+        );
+        assert_eq!(os_release_icon("ID=\"ol\"\nID_LIKE=\"fedora\"\n"), "fedora");
+        assert_eq!(os_release_icon("ID=pengwin\nID_LIKE=debian\n"), "debian");
+        assert_eq!(os_release_icon("ID=void\n"), "linux");
     }
 
     #[test]
@@ -295,6 +443,18 @@ mod tests {
 /// Abre cada shell detectado num pty de verdade, roda um `echo` e confere a saída.
 /// Lento e depende da máquina, por isso fica fora do `cargo test` normal:
 /// `cargo test -- --ignored every_shell_runs_a_command --nocapture`
+#[cfg(all(test, windows))]
+mod wsl_live {
+    /// `cargo test -- --ignored reads_os_release_of_a_distro` (precisa de uma distro do WSL).
+    #[test]
+    #[ignore]
+    fn reads_os_release_of_a_distro() {
+        let wsl = super::find_in_path("wsl.exe").expect("sem wsl.exe");
+        let text = super::wsl_os::read_os_release(&wsl, "Ubuntu").expect("sem resposta");
+        assert_eq!(super::os_release_icon(&text), "ubuntu", "{text}");
+    }
+}
+
 #[cfg(test)]
 mod live {
     use super::detect;

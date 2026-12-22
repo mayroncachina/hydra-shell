@@ -134,3 +134,8 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
     },
   };
 }
+
+/** Os perfis mudaram (ex.: o ícone de uma distro do WSL foi descoberto). */
+export function onShellsChanged(handler: () => void): Promise<UnlistenFn> {
+  return listen("hydra://perfis", () => handler());
+}

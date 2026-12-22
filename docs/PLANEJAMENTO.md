@@ -237,7 +237,7 @@ Cada aba, host e perfil mostra o ícone do sistema operacional detectado.
 Ver detalhes na seção 6b.
 
 - [x] Local: ícone vem do perfil (PowerShell, cmd, WSL→distro, zsh/bash→macOS/Linux). Uma opção por distro do WSL no menu
-- [ ] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`)
+- [x] WSL: ler `/etc/os-release` da distro (`wsl -d <distro> cat /etc/os-release`) — feito em 22/12/2026: só para as distros cujo nome não diz o sistema (não acorda as outras), em segundo plano, guardado em `wsl-sistemas.json`; o ícone troca sozinho quando descobre
 - [x] SSH: detectar SO remoto ao conectar, por canal separado (não aparece no terminal)
 - [x] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar (só nas conexões do `hosts.toml`)
 - [x] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)

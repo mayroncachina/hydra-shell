@@ -39,6 +39,14 @@ pub fn run() {
         .setup(|app| {
             config::watch(app.handle().clone());
             sync::start(app.handle().clone());
+            #[cfg(windows)]
+            {
+                use tauri::Emitter;
+                let handle = app.handle().clone();
+                let _ = shells::WSL_ICONS_CHANGED.set(Box::new(move || {
+                    let _ = handle.emit("hydra://perfis", ());
+                }));
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

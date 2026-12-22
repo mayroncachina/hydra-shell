@@ -7,6 +7,7 @@ import {
   hostTarget,
   listHosts,
   listShells,
+  onShellsChanged,
   loadWorkspace,
   onSettingsChanged,
   saveHost,
@@ -197,7 +198,12 @@ export default function App() {
       .then(load)
       .catch((err) => setError(String(err)));
     const off = onSettingsChanged(load);
-    return () => void off.then((fn) => fn());
+    // O ícone de uma distro do WSL descoberto depois (pelo os-release).
+    const offShells = onShellsChanged(() => void listShells().then(setShells));
+    return () => {
+      void off.then((fn) => fn());
+      void offShells.then((fn) => fn());
+    };
   }, [reloadHosts]);
 
   // Temas que vêm de plugins ligados: id "<plugin>--<tema>".
