@@ -188,6 +188,9 @@ pub struct TerminalConfig {
     /// Reabrir as abas e painéis da última vez (`sessoes.json`).
     #[serde(rename(deserialize = "restaurar_sessoes"))]
     pub restore_sessions: bool,
+    /// Cartão de boas-vindas com o logo na primeira aba.
+    #[serde(rename(deserialize = "boas_vindas"))]
+    pub welcome: bool,
 }
 
 impl Default for TerminalConfig {
@@ -197,6 +200,7 @@ impl Default for TerminalConfig {
             scrollback: 10_000,
             confirm_close: "ativa".into(),
             restore_sessions: true,
+            welcome: true,
         }
     }
 }
@@ -591,7 +595,7 @@ mod tests {
 }
 
 /// Chaves que a tela de Configurações pode mudar, e o tipo de cada uma.
-const EDITABLE: [(&str, &str, &str); 25] = [
+const EDITABLE: [(&str, &str, &str); 26] = [
     ("aparencia", "fonte", "texto"),
     ("aparencia", "tamanho_fonte", "numero"),
     ("aparencia", "cursor", "texto"),
@@ -599,6 +603,7 @@ const EDITABLE: [(&str, &str, &str); 25] = [
     ("terminal", "scrollback", "inteiro"),
     ("terminal", "confirmar_fechar", "texto"),
     ("terminal", "restaurar_sessoes", "booleano"),
+    ("terminal", "boas_vindas", "booleano"),
     ("gravacao", "grupos", "lista"),
     ("gravacao", "dias", "inteiro"),
     ("ia", "provedor", "texto"),

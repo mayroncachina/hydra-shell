@@ -19,6 +19,7 @@ import {
   listHistory,
   removeHistory,
   setHistoryFavorite,
+  setConfigValue,
   listSnippets,
   markSnippetUsed,
   removeSnippet,
@@ -53,6 +54,7 @@ import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel"
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { SnippetsPanel } from "./components/SnippetsPanel";
+import { WelcomeBanner } from "./components/WelcomeBanner";
 import { RequestsPanel, type RequestsCommand } from "./components/RequestsPanel";
 import { listCollections } from "./core/requests";
 import { parseHttpFile } from "./http/formats";
@@ -247,10 +249,24 @@ export default function App() {
       .catch((err) => setHostErrors([String(err)]));
   }, []);
 
+  // Boas-vindas: só na aba que abre primeiro (ou a restaurada com foco), até a primeira tecla, o ✕ ou outra aba.
+  const [appVersion, setAppVersion] = useState("");
+  const [welcomeKey, setWelcomeKey] = useState<string | null | false>(null);
+  useEffect(() => {
+    if (welcomeKey === null && activeKey) setWelcomeKey(activeKey);
+  }, [activeKey, welcomeKey]);
+  const closeWelcome = useCallback(() => setWelcomeKey(false), []);
+  useEffect(() => {
+    if (welcomeKey && activeKey && activeKey !== welcomeKey) setWelcomeKey(false);
+  }, [activeKey, welcomeKey]);
+
   // O {usuario} das abas locais.
   useEffect(() => {
     aboutInfo()
-      .then((info) => setLocalUser(info.user))
+      .then((info) => {
+        setLocalUser(info.user);
+        setAppVersion(info.version);
+      })
       .catch(() => {});
   }, []);
 
@@ -1659,6 +1675,26 @@ export default function App() {
                 </div>
               );
             })}
+            {welcomeKey &&
+              welcomeKey === activeKey &&
+              area === "terminal" &&
+              settings &&
+              settings.config.terminal.welcome !== false && (
+                <WelcomeBanner
+                  version={appVersion}
+                  hints={[
+                    { label: "paleta de comandos", keys: label(shortcuts, "app.paleta") },
+                    { label: "nova conexão SSH", keys: label(shortcuts, "ssh.nova_conexao") },
+                    { label: "snippets", keys: label(shortcuts, "app.snippets") },
+                    { label: "todos os atalhos", keys: label(shortcuts, "app.atalhos") },
+                  ]}
+                  onClose={closeWelcome}
+                  onNever={() => {
+                    closeWelcome();
+                    void setConfigValue("terminal", "boas_vindas", false).catch(() => {});
+                  }}
+                />
+              )}
             {groups.length === 0 && (
               <div className="app__empty">
                 {error ? <p>Não foi possível listar os shells: {error}</p> : <p>Nenhuma aba aberta.</p>}

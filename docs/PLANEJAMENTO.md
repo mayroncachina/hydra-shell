@@ -70,8 +70,8 @@ Arquivos em [`docs/marca/`](marca/):
 SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido em contorno, no degradê vermelho do dragão.
 
 - [x] Ícone simplificado para 16/32/48 px (`hydra-shell-icon-small.svg`).
-- [ ] Ideia: mostrar o logo "janela de terminal" como banner de boas-vindas na primeira aba (desligável).
-- [ ] Gerar `.ico` (Windows), `.icns` (macOS) e PNGs (Linux) — `cargo tauri icon` faz isso a partir de um PNG 1024×1024.
+- [x] Mostrar o logo "janela de terminal" como banner de boas-vindas na primeira aba (desligável). — feito em 22/12/2026: cartão no canto da aba com foco ao abrir, com os atalhos principais; some na primeira tecla, no ✕ ou ao trocar de aba; desliga em Configurações › Terminal (`boas_vindas`)
+- [x] Gerar `.ico` (Windows), `.icns` (macOS) e PNGs (Linux) — `cargo tauri icon` faz isso a partir de um PNG 1024×1024. — feito: `src-tauri/icons` tem o .ico (6 tamanhos), o .icns e os PNGs, gerados do logo; abaixo de 48 px usa o ícone simplificado
 
 ### Paleta (extraída do logo)
 

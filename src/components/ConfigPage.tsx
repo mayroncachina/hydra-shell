@@ -353,6 +353,21 @@ function TerminalSection({ settings, shells, save }: Props & { save: Save }) {
             <span />
           </button>
         </div>
+        <div className="config__row">
+          <span>
+            Boas-vindas na primeira aba
+            <small>O logo e os atalhos principais, até a primeira tecla</small>
+          </span>
+          <button
+            role="switch"
+            aria-checked={term?.welcome !== false}
+            aria-label="Boas-vindas na primeira aba"
+            className={`switch${term?.welcome !== false ? " is-on" : ""}`}
+            onClick={() => save("terminal", "boas_vindas", term?.welcome === false)}
+          >
+            <span />
+          </button>
+        </div>
       </section>
     </>
   );

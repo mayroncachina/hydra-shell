@@ -28,6 +28,7 @@ export interface Settings {
       scrollback: number;
       confirmClose: "ativa" | "sempre" | "nunca" | string;
       restoreSessions: boolean;
+      welcome: boolean;
     };
     recording: { groups: string[]; days: number };
     ai: { provider: AiProvider; ollamaModel: string; ollamaUrl: string; claudeModel: string };
