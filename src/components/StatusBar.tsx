@@ -26,7 +26,8 @@ export function StatusBar({ tabs, tunnels, recording, active, paletteHint, onPal
   const connected = ssh.filter((t) => t.status === "conectado").length;
   const pending = ssh.filter((t) => t.status === "conectando" || t.status === "reconectando").length;
   const docker = tabs.filter((t) => t.docker).length;
-  const local = tabs.length - ssh.length - docker;
+  const serial = tabs.filter((t) => t.serial).length;
+  const local = tabs.length - ssh.length - docker - serial;
   return (
     <footer className="statusbar">
       {connected > 0 && (
@@ -37,6 +38,7 @@ export function StatusBar({ tabs, tunnels, recording, active, paletteHint, onPal
       {recording > 0 && (
         <span className="statusbar__rec">{recording === 1 ? "gravando 1 aba" : `gravando ${recording} abas`}</span>
       )}
+      {serial > 0 && <span>{serial === 1 ? "1 porta serial" : `${serial} portas seriais`}</span>}
       {tunnels > 0 && <span>{tunnels === 1 ? "1 túnel ativo" : `${tunnels} túneis ativos`}</span>}
       {pending > 0 && <span className="statusbar__warn">◌ {pending} conectando</span>}
       {local > 0 && <span>{local === 1 ? "1 terminal local" : `${local} terminais locais`}</span>}

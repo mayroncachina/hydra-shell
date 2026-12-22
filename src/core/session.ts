@@ -3,6 +3,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DockerSession } from "./docker";
+import type { SerialOptions } from "./serial";
 import type { SshTarget } from "./hosts";
 
 export interface ShellProfile {
@@ -20,6 +21,8 @@ export interface OpenSessionOptions {
   ssh?: SshTarget;
   /** Com isto, abre o shell ou os logs de um container. */
   docker?: DockerSession;
+  /** Com isto, abre uma porta serial. */
+  serial?: SerialOptions;
   cols: number;
   rows: number;
   /** Bytes da saída do shell; o xterm.js decodifica o UTF-8. */
@@ -92,7 +95,9 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
 
   const size = { cols: opts.cols, rows: opts.rows };
   try {
-    if (opts.docker) {
+    if (opts.serial) {
+      await invoke("open_serial_session", { id, options: opts.serial, onData: channel });
+    } else if (opts.docker) {
       const { context, container, mode } = opts.docker;
       await invoke("open_docker_session", { id, context, container, mode, ...size, onData: channel });
     } else if (opts.ssh) {

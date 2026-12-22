@@ -12,6 +12,7 @@ import {
   type ConnectionState,
   type DockerSession,
   type RemoteInfo,
+  type SerialOptions,
   type SshTarget,
   type TerminalSession,
 } from "../core";
@@ -36,6 +37,8 @@ interface Props {
   /** Sessão SSH no lugar do shell local. Lido só ao abrir a aba. */
   ssh?: SshTarget;
   docker?: DockerSession;
+  /** Porta serial no lugar do shell local. Lido só ao abrir a aba. */
+  serial?: SerialOptions;
   active: boolean;
   appearance: TerminalAppearance;
   /** "dom" desliga o WebGL (para comparar no modo de medição). */
@@ -98,6 +101,7 @@ export function TerminalView({
   shellId,
   ssh,
   docker,
+  serial,
   active,
   appearance,
   renderer = "webgl",
@@ -117,8 +121,40 @@ export function TerminalView({
   const termRef = useRef<Terminal | null>(null);
   const fitRef = useRef<FitAddon | null>(null);
   // Guarda os valores mais recentes sem reabrir a sessão.
-  const latest = useRef({ onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker });
-  latest.current = { onSession, onTitle, onExit, onInfo, onState, onInput, onCommand, suggest, isAcceptKey, onOutput, onReady, appearance, ssh, docker };
+  const latest = useRef({
+    onSession,
+    onTitle,
+    onExit,
+    onInfo,
+    onState,
+    onInput,
+    onCommand,
+    suggest,
+    isAcceptKey,
+    onOutput,
+    onReady,
+    appearance,
+    ssh,
+    docker,
+    serial,
+  });
+  latest.current = {
+    onSession,
+    onTitle,
+    onExit,
+    onInfo,
+    onState,
+    onInput,
+    onCommand,
+    suggest,
+    isAcceptKey,
+    onOutput,
+    onReady,
+    appearance,
+    ssh,
+    docker,
+    serial,
+  };
   const ghostRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<SearchAddon | null>(null);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -270,6 +306,7 @@ export function TerminalView({
           shellId,
           ssh: latest.current.ssh,
           docker: latest.current.docker,
+          serial: latest.current.serial,
           onInfo: (info) => latest.current.onInfo?.(info),
           onState: (state) => latest.current.onState?.(state),
           cols: term.cols,
@@ -279,11 +316,12 @@ export function TerminalView({
             term.write(bytes);
           },
           onExit: (code) => {
-            const what = latest.current.docker?.mode === "logs"
-              ? "logs encerrados"
-              : latest.current.ssh
-                ? "conexão encerrada"
-                : "processo encerrado";
+            const what =
+              latest.current.docker?.mode === "logs"
+                ? "logs encerrados"
+                : latest.current.ssh
+                  ? "conexão encerrada"
+                  : "processo encerrado";
             term.write(`\r\n\x1b[90m[${what}${code === null ? "" : ` com código ${code}`}]\x1b[0m\r\n`);
             latest.current.onSession(null);
             latest.current.onExit(code);
@@ -494,7 +532,8 @@ function readInput(term: Terminal): { before: string; after: string; predicted: 
         continue;
       }
       // Previsão do shell (PSReadLine, zsh-autosuggestions): texto apagado ou cinza.
-      if (c.isDim() || (c.isFgPalette() && c.getFgColor() === 8)) return { before, after: after.trimEnd(), predicted: true };
+      if (c.isDim() || (c.isFgPalette() && c.getFgColor() === 8))
+        return { before, after: after.trimEnd(), predicted: true };
       after += ch;
     }
   }

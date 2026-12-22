@@ -35,6 +35,7 @@ interface Props {
   onEdit: (host: Host) => void;
   onNewHost: () => void;
   onOpenShell: (shellId: string) => void;
+  onSerial: () => void;
 }
 
 export function ConnectionsSidebar({
@@ -46,6 +47,7 @@ export function ConnectionsSidebar({
   onEdit,
   onNewHost,
   onOpenShell,
+  onSerial,
 }: Props) {
   const [filter, setFilter] = useState("");
   // Grupos abertos; um grupo que nunca foi mexido começa aberto.
@@ -166,6 +168,14 @@ export function ConnectionsSidebar({
                   <span className="sidebar__name">{s.name}</span>
                 </button>
               ))}
+            {isOpen(LOCAL_GROUP) && !q && (
+              <button className="sidebar__host" title="Abrir uma porta serial (COM, USB)" onClick={onSerial}>
+                <span className="sidebar__icon">
+                  <ShellIcon icon="serial" />
+                </span>
+                <span className="sidebar__name">Porta serial…</span>
+              </button>
+            )}
           </div>
         )}
       </div>

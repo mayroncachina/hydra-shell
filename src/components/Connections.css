@@ -25,7 +25,9 @@ kbd {
   background: var(--bg-panel);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 0 40px rgb(var(--accent-rgb) / 0.12), 0 24px 60px rgb(0 0 0 / 0.7);
+  box-shadow:
+    0 0 40px rgb(var(--accent-rgb) / 0.12),
+    0 24px 60px rgb(0 0 0 / 0.7);
 }
 
 .quick__head {
@@ -292,4 +294,52 @@ kbd {
 .icon-picker__auto {
   font-family: var(--font-mono);
   font-size: 11px;
+}
+
+/* ── Conexão serial ─────────────────────────────────────────────────────── */
+
+.serial-dialog {
+  width: 560px;
+}
+
+.field select {
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-base);
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 13px;
+}
+
+.field select:focus {
+  outline: 0;
+  border-color: var(--brand-red-dark);
+}
+
+.serial-dialog__port {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+
+.serial-dialog__refresh {
+  height: 36px;
+}
+
+.serial-dialog__format {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.shell-icon--serial path,
+.shell-icon--serial rect {
+  fill: none;
+  stroke: var(--brand-red-light);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.shell-icon--serial circle {
+  fill: var(--brand-red-light);
 }

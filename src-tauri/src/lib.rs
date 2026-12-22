@@ -11,6 +11,7 @@ mod recording;
 mod requests;
 mod search;
 mod semantic;
+mod serial;
 mod sftp;
 mod shells;
 mod ssh;
@@ -91,6 +92,8 @@ pub fn run() {
             recording::recording_read,
             recording::recording_delete,
             recording::recording_export,
+            serial::serial_ports,
+            serial::open_serial_session,
             plugins::plugins_list,
             plugins::plugins_set,
             plugins::plugins_open_folder,

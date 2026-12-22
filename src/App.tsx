@@ -23,6 +23,7 @@ import {
   type Host,
   type Settings,
   type ShellProfile,
+  type SerialOptions,
   type SshTarget,
   type TerminalSession,
   targetLabel,
@@ -61,6 +62,7 @@ import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSide
 import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
 import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
+import { SerialDialog } from "./components/SerialDialog";
 import { RecordingsPage, useRecordings, type RecordPlace } from "./components/RecordingsPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
@@ -128,6 +130,7 @@ export default function App() {
   hostsRef.current = hosts;
   const [hostErrors, setHostErrors] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
+  const [serialOpen, setSerialOpen] = useState(false);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
@@ -377,12 +380,32 @@ export default function App() {
     [place],
   );
 
+  /** Aba ligada a uma porta serial. */
+  const openSerial = useCallback(
+    (options: SerialOptions) => {
+      place(
+        {
+          key: newPaneKey(),
+          shellId: "",
+          title: `${options.port} · ${options.baud}`,
+          icon: "serial",
+          fixedIcon: true,
+          exited: false,
+          serial: options,
+        },
+        "tab",
+      );
+    },
+    [place],
+  );
+
   /** Divide o painel com foco abrindo outra sessão igual (o mesmo perfil ou o mesmo servidor). */
   const splitFocused = useCallback(
     (dir: Dir) => {
       const source = tabs.find((t) => t.key === activeKey);
-      if (!source || source.docker) {
-        newTab(source?.docker ? undefined : source?.shellId, source ? dir : "tab");
+      // Container e porta serial não se abrem duas vezes: o painel novo ganha um shell local.
+      if (!source || source.docker || source.serial) {
+        newTab(source?.docker || source?.serial ? undefined : source?.shellId, source ? dir : "tab");
         return;
       }
       if (source.ssh) {
@@ -633,6 +656,7 @@ export default function App() {
   };
   const dialogOpen =
     quickOpen ||
+    serialOpen ||
     editingHost !== null ||
     containersOpen ||
     filesOpen ||
@@ -969,6 +993,13 @@ export default function App() {
         run: () => setEditingHost(emptyHost()),
       },
       {
+        id: "serial.nova",
+        group: "Conexões",
+        label: "Conexão serial (COM, USB)",
+        icon: "serial",
+        run: () => setSerialOpen(true),
+      },
+      {
         id: "app.historico",
         group: "Histórico",
         label: "Histórico de comandos",
@@ -1131,6 +1162,7 @@ export default function App() {
         onEditHost={setEditingHost}
         onQuickConnect={() => setQuickOpen(true)}
         onNewHost={() => setEditingHost(emptyHost())}
+        onSerial={() => setSerialOpen(true)}
         containersHint={label(shortcuts, "docker.painel")}
         onContainers={() => openArea("containers")}
       />
@@ -1157,6 +1189,7 @@ export default function App() {
             onEdit={setEditingHost}
             onNewHost={() => setEditingHost(emptyHost())}
             onOpenShell={(id) => newTab(id)}
+            onSerial={() => setSerialOpen(true)}
           />
         )}
         <div className="app__content">
@@ -1237,6 +1270,7 @@ export default function App() {
                                 shellId={tab.shellId}
                                 ssh={tab.ssh}
                                 docker={tab.docker}
+                                serial={tab.serial}
                                 active={g.key === activeGroup && focused && !pendingClose && !dialogOpen}
                                 appearance={appearance}
                                 onInput={
@@ -1256,7 +1290,7 @@ export default function App() {
                                     : undefined
                                 }
                                 suggest={
-                                  tab.docker && tab.docker.mode !== "shell"
+                                  (tab.docker && tab.docker.mode !== "shell") || tab.serial
                                     ? undefined
                                     : (typed) => suggestFor(tab, typed)
                                 }
@@ -1482,6 +1516,15 @@ export default function App() {
           onClose={() => setPalette(null)}
         />
       )}
+      {serialOpen && (
+        <SerialDialog
+          onClose={() => setSerialOpen(false)}
+          onOpen={(options) => {
+            setSerialOpen(false);
+            openSerial(options);
+          }}
+        />
+      )}
       {quickOpen && (
         <QuickConnect
           hosts={hosts}
@@ -1602,8 +1645,8 @@ function serializeWorkspace(groups: Group[], tabs: Tab[], activeGroup: string | 
     let root: LayoutNode | null = g.root;
     for (const key of leaves(g.root)) {
       const t = tabs.find((x) => x.key === key);
-      // Containers e sessões que caíram não voltam.
-      if (!t || t.docker || t.exited) {
+      // Containers, portas seriais e sessões que caíram não voltam.
+      if (!t || t.docker || t.serial || t.exited) {
         root = root && remove(root, key);
         continue;
       }

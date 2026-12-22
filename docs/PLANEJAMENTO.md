@@ -377,7 +377,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] SFTP com arrastar e soltar — feito em 21/12/2026: tela Arquivos no trilho como no mockup (este computador × servidor da aba, setas, arrastar entre os lados, soltar arquivos do Windows no lado do servidor, nova pasta, renomear, apagar com confirmação, transferências com velocidade, tempo e cancelar). Testado no container de teste enviando e baixando uma pasta com checagem de md5. Ainda não tem: pausar, "Tentar com sudo", sincronizar pastas, abrir no editor
 - [x] Túneis (local, remoto, dinâmico/SOCKS) com painel de status: tela Túneis com desenho, tráfego, conexões abertas, "porta em uso" com sugestão de outra porta, abrir sempre que conectar e aceitar da rede local; voltam a valer quando a conexão reconecta
 - [x] Gravação de sessões (formato asciinema): tela Gravações com lista por dia, player com linha do tempo, velocidade, marcas nos comandos e pausas longas puladas, exportar .cast e copiar texto; regras em `[gravacao]` (grupos que gravam sozinhos ao conectar e dias que as gravações ficam). Só a saída é gravada, o que se digita não entra
-- [ ] Conexão serial
+- [x] Conexão serial
 - [ ] IA: explicar erro, sugerir comando
 - [ ] Sincronização entre dispositivos (criptografada ponta a ponta)
 

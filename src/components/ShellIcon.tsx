@@ -67,6 +67,21 @@ export function ShellIcon({ icon }: { icon: string }) {
       </svg>
     );
   }
+  if (icon === "serial") {
+    // Porta serial: conector DB9.
+    return (
+      <svg className="shell-icon shell-icon--serial" viewBox="0 0 16 16" aria-hidden>
+        <path d="M1.5 4.5h13l-1.6 7h-9.8z" />
+        <circle cx="4.6" cy="6.8" r="0.7" />
+        <circle cx="6.8" cy="6.8" r="0.7" />
+        <circle cx="9.2" cy="6.8" r="0.7" />
+        <circle cx="11.4" cy="6.8" r="0.7" />
+        <circle cx="5.8" cy="9.2" r="0.7" />
+        <circle cx="8" cy="9.2" r="0.7" />
+        <circle cx="10.2" cy="9.2" r="0.7" />
+      </svg>
+    );
+  }
   if (icon === "ssh") {
     // Servidor remoto com sistema ainda não detectado.
     return (

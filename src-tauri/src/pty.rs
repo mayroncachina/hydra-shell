@@ -30,6 +30,7 @@ pub(crate) struct Local {
 pub(crate) enum Session {
     Local(Local),
     Ssh(ssh::SshHandle),
+    Serial(crate::serial::SerialHandle),
 }
 
 /// Sessões abertas (locais e SSH), pelo id que a interface escolheu.
@@ -39,7 +40,7 @@ pub struct Sessions {
 }
 
 /// O id vira parte do nome do evento, então só aceita letras, números e `-`.
-fn valid_id(id: &str) -> bool {
+pub(crate) fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
 }
 
@@ -311,6 +312,7 @@ pub fn write_session(
             .tx
             .send(ssh::Cmd::Input(data.into_bytes()))
             .map_err(|_| "Sessão encerrada".into()),
+        Session::Serial(port) => port.write(data.as_bytes()),
     }
 }
 
@@ -332,6 +334,8 @@ pub fn resize_session(
             .tx
             .send(ssh::Cmd::Resize(cols.max(1), rows.max(1)))
             .map_err(|_| "Sessão encerrada".into()),
+        // A porta serial não tem tamanho de tela.
+        Session::Serial(_) => Ok(()),
     }
 }
 
@@ -343,6 +347,7 @@ pub fn session_busy(sessions: State<'_, Sessions>, id: String) -> Vec<String> {
     let pid = match sessions.map.lock().unwrap().get(&id) {
         Some(Session::Local(local)) => local.pid,
         Some(Session::Ssh(remote)) => return vec![format!("ssh {}", remote.label)],
+        Some(Session::Serial(port)) => return vec![format!("porta serial {}", port.label)],
         None => None,
     };
     pid.map(running_children).unwrap_or_default()
@@ -390,6 +395,7 @@ pub fn close_session(app: AppHandle, sessions: State<'_, Sessions>, id: String) 
                 crate::sftp::forget(&app.state::<crate::sftp::SftpState>(), &id).await;
             });
         }
+        Some(Session::Serial(port)) => port.close(),
         None => {}
     }
 }

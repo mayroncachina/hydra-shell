@@ -76,3 +76,5 @@ export {
   recordingStop,
 } from "./recordings";
 export type { Cast, CastEvent, RecordingInfo } from "./recordings";
+export { SERIAL_BAUDS, serialPorts } from "./serial";
+export type { SerialOptions, SerialPortInfo } from "./serial";

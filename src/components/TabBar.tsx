@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { ConnectionState, DockerSession, Host, ShellProfile, SshTarget } from "../core";
+import type { ConnectionState, DockerSession, Host, SerialOptions, ShellProfile, SshTarget } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./TabBar.css";
 
@@ -20,6 +20,8 @@ export interface Tab {
   fixedIcon?: boolean;
   /** Shell ou logs de um container. */
   docker?: DockerSession;
+  /** Porta serial desta aba. */
+  serial?: SerialOptions;
   /** SSH: o servidor tem docker (descoberto ao conectar). */
   hasDocker?: boolean;
   /** Fora do broadcast da aba. */
@@ -48,6 +50,7 @@ interface Props {
   onEditHost: (host: Host) => void;
   onQuickConnect: () => void;
   onNewHost: () => void;
+  onSerial: () => void;
   onContainers: () => void;
 }
 
@@ -74,6 +77,7 @@ export function TabBar({
   onEditHost,
   onQuickConnect,
   onNewHost,
+  onSerial,
   onContainers,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -157,7 +161,10 @@ export function TabBar({
           </span>
           <span className="tab__title">{tab.title}</span>
           {(tab.panes ?? 1) > 1 && (
-            <span className={`tab__panes${tab.broadcast ? " tab__panes--broadcast" : ""}`} title={tab.broadcast ? "Broadcast ligado" : `${tab.panes} painéis`}>
+            <span
+              className={`tab__panes${tab.broadcast ? " tab__panes--broadcast" : ""}`}
+              title={tab.broadcast ? "Broadcast ligado" : `${tab.panes} painéis`}
+            >
               {tab.panes}
             </span>
           )}
@@ -175,7 +182,12 @@ export function TabBar({
         </div>
       ))}
       <div className="tabbar__new" ref={menuRef}>
-        <button className="tabbar__plus" aria-label="Nova aba" title={newTabHint ? `Nova aba (${newTabHint})` : "Nova aba"} onClick={() => onNew()}>
+        <button
+          className="tabbar__plus"
+          aria-label="Nova aba"
+          title={newTabHint ? `Nova aba (${newTabHint})` : "Nova aba"}
+          onClick={() => onNew()}
+        >
           +
         </button>
         <button
@@ -254,6 +266,17 @@ export function TabBar({
             >
               Nova conexão…
               {newHostHint && <span className="tabbar__menu-kbd">{newHostHint}</span>}
+            </button>
+            <button
+              role="menuitem"
+              className="tabbar__menu-item"
+              onClick={() => {
+                setMenuOpen(false);
+                onSerial();
+              }}
+            >
+              <ShellIcon icon="serial" />
+              Porta serial…
             </button>
             <div className="tabbar__menu-sep" />
             <button
