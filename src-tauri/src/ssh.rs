@@ -1725,6 +1725,58 @@ mod live {
         run.wait_for("MUDOU").await;
         assert_eq!(run.task.await.unwrap(), FAILED);
     }
+    /// Requisição HTTP pela conexão SSH: um "servidor" de uma linha com nc dentro do container.
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_http_via() {
+        let mut run = Run::start(target(2222, Some(test_key())), temp_known_hosts("http-via"));
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        run.send("nc -lk -p 8088 -e sh -c 'read l; printf \"HTTP/1.1 200 OK\\r\\nContent-Length: 6\\r\\nConnection: close\\r\\n\\r\\ninterno\"' &\r");
+
+        tokio::time::sleep(Duration::from_millis(800)).await;
+        let pending = StdMutex::new(HashMap::new());
+        let cfg = crate::config::HttpConfig::default();
+        for url in ["http://127.0.0.1:8088/saude", "http://localhost:8088/saude"] {
+            let request: crate::requests::HttpRequest =
+                serde_json::from_value(serde_json::json!({"method": "get", "url": url})).unwrap();
+            let r = crate::requests::perform(
+                &pending,
+                "v".into(),
+                request,
+                None,
+                &cfg,
+                None,
+                Some(run.tx.clone()),
+            )
+            .await
+            .unwrap_or_else(|e| panic!("{url}: {e}"));
+            assert_eq!(r.status, 200, "{url}");
+            assert_eq!(r.body, "intern", "{url}");
+        }
+        let request: crate::requests::HttpRequest = serde_json::from_value(
+            serde_json::json!({"method": "get", "url": "http://127.0.0.1:1/"}),
+        )
+        .unwrap();
+        let err = crate::requests::perform(
+            &pending,
+            "v".into(),
+            request,
+            None,
+            &cfg,
+            None,
+            Some(run.tx.clone()),
+        )
+        .await
+        .unwrap_err();
+        assert!(
+            err.contains("O servidor SSH não chegou em 127.0.0.1:1"),
+            "{err}"
+        );
+        run.send("kill %1; exit\r");
+    }
+
     #[tokio::test]
     #[ignore]
     async fn ssh_live_tunnels() {

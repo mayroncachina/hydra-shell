@@ -77,10 +77,21 @@ interface Props {
   /** Escreve o comando no painel com foco. `windows`: o terminal é PowerShell/cmd local. */
   onRunInTerminal: ((command: string) => void) | null;
   terminalIsWindows: boolean;
+  /** Abas SSH conectadas: a requisição pode sair pelo servidor de lá (APIs internas). */
+  routes?: RequestRoute[];
   /** Ação pedida pela paleta de comandos; `n` muda a cada pedido. */
   command?: RequestsCommand | null;
   onCommandDone?: () => void;
   onClose: () => void;
+}
+
+/** Uma conexão SSH aberta por onde a requisição pode sair. */
+export interface RequestRoute {
+  /** Conexão salva (estável entre reconexões); vazio numa conexão rápida. */
+  hostId?: string;
+  label: string;
+  /** Sessão de agora, que o núcleo usa para abrir o canal. */
+  sessionId: string;
 }
 
 /** O que a paleta pode pedir às Requisições. */
@@ -94,8 +105,20 @@ export interface RequestsCommand {
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 const ENV_KEY = "hydra.requisicoes.ambiente";
+/** Rota escolhida por ambiente: "" (direto) ou a conexão (id salvo, ou o nome). */
+const ROUTE_KEY = "hydra.requisicoes.rota";
 
-export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, command, onCommandDone, onClose }: Props) {
+const routeId = (r: RequestRoute) => r.hostId || r.label;
+
+function loadRoutes(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(ROUTE_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, routes = [], command, onCommandDone, onClose }: Props) {
   const [cols, setCols] = useState<Col[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [envs, setEnvs] = useState<Environment[]>([]);
@@ -105,6 +128,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, co
   const [reqTab, setReqTab] = useState<ReqTab>("body");
   const [resTab, setResTab] = useState<ResTab>("corpo");
   const [results, setResults] = useState<Record<string, Result>>({});
+  const [routeByEnv, setRouteByEnv] = useState<Record<string, string>>(loadRoutes);
+  const currentRoute = routeByEnv[envName ?? ""] ?? "";
   const [importing, setImporting] = useState<boolean | { text: string; fileName: string }>(false);
   /** Arquivos .http achados nas pastas do usuário (para a tela sem coleção). */
   const [httpFiles, setHttpFiles] = useState<FoundFile[] | null>(null);
@@ -332,6 +357,15 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, co
       return;
     }
     const sendScope = useEnv === env ? scope : scopeFor(envs, useEnv?.name ?? null);
+    const wanted = routeByEnv[useEnv?.name ?? ""] ?? "";
+    const via = wanted ? routes.find((r) => routeId(r) === wanted) : undefined;
+    if (wanted && !via) {
+      setResults((r) => ({
+        ...r,
+        [req.id]: { error: `A rota escolhida (${wanted}) não está conectada. Abra a conexão SSH ou mude a rota para "direto".` },
+      }));
+      return;
+    }
     const shownUrl = fill(req.url, sendScope).trim();
     const failure = (e: HttpError): Failure => {
       const host = hostOf(shownUrl);
@@ -392,6 +426,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, co
         requestId: req.id,
         key: keyOf(req),
         timeoutS,
+        via: via?.sessionId,
       });
       setResults((r) => ({ ...r, [req.id]: { response, sentId: sendId } }));
       if (response.captured?.length) {
@@ -770,6 +805,31 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, co
                   {missing.length > 0 && <span className="req__warn">sem valor: {missing.join(", ")}</span>}
                   {env?.readOnly && !SAFE.has(item.method) && <span className="req__warn">ambiente só leitura</span>}
                   {env?.protected && !SAFE.has(item.method) && <span className="req__warn">produção: pede confirmação</span>}
+                  {(routes.length > 0 || currentRoute) && (
+                    <label className="req__route">
+                      rota
+                      <select
+                        value={currentRoute}
+                        onChange={(e) => {
+                          const next = { ...routeByEnv, [envName ?? ""]: e.target.value };
+                          if (!e.target.value) delete next[envName ?? ""];
+                          setRouteByEnv(next);
+                          localStorage.setItem(ROUTE_KEY, JSON.stringify(next));
+                        }}
+                        aria-label="Por onde a requisição sai"
+                      >
+                        <option value="">direto</option>
+                        {routes.map((r) => (
+                          <option key={r.sessionId} value={routeId(r)}>
+                            pelo SSH: {r.label}
+                          </option>
+                        ))}
+                        {currentRoute && !routes.some((r) => routeId(r) === currentRoute) && (
+                          <option value={currentRoute}>pelo SSH: {currentRoute} (desconectada)</option>
+                        )}
+                      </select>
+                    </label>
+                  )}
                 </div>
                 <div className="req__tabs" role="tablist">
                   {(

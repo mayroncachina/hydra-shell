@@ -731,7 +731,18 @@ fn explain(err: &reqwest::Error) -> String {
     } else if err.is_builder() {
         format!("Requisição inválida: {err}")
     } else {
-        format!("Falha ao enviar: {err}")
+        // A causa de verdade costuma estar no fim da corrente de erros.
+        let mut cause = String::new();
+        let mut source = std::error::Error::source(err);
+        while let Some(s) = source {
+            cause = s.to_string();
+            source = s.source();
+        }
+        if cause.is_empty() {
+            format!("Falha ao enviar: {err}")
+        } else {
+            format!("Falha ao enviar: {cause}")
+        }
     }
 }
 
@@ -801,6 +812,8 @@ pub struct SendInfo {
     pub key: String,
     /// Tempo limite só para este envio ("Esperar até 2 min").
     pub timeout_s: Option<u32>,
+    /// Enviar pela conexão SSH desta aba (id da sessão), em vez de direto.
+    pub via: Option<String>,
 }
 
 /// Envia a requisição. `id` serve para cancelar com [`http_cancel`].
@@ -820,7 +833,15 @@ pub async fn http_send(
         request_id,
         key,
         timeout_s,
+        via,
     } = info.unwrap_or_default();
+    let via = match via.filter(|v| !v.is_empty()) {
+        Some(session) => Some(
+            crate::docker::ssh_sender(&app.state::<crate::pty::Sessions>(), &session)
+                .map_err(|e| HttpError::from_message(e, 0))?,
+        ),
+        None => None,
+    };
     let (method, url) = (
         request.method.trim().to_uppercase(),
         request.url.trim().to_string(),
@@ -848,7 +869,16 @@ pub async fn http_send(
     let on: OnProgress = std::sync::Arc::new(move |p| {
         let _ = app.emit(&event, p);
     });
-    let result = perform(&state.0, id.clone(), request, environment, &cfg, Some(on)).await;
+    let result = perform(
+        &state.0,
+        id.clone(),
+        request,
+        environment,
+        &cfg,
+        Some(on),
+        via,
+    )
+    .await;
     let mut entry = crate::http_history::HistoryEntry {
         id: id.clone(),
         at: std::time::SystemTime::now()
@@ -955,12 +985,56 @@ pub fn http_clear_cookies(environment: Option<String>) {
 }
 
 /// Cliente HTTP conforme a seção `[http]` do config.toml.
+/// Ponte local pela conexão SSH de uma aba: um SOCKS5 em 127.0.0.1 em que cada conexão vira
+/// um canal `direct-tcpip`. O nome vai inteiro para o servidor (TLS e Host continuam certos,
+/// e redirecionamentos para outros hosts também passam por lá). Some quando sai de cena.
+struct SshBridge {
+    addr: std::net::SocketAddr,
+    task: tauri::async_runtime::JoinHandle<()>,
+    /// Por que o servidor SSH recusou o canal (a última vez), para explicar o erro.
+    failure: std::sync::Arc<Mutex<Option<String>>>,
+}
+
+impl Drop for SshBridge {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn ssh_bridge(
+    tx: tokio::sync::mpsc::UnboundedSender<crate::ssh::Cmd>,
+) -> Result<SshBridge, String> {
+    let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .map_err(|e| format!("Não deu para abrir a ponte local: {e}"))?;
+    let addr = listener.local_addr().map_err(|e| e.to_string())?;
+    let failure = std::sync::Arc::new(Mutex::new(None));
+    let seen = failure.clone();
+    let traffic = std::sync::Arc::new(crate::ssh::Traffic::default());
+    let task = tauri::async_runtime::spawn(async move {
+        while let Ok((tcp, _)) = listener.accept().await {
+            let (tx, seen, traffic) = (tx.clone(), seen.clone(), traffic.clone());
+            tokio::spawn(async move {
+                if let Ok(Some(why)) = crate::tunnel::socks(tcp, &tx, traffic).await {
+                    *seen.lock().unwrap() = Some(why);
+                }
+            });
+        }
+    });
+    Ok(SshBridge {
+        addr,
+        task,
+        failure,
+    })
+}
+
 fn client_for(
     cfg: &crate::config::HttpConfig,
     url: &reqwest::Url,
     environment: Option<&str>,
     connect_total: std::sync::Arc<Mutex<Duration>>,
     on: Option<OnProgress>,
+    bridge: Option<std::net::SocketAddr>,
 ) -> Result<(reqwest::Client, bool), String> {
     let insecure = url.scheme() == "https"
         && (!cfg.verify_tls
@@ -1005,17 +1079,32 @@ fn client_for(
         }
         _ => builder,
     };
+    // Pela conexão SSH: tudo vai pela ponte SOCKS (o nome é resolvido do outro lado).
+    if let Some(addr) = bridge {
+        builder = builder
+            .no_proxy()
+            .proxy(reqwest::Proxy::all(format!("socks5h://{addr}")).map_err(|e| e.to_string())?);
+    }
     let client = builder.build().map_err(|e| e.to_string())?;
     Ok((client, insecure))
 }
 
-async fn perform(
+/// O host é um IP (`10.0.0.5`, `[::1]`), não um nome.
+fn is_ip_host(host: &str) -> bool {
+    host.trim_start_matches('[')
+        .trim_end_matches(']')
+        .parse::<std::net::IpAddr>()
+        .is_ok()
+}
+
+pub(crate) async fn perform(
     pending: &Mutex<HashMap<String, tokio::sync::oneshot::Sender<()>>>,
     id: String,
     request: HttpRequest,
     environment: Option<String>,
     cfg: &crate::config::HttpConfig,
     on: Option<OnProgress>,
+    via: Option<tokio::sync::mpsc::UnboundedSender<crate::ssh::Cmd>>,
 ) -> Result<HttpResponse, String> {
     let max_body = cfg.max_body_mb.clamp(1, MAX_BODY_MB) as usize * 1024 * 1024;
     crypto();
@@ -1135,6 +1224,13 @@ async fn perform(
     if let Some((k, v)) = query_key {
         parsed.query_pairs_mut().append_pair(&k, &v);
     }
+    let host = parsed.host_str().unwrap_or("").to_string();
+    let port = parsed.port_or_known_default().unwrap_or(80);
+    // Pela conexão SSH de uma aba: o servidor de lá abre a conexão até host:porta.
+    let bridge = match via {
+        Some(tx) => Some(ssh_bridge(tx).await?),
+        None => None,
+    };
     let connect_total = std::sync::Arc::new(Mutex::new(Duration::ZERO));
     let (client, insecure) = client_for(
         cfg,
@@ -1142,6 +1238,7 @@ async fn perform(
         env_name.as_deref(),
         connect_total.clone(),
         on.clone(),
+        bridge.as_ref().map(|b| b.addr),
     )?;
     let mut builder = client.request(method, parsed.clone());
     let has_content_type = !is_multipart
@@ -1169,8 +1266,6 @@ async fn perform(
     let (cancel_tx, cancel_rx) = tokio::sync::oneshot::channel();
     pending.lock().unwrap().insert(id.clone(), cancel_tx);
     let start = Instant::now();
-    let host = parsed.host_str().unwrap_or("").to_string();
-    let port = parsed.port_or_known_default().unwrap_or(80);
     step(
         &on,
         "inicio",
@@ -1179,10 +1274,7 @@ async fn perform(
     );
     let work = async {
         // O nome é resolvido antes, só para medir: o reqwest resolve de novo, já do cache.
-        let dns_ms = if host.parse::<std::net::IpAddr>().is_err()
-            && !host.starts_with('[')
-            && !host.is_empty()
-        {
+        let dns_ms = if bridge.is_none() && !is_ip_host(&host) && !host.is_empty() {
             let t = Instant::now();
             let found = tokio::net::lookup_host((host.as_str(), port)).await.is_ok();
             let ms = t.elapsed().as_millis() as u64;
@@ -1193,7 +1285,16 @@ async fn perform(
         } else {
             None
         };
-        let response = builder.send().await.map_err(|e| explain(&e))?;
+        let response = builder.send().await.map_err(|e| {
+            // O canal pelo SSH foi recusado: o motivo é mais útil que "conexão fechada".
+            match bridge
+                .as_ref()
+                .and_then(|b| b.failure.lock().unwrap().take())
+            {
+                Some(why) => format!("O servidor SSH não chegou em {host}:{port}: {why}"),
+                None => explain(&e),
+            }
+        })?;
         let headers_at = start.elapsed();
         step(&on, "resposta", headers_at.as_millis() as u64, 0);
         let version = format!("{:?}", response.version());
@@ -1510,25 +1611,46 @@ mod tests {
         let t = std::sync::Arc::new(Mutex::new(Duration::ZERO));
         let https = |u: &str| reqwest::Url::parse(u).unwrap();
         assert!(
-            client_for(&cfg, &https("https://localhost/"), None, t.clone(), None)
-                .unwrap()
-                .1
+            client_for(
+                &cfg,
+                &https("https://localhost/"),
+                None,
+                t.clone(),
+                None,
+                None
+            )
+            .unwrap()
+            .1
         );
         assert!(
-            !client_for(&cfg, &https("https://exemplo.com/"), None, t.clone(), None)
-                .unwrap()
-                .1
+            !client_for(
+                &cfg,
+                &https("https://exemplo.com/"),
+                None,
+                t.clone(),
+                None,
+                None
+            )
+            .unwrap()
+            .1
         );
         assert!(
-            !client_for(&cfg, &https("http://localhost/"), None, t.clone(), None)
-                .unwrap()
-                .1
+            !client_for(
+                &cfg,
+                &https("http://localhost/"),
+                None,
+                t.clone(),
+                None,
+                None
+            )
+            .unwrap()
+            .1
         );
         let manual = crate::config::HttpConfig {
             proxy: "manual".into(),
             ..Default::default()
         };
-        assert!(client_for(&manual, &https("https://exemplo.com/"), None, t, None).is_err());
+        assert!(client_for(&manual, &https("https://exemplo.com/"), None, t, None, None).is_err());
     }
 
     #[test]
@@ -1590,6 +1712,7 @@ mod tests {
                 None,
                 &crate::config::HttpConfig::default(),
                 None,
+                None,
             ))
             .unwrap();
         assert_eq!(r.status, 200);
@@ -1615,6 +1738,7 @@ mod tests {
                 None,
                 &crate::config::HttpConfig::default(),
                 None,
+                None,
             ))
             .unwrap_err();
         assert!(err.contains("nada_aqui"), "{err}");
@@ -1629,6 +1753,7 @@ mod tests {
                 refused,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
                 None,
             ))
             .unwrap_err();
@@ -1660,6 +1785,7 @@ mod tests {
                 request,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
                 None,
             ))
             .unwrap();

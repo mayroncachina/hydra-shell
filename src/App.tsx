@@ -1657,6 +1657,7 @@ export default function App() {
               {requestsOpen && (
                 <RequestsPanel
                   command={reqCommand}
+                  routes={sshPlaces.map((p) => ({ hostId: p.hostId, label: p.label, sessionId: p.sessionId }))}
                   onCommandDone={() => setReqCommand(null)}
                   shortcut={label(shortcuts, "req.painel")}
                   terminalIsWindows={isWindowsTerminal}

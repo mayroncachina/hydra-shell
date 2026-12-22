@@ -141,6 +141,8 @@ export interface SendInfo {
   key: string;
   /** Tempo limite só para este envio. */
   timeoutS?: number;
+  /** Sessão SSH (de uma aba aberta) por onde a requisição sai. */
+  via?: string;
 }
 
 export function sendHttp(

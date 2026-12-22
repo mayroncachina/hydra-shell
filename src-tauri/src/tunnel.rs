@@ -71,7 +71,7 @@ fn valid_host(host: &str) -> bool {
 }
 
 /// Abre o canal até `host:port` pela conexão da aba.
-async fn open_channel(
+pub(crate) async fn open_channel(
     tx: &UnboundedSender<Cmd>,
     host: String,
     port: u16,
@@ -277,21 +277,23 @@ pub fn forget(state: &TunnelState, sessions: &Sessions, session_id: &str) {
 }
 
 /// SOCKS5 sem senha, só CONNECT (o que navegadores e `curl --socks5-hostname` usam).
-async fn socks(
+/// Atende um cliente SOCKS5 (só CONNECT) abrindo o canal pela conexão SSH.
+/// Devolve o motivo quando o servidor SSH recusou o canal.
+pub(crate) async fn socks(
     mut tcp: TcpStream,
     tx: &UnboundedSender<Cmd>,
     traffic: Arc<Traffic>,
-) -> std::io::Result<()> {
+) -> std::io::Result<Option<String>> {
     let mut head = [0u8; 2];
     tcp.read_exact(&mut head).await?;
     if head[0] != 5 {
-        return Ok(());
+        return Ok(None);
     }
     let mut methods = vec![0u8; head[1] as usize];
     tcp.read_exact(&mut methods).await?;
     if !methods.contains(&0) {
         tcp.write_all(&[5, 0xff]).await?;
-        return Ok(());
+        return Ok(None);
     }
     tcp.write_all(&[5, 0]).await?;
     let mut req = [0u8; 4];
@@ -316,7 +318,7 @@ async fn socks(
         }
         _ => {
             tcp.write_all(&[5, 8, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
-            return Ok(());
+            return Ok(None);
         }
     };
     let mut port = [0u8; 2];
@@ -325,18 +327,19 @@ async fn socks(
     if req[1] != 1 {
         // Só CONNECT.
         tcp.write_all(&[5, 7, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
-        return Ok(());
+        return Ok(None);
     }
     match open_channel(tx, host, port).await {
         Ok(channel) => {
             tcp.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
             ssh::pump(channel, tcp, traffic).await;
+            Ok(None)
         }
-        Err(_) => {
+        Err(e) => {
             tcp.write_all(&[5, 5, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
+            Ok(Some(e))
         }
     }
-    Ok(())
 }
 
 #[cfg(test)]

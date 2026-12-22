@@ -81,6 +81,7 @@
 }
 
 .req__env option,
+.req__route option,
 .req__method option,
 .req-auth__field option {
   background: var(--bg-panel);
@@ -1208,4 +1209,21 @@ input[type="checkbox"] {
 .req__icon-btn:hover {
   background: rgb(255 255 255 / 0.06);
   color: var(--text-primary);
+}
+
+.req__route {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-muted);
+}
+
+.req__route select {
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
 }
