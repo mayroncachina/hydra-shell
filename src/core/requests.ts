@@ -139,6 +139,8 @@ export interface SendInfo {
   requestId: string;
   /** Pasta e nome (`Autenticação/Entrar`): liga a requisição às regras de captura. */
   key: string;
+  /** Tempo limite só para este envio. */
+  timeoutS?: number;
 }
 
 export function sendHttp(
@@ -245,4 +247,20 @@ export interface HttpProgress {
 /** Acompanha o envio `id` (registre antes de chamar sendHttp). */
 export function onHttpProgress(id: string, cb: (p: HttpProgress) => void): Promise<UnlistenFn> {
   return listen<HttpProgress>(`http://progress/${id}`, (e) => cb(e.payload));
+}
+
+/** Erro do envio, com o tipo para a tela explicar e oferecer o próximo passo. */
+export interface HttpError {
+  kind: "tempo" | "dns" | "certificado" | "recusada" | "variavel" | "cancelado" | "outro";
+  message: string;
+  /** Variáveis sem valor ("variavel"). */
+  missing: string[];
+  /** Tempo limite usado, em segundos ("tempo"). */
+  timeoutS: number;
+}
+
+/** O que o envio rejeitou, sempre como HttpError. */
+export function asHttpError(e: unknown): HttpError {
+  if (e && typeof e === "object" && "kind" in e && "message" in e) return e as HttpError;
+  return { kind: "outro", message: String(e), missing: [], timeoutS: 0 };
 }

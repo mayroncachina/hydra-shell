@@ -713,13 +713,78 @@ fn explain(err: &reqwest::Error) -> String {
     } else if text.contains("dns") || text.contains("resolve") || text.contains("no such host") {
         "Endereço não encontrado: confira o nome do servidor.".into()
     } else if text.contains("certificate") || text.contains("invalidcertificate") {
-        "Certificado não confiável para este endereço.".into()
+        let why = if text.contains("expired") {
+            " (vencido)"
+        } else if text.contains("notvalidforname") || text.contains("not valid for") {
+            " (emitido para outro nome)"
+        } else if text.contains("unknownissuer")
+            || text.contains("self-signed")
+            || text.contains("self signed")
+        {
+            " (emitido por quem o sistema não conhece; certificado próprio?)"
+        } else {
+            ""
+        };
+        format!("Certificado não confiável para este endereço{why}.")
     } else if text.contains("refused") || text.contains("10061") {
         "Conexão recusada: nada respondendo nesse endereço e porta.".into()
     } else if err.is_builder() {
         format!("Requisição inválida: {err}")
     } else {
         format!("Falha ao enviar: {err}")
+    }
+}
+
+/// Erro do envio, com o tipo para a tela explicar e oferecer o próximo passo.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpError {
+    /// "tempo", "dns", "certificado", "recusada", "variavel", "cancelado" ou "outro".
+    pub kind: &'static str,
+    pub message: String,
+    /// Variáveis sem valor ("variavel").
+    pub missing: Vec<String>,
+    /// Tempo limite usado, em segundos ("tempo").
+    pub timeout_s: u32,
+}
+
+impl HttpError {
+    /// O tipo sai da mensagem, que é escrita aqui mesmo (em `explain` e no envio).
+    fn from_message(message: String, timeout_s: u32) -> Self {
+        let kind = if message == "Cancelado." {
+            "cancelado"
+        } else if message.starts_with("Tempo esgotado") {
+            "tempo"
+        } else if message.starts_with("Endereço não encontrado") {
+            "dns"
+        } else if message.starts_with("Certificado não confiável") {
+            "certificado"
+        } else if message.starts_with("Conexão recusada") {
+            "recusada"
+        } else if message.starts_with("Variável sem valor") {
+            "variavel"
+        } else {
+            "outro"
+        };
+        let missing = if kind == "variavel" {
+            message
+                .trim_start_matches("Variável sem valor: ")
+                .split(". ")
+                .next()
+                .unwrap_or("")
+                .split(", ")
+                .map(String::from)
+                .filter(|s| !s.is_empty())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        Self {
+            kind,
+            message,
+            missing,
+            timeout_s,
+        }
     }
 }
 
@@ -734,6 +799,8 @@ pub struct SendInfo {
     /// Pasta e nome da requisição (`Autenticação/Entrar`): o id muda a cada vez que o
     /// app abre, isto não. Liga a requisição às regras de captura.
     pub key: String,
+    /// Tempo limite só para este envio ("Esperar até 2 min").
+    pub timeout_s: Option<u32>,
 }
 
 /// Envia a requisição. `id` serve para cancelar com [`http_cancel`].
@@ -746,12 +813,13 @@ pub async fn http_send(
     request: HttpRequest,
     environment: Option<String>,
     info: Option<SendInfo>,
-) -> Result<HttpResponse, String> {
+) -> Result<HttpResponse, HttpError> {
     let SendInfo {
         label,
         collection,
         request_id,
         key,
+        timeout_s,
     } = info.unwrap_or_default();
     let (method, url) = (
         request.method.trim().to_uppercase(),
@@ -771,6 +839,10 @@ pub async fn http_send(
         .config
         .http
         .clone();
+    let mut cfg = cfg;
+    if let Some(t) = timeout_s {
+        cfg.timeout = t;
+    }
     let keep = cfg.history_per_collection as usize;
     let event = format!("http://progress/{id}");
     let on: OnProgress = std::sync::Arc::new(move |p| {
@@ -809,7 +881,10 @@ pub async fn http_send(
                 entry.error = Some(e.clone());
                 crate::http_history::record(entry, keep);
             }
-            return Err(e);
+            return Err(HttpError::from_message(
+                e,
+                cfg.timeout.clamp(1, MAX_TIMEOUT_S),
+            ));
         }
     };
     if response.status < 400 && !key.is_empty() {
@@ -1109,9 +1184,11 @@ async fn perform(
             && !host.is_empty()
         {
             let t = Instant::now();
-            let _ = tokio::net::lookup_host((host.as_str(), port)).await;
+            let found = tokio::net::lookup_host((host.as_str(), port)).await.is_ok();
             let ms = t.elapsed().as_millis() as u64;
-            step(&on, "dns", ms, 0);
+            if found {
+                step(&on, "dns", ms, 0);
+            }
             Some(ms)
         } else {
             None
@@ -1259,6 +1336,32 @@ mod tests {
         assert_eq!(base64(b"user:pass"), "dXNlcjpwYXNz");
         assert_eq!(base64(b"a"), "YQ==");
         assert_eq!(form_encode("a b&c=ç"), "a+b%26c%3D%C3%A7");
+    }
+
+    #[test]
+    fn classifies_errors() {
+        let e = HttpError::from_message(
+            "Variável sem valor: token, base. Nada foi enviado.".into(),
+            30,
+        );
+        assert_eq!(e.kind, "variavel");
+        assert_eq!(e.missing, vec!["token", "base"]);
+        assert_eq!(
+            HttpError::from_message("Cancelado.".into(), 30).kind,
+            "cancelado"
+        );
+        assert_eq!(
+            HttpError::from_message("Tempo esgotado: x".into(), 30).kind,
+            "tempo"
+        );
+        assert_eq!(
+            HttpError::from_message("Conexão recusada: x".into(), 30).kind,
+            "recusada"
+        );
+        assert_eq!(
+            HttpError::from_message("Só http:// e https://".into(), 30).kind,
+            "outro"
+        );
     }
 
     #[test]

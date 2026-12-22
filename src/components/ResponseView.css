@@ -339,3 +339,91 @@
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* ── Erro com diagnóstico ───────────────────────────────────────────────── */
+
+.res-fail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 12px 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-1, rgb(255 255 255 / 0.02));
+}
+
+.res-fail__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.res-fail__url {
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.res-fail__url b {
+  margin-right: 6px;
+}
+
+.res-fail__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.res-fail__steps li {
+  display: grid;
+  grid-template-columns: 16px 1fr auto;
+  gap: 8px;
+}
+
+.res-fail__steps li.is-ok > span:first-child {
+  color: var(--status-ok);
+}
+
+.res-fail__steps li.is-bad > span:first-child {
+  color: var(--brand-red-light);
+}
+
+.res-fail__steps code {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.res-fail__text {
+  margin: 0;
+  color: var(--text-body);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.res-fail__text code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.res-fail__muted {
+  color: var(--text-muted);
+}
+
+.res-fail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}

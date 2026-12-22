@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFile } from "../core";
 import { CapturePanel } from "./CapturePanel";
 import { RequestHistory } from "./RequestHistory";
-import { ResponseView, type ResponseResult, type ResTab } from "./ResponseView";
+import { ResponseView, type Failure, type ResponseResult, type ResTab } from "./ResponseView";
 import {
   cancelHttp,
   deleteCapture,
   deleteCollection,
+  asHttpError,
   listCaptures,
   onHttpProgress,
   GLOBALS,
@@ -23,6 +24,7 @@ import {
   type Capture,
   type Environment,
   type HistoryEntry,
+  type HttpError,
   type KeyValue,
 } from "../core/requests";
 import {
@@ -37,7 +39,19 @@ import {
   type Imported,
   type RequestItem,
 } from "../http/formats";
-import { fill, fillRequest, missingIn, queryParams, requestTexts, scopeFor, withQuery } from "../http/vars";
+import {
+  closestHost,
+  hostOf,
+  fill,
+  fillRequest,
+  hostsIn,
+  missingIn,
+  queryParams,
+  requestTexts,
+  scopeFor,
+  withQuery,
+} from "../http/vars";
+import { setConfigValue, getSettings } from "../core";
 import { EnvironmentsDialog } from "./EnvironmentsDialog";
 import "./Containers.css";
 import "./RequestsPanel.css";
@@ -267,7 +281,13 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   };
 
   /** `useEnv`: ambiente do envio (o do histórico, ao reenviar); por padrão o escolhido no topo. */
-  const send = async (req: RequestItem, confirmed = false, useEnv: Environment | null = env, collection?: string) => {
+  const send = async (
+    req: RequestItem,
+    confirmed = false,
+    useEnv: Environment | null = env,
+    collection?: string,
+    timeoutS?: number,
+  ) => {
     if (results[req.id]?.sending) return;
     if (useEnv?.readOnly && !SAFE.has(req.method)) {
       setResults((r) => ({ ...r, [req.id]: { error: `O ambiente ${useEnv.name} é só leitura: ${req.method} não é enviado.` } }));
@@ -278,11 +298,35 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       return;
     }
     const sendScope = useEnv === env ? scope : scopeFor(envs, useEnv?.name ?? null);
+    const shownUrl = fill(req.url, sendScope).trim();
+    const failure = (e: HttpError): Failure => {
+      const host = hostOf(shownUrl);
+      const candidates = [
+        ...envs.flatMap((x) =>
+          x.variables
+            .filter((v) => !v.secret && v.value)
+            .flatMap((v) =>
+              hostsIn(v.value ?? "").map((h) => ({ host: h, source: x.name === GLOBALS ? "nas globais" : `no ambiente ${x.name}` })),
+            ),
+        ),
+        ...cols.flatMap((c) => c.items.flatMap((i) => hostsIn(fill(i.url, sendScope)).map((h) => ({ host: h, source: `em ${i.name}` })))),
+      ];
+      candidates.push({ host: "localhost", source: "este computador" });
+      return {
+        ...e,
+        method: req.method,
+        url: shownUrl,
+        env: useEnv?.name ?? null,
+        suggestion: e.kind === "dns" && host ? closestHost(host, candidates) : null,
+        literalHost: !!host && req.url.toLowerCase().includes(host),
+      };
+    };
     const missing = missingIn(requestTexts(req), sendScope);
     if (missing.length) {
+      const message = `Variável sem valor: ${missing.join(", ")}. Nada foi enviado.`;
       setResults((r) => ({
         ...r,
-        [req.id]: { error: `Variável sem valor: ${missing.join(", ")}. Nada foi enviado. Crie em "Gerenciar ambientes…".` },
+        [req.id]: { error: message, failure: failure({ kind: "variavel", message, missing, timeoutS: 0 }) },
       }));
       return;
     }
@@ -295,7 +339,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
         error: undefined,
         progress: [],
         startedAt: Date.now(),
-        secure: /^https:/i.test(fill(req.url, sendScope).trim()),
+        secure: /^https:/i.test(shownUrl),
+        failure: undefined,
       },
     }));
     const stop = await onHttpProgress(sendId, (p) =>
@@ -312,6 +357,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
         collection: colName,
         requestId: req.id,
         key: keyOf(req),
+        timeoutS,
       });
       setResults((r) => ({ ...r, [req.id]: { response, sentId: sendId } }));
       if (response.captured?.length) {
@@ -320,7 +366,11 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       }
       setResTab("corpo");
     } catch (e) {
-      setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
+      const he = asHttpError(e);
+      setResults((r) => ({
+        ...r,
+        [req.id]: { error: he.message, failure: failure(he), progress: r[req.id]?.progress, secure: r[req.id]?.secure },
+      }));
     } finally {
       stop?.();
       setSentCount((n) => n + 1);
@@ -336,6 +386,27 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     }
     const req: RequestItem = { ...entry.request, id: `hist:${entry.id}`, name: entry.name, folder: "" };
     void send(req, false, useEnv, entry.collection);
+  };
+
+  /** "Aceitar só para este host": entra na lista de certificado próprio e reenvia. */
+  const trustHost = async (host: string) => {
+    try {
+      const current = (await getSettings()).config.http.insecureHosts;
+      if (!current.includes(host)) await setConfigValue("http", "hosts_sem_verificacao", [...current, host]);
+      showNotice(`Certificado próprio aceito para ${host} (Configurações › Requisições HTTP)`);
+      if (item) window.setTimeout(() => void send(item), 300);
+    } catch (e) {
+      showNotice(String(e));
+    }
+  };
+
+  /** "Corrigir e enviar": troca o host escrito no endereço e envia de novo. */
+  const fixHost = (req: RequestItem, from: string, to: string) => {
+    const at = req.url.toLowerCase().indexOf(from);
+    if (at < 0) return;
+    const url = req.url.slice(0, at) + to + req.url.slice(at + from.length);
+    update(req.id, { url });
+    void send({ ...req, url });
   };
 
   const cancel = () => {
@@ -664,6 +735,10 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
               onCopy={(t) => copy(t, "Corpo")}
               onNotice={showNotice}
               onCancel={cancel}
+              onRetry={item ? (timeoutS) => void send(item, false, env, undefined, timeoutS) : undefined}
+              onManageEnvs={() => setManaging(true)}
+              onTrustHost={(host) => void trustHost(host)}
+              onFixHost={item ? (from, to) => fixHost(item, from, to) : undefined}
               onPick={result?.sentId ? (path, value) => setCapture({ path, value }) : undefined}
               picked={capture?.path}
               rules={ruleByPath}

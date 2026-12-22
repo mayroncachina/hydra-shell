@@ -131,3 +131,43 @@ export function withQuery(url: string, params: KeyValue[]): string {
     .join("&");
   return query ? `${base}?${query}` : base;
 }
+
+/** Distância de edição (Levenshtein), para sugerir o nome certo de um host. */
+export function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0];
+    prev[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const up = prev[j];
+      prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
+      diag = up;
+    }
+  }
+  return prev[b.length];
+}
+
+/** Hosts que aparecem em textos (`https://api.x.dev/...`). */
+export function hostsIn(text: string): string[] {
+  return [...text.matchAll(/https?:\/\/([^/:?#\s{}]+)/gi)].map((m) => m[1].toLowerCase());
+}
+
+/** O host parecido (até 2 letras de diferença) entre os candidatos, se houver um. */
+export function closestHost(host: string, candidates: { host: string; source: string }[]): { host: string; source: string } | null {
+  let best: { host: string; source: string; d: number } | null = null;
+  for (const c of candidates) {
+    if (c.host === host) continue;
+    const d = editDistance(host, c.host);
+    if (d <= 2 && (!best || d < best.d)) best = { ...c, d };
+  }
+  return best && { host: best.host, source: best.source };
+}
+
+/** Host do endereço (sem porta), ou "" quando não dá para ler. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  } catch {
+    return "";
+  }
+}
