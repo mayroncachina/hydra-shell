@@ -86,6 +86,7 @@ versao = 1
 "app.atalhos"           = "Ctrl+K"          # PERSONALIZADO (padrão: "Mod+K"). Conflita com o shell, ver aviso acima.
 "app.paleta"            = "Mod+P"
 "app.historico"         = "Mod+Alt+H"       # histórico de comandos
+"app.snippets"          = "Mod+Alt+S"       # snippets (comandos guardados)
 "app.configuracoes"     = "Ctrl+,"
 "app.barra_lateral"     = "Mod+B"
 "app.tela_cheia"        = "F11"

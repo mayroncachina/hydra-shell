@@ -18,6 +18,7 @@ mod semantic;
 mod serial;
 mod sftp;
 mod shells;
+mod snippets;
 mod ssh;
 mod sync;
 mod tunnel;
@@ -81,6 +82,10 @@ pub fn run() {
             config::open_config_folder,
             workspace::load_workspace,
             workspace::save_workspace,
+            snippets::snippets_list,
+            snippets::snippets_save,
+            snippets::snippets_remove,
+            snippets::snippets_used,
             docker::docker_list,
             docker::docker_stats,
             docker::docker_action,

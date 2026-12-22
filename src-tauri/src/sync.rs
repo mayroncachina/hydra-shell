@@ -36,10 +36,11 @@ pub const SYNCED_EVENT: &str = "hydra://sincronizado";
 const MIN_PHRASE: usize = 10;
 
 /// O que pode ir: (id, arquivo na pasta de configuração).
-const ITEMS: [(&str, &str); 3] = [
+const ITEMS: [(&str, &str); 4] = [
     ("conexoes", crate::hosts::HOSTS_FILE),
     ("config", "config.toml"),
     ("atalhos", "atalhos.toml"),
+    ("snippets", crate::snippets::SNIPPETS_FILE),
 ];
 
 /// Uma sincronização por vez (a automática e o botão podem cair juntos).

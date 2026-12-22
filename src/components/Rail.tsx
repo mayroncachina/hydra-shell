@@ -5,7 +5,7 @@ import { ShellIcon } from "./ShellIcon";
 import "./Frame.css";
 
 export type Area =
-  "terminal" | "containers" | "tuneis" | "arquivos" | "requisicoes" | "busca" | "historico" | "gravacoes";
+  "terminal" | "containers" | "tuneis" | "arquivos" | "requisicoes" | "busca" | "snippets" | "historico" | "gravacoes";
 
 const svg = (children: ReactNode) => (
   <svg
@@ -40,6 +40,7 @@ export const RAIL_ICONS: Record<Area | "config", ReactNode> = {
       <path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" />
     </>,
   ),
+  snippets: svg(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />),
   historico: svg(
     <>
       <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
@@ -85,6 +86,7 @@ export function Rail({ area, sidebarOpen, hints, onArea, onConfig }: Props) {
     { area: "arquivos", label: "Arquivos (SFTP)" },
     { area: "requisicoes", label: "Requisições HTTP" },
     { area: "busca", label: "Busca inteligente" },
+    { area: "snippets", label: "Snippets" },
     { area: "historico", label: "Histórico de comandos" },
     { area: "gravacoes", label: "Gravações de sessão" },
   ];

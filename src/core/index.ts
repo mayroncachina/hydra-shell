@@ -113,3 +113,5 @@ export type { SyncDevice, SyncItem, SyncMode, SyncOutcome, SyncStatus } from "./
 export { aboutInfo, checkUpdates, diagnostics } from "./about";
 export type { AboutInfo, UpdateCheck } from "./about";
 export { pickFile, pickFolder, pickSavePath } from "./dialog";
+export { listSnippets, markSnippetUsed, removeSnippet, saveSnippet } from "./snippets";
+export type { Snippet } from "./snippets";

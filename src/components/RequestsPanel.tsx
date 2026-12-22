@@ -55,6 +55,7 @@ import {
   scopeFor,
   withQuery,
 } from "../http/vars";
+import { fromRequestVars } from "../snippets/template";
 import { setConfigValue, getSettings } from "../core";
 import { EnvironmentsDialog } from "./EnvironmentsDialog";
 import "./Containers.css";
@@ -76,6 +77,8 @@ interface Props {
   shortcut: string;
   /** Escreve o comando no painel com foco. `windows`: o terminal é PowerShell/cmd local. */
   onRunInTerminal: ((command: string) => void) | null;
+  /** Abre os Snippets com este rascunho para revisar e salvar. */
+  onSaveSnippet?: (draft: { name: string; command: string; group: string; description: string }) => void;
   terminalIsWindows: boolean;
   /** Abas SSH conectadas: a requisição pode sair pelo servidor de lá (APIs internas). */
   routes?: RequestRoute[];
@@ -118,7 +121,7 @@ function loadRoutes(): Record<string, string> {
   }
 }
 
-export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, routes = [], command, onCommandDone, onClose }: Props) {
+export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, terminalIsWindows, routes = [], command, onCommandDone, onClose }: Props) {
   const [cols, setCols] = useState<Col[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [envs, setEnvs] = useState<Environment[]>([]);
@@ -580,6 +583,11 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, ro
     const text = toCurl(fillRequest(req, scope));
     return terminalIsWindows ? text.replace(/^curl /, "curl.exe ") : text;
   };
+  /** O curl com as variáveis no lugar ({{base}} vira {base}): nenhum valor do ambiente fica salvo. */
+  const snippetFor = (req: RequestItem) => {
+    const text = fromRequestVars(toCurl(req));
+    return terminalIsWindows ? text.replace(/^curl /, "curl.exe ") : text;
+  };
   const hasSecret = (req: RequestItem) => requestTexts(req).some((t) => [...scope.secrets].some((s) => new RegExp(`\\{\\{\\s*${s.replace(/[.$]/g, "\\$&")}\\s*\\}\\}`).test(t)));
 
   const preview = item ? fill(withAuthQuery(item), scope) : "";
@@ -870,6 +878,22 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, ro
                   >
                     Rodar no terminal
                   </button>
+                  {onSaveSnippet && (
+                    <button
+                      className="row-btn"
+                      title="Guarda o curl como snippet; as variáveis do ambiente viram {variáveis} preenchidas na hora"
+                      onClick={() =>
+                        onSaveSnippet({
+                          name: item.name || `${item.method} ${item.url}`,
+                          command: snippetFor(item),
+                          group: "Requisições",
+                          description: found ? `Da coleção ${found.col.name}` : "",
+                        })
+                      }
+                    >
+                      Salvar como snippet
+                    </button>
+                  )}
                   <span className="req__spacer" />
                   <button className="row-btn" onClick={() => addRequest(found?.col.name, item)} title="Ctrl+D">
                     Duplicar

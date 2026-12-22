@@ -38,6 +38,7 @@ const ICONS = {
       <path d="M8 11V7a4 4 0 0 1 8 0v4" />
     </>,
   ),
+  code: svg(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14" />),
   download: svg(<path d="M12 4v12M6 11l6 6 6-6M5 20h14" />),
   search: svg(
     <>

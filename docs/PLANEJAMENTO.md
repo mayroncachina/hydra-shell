@@ -314,6 +314,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Paleta de comandos (Ctrl+Shift+P): ">" para ações; sem ">", abas abertas, conexões e perfis. A busca da barra de título abre a paleta
 - [x] Temas (cores ANSI + interface): Hydra, Grafite, Oceano e Claro; troca pela paleta e grava no config.toml
 - [x] Sugestões de comando / histórico: tela de histórico (`Mod+Alt+H`) com busca, filtros, rodar de novo, copiar e favoritos; sugestão apagada depois do cursor, aceita com `Mod+Espaco`. Guardado cifrado (AES-256-GCM, chave no cofre), senhas e tokens viram ••••, comando com espaço na frente não entra. Sem integração com o shell, o comando é lido da linha do prompt; código de saída e duração ficam para depois
+- [x] Snippets: comandos guardados com variáveis (`{container}`, `{linhas=200}`), grupos, busca, rodar ou só colar na aba atual, contagem de uso, `Mod+Alt+S`, na paleta e na sincronização (`snippets.toml`) — feito em 22/12/2026; falta: snippets do projeto em `.hydra/snippets.toml`, atalho por snippet, rodar em várias abas e a lista de últimas execuções
 
 ### Fase 3b — Requisições HTTP e busca inteligente ⭐ (pedido do usuário · **entra na primeira versão**, decidido em 08/12/2026)
 
@@ -359,7 +360,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Ações das Requisições e da busca na paleta de comandos — feito em 22/12: nova, importar, histórico, ambientes, enviar e copiar como curl; cada requisição salva aparece na busca da paleta; busca por palavra ou por significado
 - [x] **Enviar pelo SSH ou por um túnel** (canal `direct-tcpip` do russh) para chamar APIs internas — feito em 22/12: a rota fica ao lado do endereço (direto ou pelo SSH de uma aba conectada), guardada por ambiente; o núcleo abre um SOCKS local que vira canal direct-tcpip, então o nome é resolvido do outro lado e TLS e redirecionamentos continuam certos
 - [x] Em produção, POST/PUT/PATCH/DELETE pedem confirmação digitando `producao`
-- [ ] "Copiar como curl", "Rodar no terminal", "Salvar como snippet" — **feito em parte:** copiar como curl ou PowerShell e rodar no terminal; falta o snippet
+- [x] "Copiar como curl", "Rodar no terminal", "Salvar como snippet" — feito em 22/12: o snippet guarda o curl com as variáveis do ambiente como {variáveis}, sem valores
 - [x] Respostas indexadas no `hydra-store` para a busca inteligente
 - [ ] Fora do escopo: scripts de teste (`pm.test` é ignorado com aviso), mock server, documentação, nuvem de equipe
 

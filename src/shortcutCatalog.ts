@@ -66,6 +66,7 @@ export const ACTIONS: ActionInfo[] = [
   { id: "app.atalhos", label: "Lista de atalhos", group: G.app },
   { id: "app.paleta", label: "Paleta de comandos", group: G.app },
   { id: "app.historico", label: "Histórico de comandos", group: G.app },
+  { id: "app.snippets", label: "Snippets", group: G.app },
   { id: "app.configuracoes", label: "Configurações", group: G.app },
   { id: "app.barra_lateral", label: "Mostrar / esconder a lateral", group: G.app },
   { id: "app.tela_cheia", label: "Tela cheia", group: G.app },

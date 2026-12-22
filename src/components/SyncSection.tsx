@@ -22,12 +22,14 @@ const ITEMS: { id: SyncItem; label: string; hint?: string }[] = [
   { id: "conexoes", label: "Conexões SSH e grupos", hint: "Hosts, usuários, portas e ícones" },
   { id: "config", label: "Configurações e temas" },
   { id: "atalhos", label: "Atalhos de teclado e macros" },
+  { id: "snippets", label: "Snippets", hint: "Comandos guardados; os valores das variáveis não vão" },
 ];
 
 const ITEM_NAMES: Record<SyncItem, string> = {
   conexoes: "conexões",
   config: "configurações",
   atalhos: "atalhos",
+  snippets: "snippets",
 };
 
 const MODES: { id: SyncMode; label: string; hint: string }[] = [

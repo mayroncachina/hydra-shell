@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type SyncMode = "pasta" | "git" | "arquivo";
-export type SyncItem = "conexoes" | "config" | "atalhos";
+export type SyncItem = "conexoes" | "config" | "atalhos" | "snippets";
 
 export interface SyncDevice {
   id: string;

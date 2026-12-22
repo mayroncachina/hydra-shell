@@ -19,7 +19,12 @@ import {
   listHistory,
   removeHistory,
   setHistoryFavorite,
+  listSnippets,
+  markSnippetUsed,
+  removeSnippet,
+  saveSnippet,
   type HistoryEntry,
+  type Snippet,
   type Container,
   type DockerSession,
   type Host,
@@ -47,6 +52,7 @@ import { HostDialog } from "./components/HostDialog";
 import { ContainersPanel, type DockerPlace } from "./components/ContainersPanel";
 import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
+import { SnippetsPanel } from "./components/SnippetsPanel";
 import { RequestsPanel, type RequestsCommand } from "./components/RequestsPanel";
 import { listCollections } from "./core/requests";
 import { parseHttpFile } from "./http/formats";
@@ -189,6 +195,23 @@ export default function App() {
       )
       .catch(() => setSavedRequests([]));
   }, [palette]);
+  const [snippets, setSnippets] = useState<Snippet[]>([]);
+  const [snippetsLoading, setSnippetsLoading] = useState(true);
+  const [snippetsOpen, setSnippetsOpen] = useState(false);
+  /** Snippet a revisar antes de salvar (das Requisições) e o que abrir pela paleta. */
+  const [snippetDraft, setSnippetDraft] = useState<Snippet | null>(null);
+  const [snippetFocus, setSnippetFocus] = useState<string | null>(null);
+  const reloadSnippets = useCallback(() => {
+    listSnippets()
+      .then(setSnippets)
+      .catch(() => {})
+      .finally(() => setSnippetsLoading(false));
+  }, []);
+  // Lê ao abrir o app, ao abrir a tela e ao abrir a paleta (a sincronização pode ter trazido outros).
+  useEffect(() => {
+    if (palette !== null || snippetsOpen || snippetsLoading) reloadSnippets();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [palette !== null, snippetsOpen]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const historyRef = useRef<HistoryEntry[]>([]);
   historyRef.current = history;
@@ -766,15 +789,17 @@ export default function App() {
       ? "requisicoes"
       : searchOpen
         ? "busca"
-        : historyOpen
-          ? "historico"
-          : filesOpen
-            ? "arquivos"
-            : tunnelsOpen
-              ? "tuneis"
-              : recordingsOpen
-                ? "gravacoes"
-                : "terminal";
+        : snippetsOpen
+          ? "snippets"
+          : historyOpen
+            ? "historico"
+            : filesOpen
+              ? "arquivos"
+              : tunnelsOpen
+                ? "tuneis"
+                : recordingsOpen
+                  ? "gravacoes"
+                  : "terminal";
   const openArea = (next: Area) => {
     if (next === "terminal" && area === "terminal") {
       setSidebarOpen((open) => {
@@ -786,6 +811,11 @@ export default function App() {
     setRequestsOpen(next === "requisicoes");
     setSearchOpen(next === "busca");
     setHistoryOpen(next === "historico");
+    setSnippetsOpen(next === "snippets");
+    if (next !== "snippets") {
+      setSnippetDraft(null);
+      setSnippetFocus(null);
+    }
     setFilesOpen(next === "arquivos");
     setTunnelsOpen(next === "tuneis");
     setRecordingsOpen(next === "gravacoes");
@@ -803,6 +833,7 @@ export default function App() {
     recordingsOpen ||
     palette !== null ||
     historyOpen ||
+    snippetsOpen ||
     requestsOpen ||
     searchOpen ||
     configSection !== null;
@@ -966,6 +997,9 @@ export default function App() {
           break;
         case "app.historico":
           openArea("historico");
+          break;
+        case "app.snippets":
+          openArea("snippets");
           break;
         case "req.painel":
           openArea("requisicoes");
@@ -1190,6 +1224,22 @@ export default function App() {
         run: () => openArea("historico"),
       },
       {
+        id: "app.snippets",
+        group: "Snippets",
+        label: "Snippets",
+        ...key("app.snippets"),
+        run: () => openArea("snippets"),
+      },
+      {
+        id: "app.snippets.novo",
+        group: "Snippets",
+        label: "Novo snippet",
+        run: () => {
+          setSnippetDraft({ id: "", name: "", command: "", group: "" });
+          openArea("snippets");
+        },
+      },
+      {
         id: "app.gravacoes",
         group: "Gravações",
         label: "Gravações de sessão",
@@ -1358,6 +1408,16 @@ export default function App() {
         openArea("requisicoes");
       },
     })),
+    ...snippets.map((s) => ({
+      id: `snippet.${s.id}`,
+      group: "Snippets",
+      label: s.name,
+      hint: s.command.split("\n")[0],
+      run: () => {
+        setSnippetFocus(s.id);
+        openArea("snippets");
+      },
+    })),
     ...shells.map((s) => ({
       id: `perfil.${s.id}`,
       group: "Perfis",
@@ -1408,6 +1468,7 @@ export default function App() {
             requisicoes: label(shortcuts, "req.painel"),
             busca: label(shortcuts, "busca.abrir"),
             historico: label(shortcuts, "app.historico"),
+            snippets: label(shortcuts, "app.snippets"),
           }}
           onArea={openArea}
           onConfig={() => setConfigSection("aparencia")}
@@ -1615,6 +1676,43 @@ export default function App() {
           </main>
           {area !== "terminal" && (
             <div className="app__page">
+              {snippetsOpen && (
+                <SnippetsPanel
+                  snippets={snippets}
+                  loading={snippetsLoading}
+                  target={activeTab && !activeTab.exited ? activeTab.title : ""}
+                  shortcut={label(shortcuts, "app.snippets")}
+                  draft={snippetDraft}
+                  focusId={snippetFocus}
+                  onRun={(snippet, command, run) => {
+                    const session = activeKey ? sessions.current.get(activeKey) : undefined;
+                    if (!session) return;
+                    openArea("terminal");
+                    session.write(command + (run ? "\r" : ""));
+                    setSnippets((all) =>
+                      all.map((s) =>
+                        s.id === snippet.id ? { ...s, uses: (s.uses ?? 0) + 1, lastUsed: Date.now() } : s,
+                      ),
+                    );
+                    void markSnippetUsed(snippet.id).catch(() => {});
+                  }}
+                  onSave={async (snippet) => {
+                    const saved = await saveSnippet(snippet);
+                    setSnippetDraft(null);
+                    setSnippets((all) =>
+                      all.some((s) => s.id === saved.id)
+                        ? all.map((s) => (s.id === saved.id ? saved : s))
+                        : [...all, saved],
+                    );
+                    return saved;
+                  }}
+                  onRemove={(snippet) => {
+                    setSnippets((all) => all.filter((s) => s.id !== snippet.id));
+                    void removeSnippet(snippet.id).catch(() => reloadSnippets());
+                  }}
+                  onClose={() => openArea("terminal")}
+                />
+              )}
               {historyOpen && (
                 <HistoryPanel
                   entries={history}
@@ -1659,6 +1757,10 @@ export default function App() {
                   command={reqCommand}
                   routes={sshPlaces.map((p) => ({ hostId: p.hostId, label: p.label, sessionId: p.sessionId }))}
                   onCommandDone={() => setReqCommand(null)}
+                  onSaveSnippet={(draft) => {
+                    setSnippetDraft({ id: "", ...draft });
+                    openArea("snippets");
+                  }}
                   shortcut={label(shortcuts, "req.painel")}
                   terminalIsWindows={isWindowsTerminal}
                   onRunInTerminal={
