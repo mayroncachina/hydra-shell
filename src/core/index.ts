@@ -49,3 +49,18 @@ export {
   setPluginEnabled,
 } from "./plugins";
 export type { PluginInfo, PluginTheme } from "./plugins";
+export {
+  localHome,
+  localList,
+  localMkdir,
+  localRename,
+  onTransferProgress,
+  sftpCancel,
+  sftpList,
+  sftpMkdir,
+  sftpOpen,
+  sftpRemove,
+  sftpRename,
+  sftpTransfer,
+} from "./sftp";
+export type { RemoteFile, TransferProgress } from "./sftp";

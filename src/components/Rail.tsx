@@ -79,10 +79,10 @@ interface Props {
 
 export function Rail({ area, sidebarOpen, hints, onArea, onConfig }: Props) {
   const items: Item[] = [
-    { area: "terminal", label: sidebarOpen ? "Conexões (esconder a lateral)" : "Conexões" },
+    { area: "terminal", label: sidebarOpen && area === "terminal" ? "Conexões (esconder a lateral)" : "Conexões" },
     { area: "containers", label: "Containers" },
     { area: "tuneis", label: "Túneis", soon: true },
-    { area: "arquivos", label: "Arquivos (SFTP)", soon: true },
+    { area: "arquivos", label: "Arquivos (SFTP)" },
     { area: "requisicoes", label: "Requisições HTTP" },
     { area: "busca", label: "Busca inteligente" },
     { area: "historico", label: "Histórico de comandos" },

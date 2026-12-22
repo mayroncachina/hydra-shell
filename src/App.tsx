@@ -59,6 +59,7 @@ import { PluginHost, type PluginCommand, type PluginStatus } from "./plugins/hos
 import { Rail, type Area } from "./components/Rail";
 import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSidebar";
 import { StatusBar } from "./components/StatusBar";
+import { FilesPage } from "./components/FilesPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
@@ -133,6 +134,7 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [filesOpen, setFilesOpen] = useState(false);
   const [configSection, setConfigSection] = useState<ConfigSection | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("hydra.lateral") !== "fechada");
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
@@ -601,7 +603,9 @@ export default function App() {
         ? "busca"
         : historyOpen
           ? "historico"
-          : "terminal";
+          : filesOpen
+            ? "arquivos"
+            : "terminal";
   const openArea = (next: Area) => {
     if (next === "terminal" && area === "terminal") {
       setSidebarOpen((open) => {
@@ -613,11 +617,13 @@ export default function App() {
     setRequestsOpen(next === "requisicoes");
     setSearchOpen(next === "busca");
     setHistoryOpen(next === "historico");
+    setFilesOpen(next === "arquivos");
   };
   const dialogOpen =
     quickOpen ||
     editingHost !== null ||
     containersOpen ||
+    filesOpen ||
     palette !== null ||
     historyOpen ||
     requestsOpen ||
@@ -926,6 +932,12 @@ export default function App() {
         label: "Histórico de comandos",
         ...key("app.historico"),
         run: () => openArea("historico"),
+      },
+      {
+        id: "app.arquivos",
+        group: "Arquivos",
+        label: "Arquivos (SFTP) da conexão",
+        run: () => openArea("arquivos"),
       },
       {
         id: "docker.painel",
@@ -1309,6 +1321,26 @@ export default function App() {
                       : null
                   }
                   onClose={() => setRequestsOpen(false)}
+                />
+              )}
+              {filesOpen && (
+                <FilesPage
+                  places={dockerPlaces
+                    .filter((p) => p.context.kind === "ssh")
+                    .map((p) => {
+                      const tab = tabs.find((t) => t.key === p.key);
+                      return {
+                        key: p.key,
+                        label: p.label,
+                        icon: p.icon,
+                        who: tab?.ssh ? `${tab.ssh.user ? `${tab.ssh.user}@` : ""}${tab.ssh.host}` : p.label,
+                        sessionId: p.context.kind === "ssh" ? p.context.sessionId : "",
+                      };
+                    })}
+                  initialKey={activeDockerPlace === "local" ? null : activeDockerPlace}
+                  localIcon={localIcon()}
+                  onConnect={() => openArea("terminal")}
+                  onClose={() => setFilesOpen(false)}
                 />
               )}
               {containersOpen && (
