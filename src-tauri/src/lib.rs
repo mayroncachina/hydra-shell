@@ -16,6 +16,7 @@ mod serial;
 mod sftp;
 mod shells;
 mod ssh;
+mod sync;
 mod tunnel;
 mod workspace;
 
@@ -37,6 +38,7 @@ pub fn run() {
         .manage(tunnel::TunnelState::default())
         .setup(|app| {
             config::watch(app.handle().clone());
+            sync::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -45,6 +47,14 @@ pub fn run() {
             ai::ai_check,
             ai::ai_explain,
             ai::ai_suggest,
+            sync::sync_status,
+            sync::sync_enable,
+            sync::sync_disable,
+            sync::sync_set_item,
+            sync::sync_now,
+            sync::sync_remove_device,
+            sync::sync_export,
+            sync::sync_import,
             bench::bench_settings,
             bench::app_stats,
             bench::bench_finish,

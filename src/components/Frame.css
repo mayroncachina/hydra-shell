@@ -528,6 +528,7 @@
 
 .config__row select,
 .config__row input,
+.sync__field input,
 .config__search {
   min-width: 180px;
   height: 32px;

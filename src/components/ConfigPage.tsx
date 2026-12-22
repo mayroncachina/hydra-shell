@@ -17,6 +17,7 @@ import {
 } from "../core";
 import type { Theme } from "../theme/themes";
 import { PluginsPanel } from "./PluginsPanel";
+import { SyncSection } from "./SyncSection";
 import "./Frame.css";
 
 export type ConfigSection =
@@ -146,12 +147,7 @@ export function ConfigPage(props: Props) {
               text="Nome, ícone e cor de cada aba (como “vermelho para produção”) estão no plano da Fase 1b."
             />
           )}
-          {section === "sync" && (
-            <Soon
-              title="Sincronização"
-              text="Sincronizar conexões, temas e atalhos entre computadores, cifrado de ponta a ponta. Está no plano da Fase 5."
-            />
-          )}
+          {section === "sync" && <SyncSection />}
           {section === "http" && (
             <Soon
               title="Requisições HTTP"

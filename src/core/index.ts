@@ -80,3 +80,15 @@ export { SERIAL_BAUDS, serialPorts } from "./serial";
 export type { SerialOptions, SerialPortInfo } from "./serial";
 export { aiCheck, aiExplain, aiSetKey, aiStatus, aiSuggest } from "./ai";
 export type { AiProvider, AiStatus, AiSuggestion } from "./ai";
+export {
+  onSynced,
+  syncDisable,
+  syncEnable,
+  syncExport,
+  syncImport,
+  syncNow,
+  syncRemoveDevice,
+  syncSetItem,
+  syncStatus,
+} from "./sync";
+export type { SyncDevice, SyncItem, SyncMode, SyncOutcome, SyncStatus } from "./sync";

@@ -379,7 +379,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Gravação de sessões (formato asciinema): tela Gravações com lista por dia, player com linha do tempo, velocidade, marcas nos comandos e pausas longas puladas, exportar .cast e copiar texto; regras em `[gravacao]` (grupos que gravam sozinhos ao conectar e dias que as gravações ficam). Só a saída é gravada, o que se digita não entra
 - [x] Conexão serial
 - [x] IA: explicar erro, sugerir comando — feito em 22/12/2026: "IA: explicar o último comando" e "IA: sugerir um comando" na paleta; Configurações › IA com Ollama (local) ou Claude (nuvem, chave no cofre), desligada por padrão; o comando sugerido vai para o terminal sem Enter. Ainda não tem: botão "Explicar erro" na marca do comando (o terminal não sabe o código de saída)
-- [ ] Sincronização entre dispositivos (criptografada ponta a ponta)
+- [x] Sincronização entre dispositivos (criptografada ponta a ponta) — feito em 22/12/2026: Configurações › Sincronização; um arquivo cifrado (AES-256-GCM, chave pelo Argon2id a partir da frase de recuperação, que fica só no cofre) numa pasta sincronizada, num repositório git privado ou exportado à mão; conexões, configurações e atalhos (senhas e histórico não vão); conflito: o mais recente vence e o outro fica no histórico; sincroniza ao abrir e a cada 5 min. Ainda não tem: escolher a pasta por janela (hoje cola o caminho) e snippets (não existem ainda)
 
 ---
 
@@ -508,7 +508,7 @@ novo-cmd/  (raiz do projeto)
 - [x] **Licença:** **GPL-3.0-or-later** (decidido em 07/12/2026). Precisa ser a versão 3, porque russh e partes do Tauri são Apache-2.0, que é compatível com a GPLv3 mas não com a GPLv2. Dependências MIT, Apache-2.0 e CC0 (Simple Icons) podem ser usadas. Cada arquivo de código leva o cabeçalho `SPDX-License-Identifier: GPL-3.0-or-later`. Plugins conversam com o app só pela API em sandbox; a licença deles será definida junto com a API de plugins.
 - [ ] **Formato de config:** TOML (proposto e já usado em `config/atalhos.toml`) ou JSON
 - [x] **Plugins:** JS/TS em sandbox primeiro (decidido em 21/12/2026); WASM pode entrar depois com a mesma API
-- [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado
+- [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado — proposta em uso: sem servidor nosso (pasta, git ou arquivo); falta a confirmação
 - [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional? — proposta em uso: as duas (Ollama ou Claude), desligada por padrão; falta a confirmação
 - [ ] **Distribuição:** winget, Homebrew, Flathub, AUR, site próprio
 

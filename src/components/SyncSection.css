@@ -1,0 +1,144 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Configurações › Sincronização (docs/telas/ConfigSync.webp). */
+
+.sync__status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sync__status.is-on {
+  border-color: color-mix(in srgb, var(--status-ok) 45%, var(--border));
+}
+
+.sync__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 18px;
+}
+
+.sync__status.is-on .sync__badge {
+  background: color-mix(in srgb, var(--status-ok) 14%, var(--bg-panel));
+  color: var(--status-ok);
+}
+
+.sync__status-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.sync__status-text strong {
+  color: var(--text-strong);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sync__status-text small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sync__modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sync__mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sync__mode:hover {
+  background: var(--bg-panel);
+}
+
+.sync__mode.is-active {
+  border-color: rgb(var(--accent-rgb));
+}
+
+.sync__mode > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.sync__mode small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sync__dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-top: 3px;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+}
+
+.sync__mode.is-active .sync__dot {
+  border-color: rgb(var(--accent-rgb));
+  background: radial-gradient(circle, rgb(var(--accent-rgb)) 0 3px, transparent 3.5px);
+}
+
+.sync__field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0;
+  font-size: 13px;
+}
+
+.sync__field small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.sync__field input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sync__go {
+  margin-bottom: 6px;
+}
+
+.sync__seen {
+  color: var(--status-ok);
+  font-size: 12px;
+}
+
+.sync__seen.is-me {
+  color: #58a6ff;
+}
+
+.sync__seen.is-old {
+  color: var(--status-warn);
+}
