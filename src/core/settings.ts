@@ -18,6 +18,16 @@ export interface HttpConfig {
   noProxy: string[];
   historyPerCollection: number;
   indexResponses: boolean;
+  /** Certificados de cliente (mTLS): só os caminhos dos arquivos. */
+  clientCerts: ClientCert[];
+}
+
+export interface ClientCert {
+  hosts: string[];
+  /** PEM com o certificado (pode trazer a chave junto). */
+  cert: string;
+  /** PEM com a chave, se estiver em outro arquivo ("" quando vem junto). */
+  key: string;
 }
 
 export interface Settings {
@@ -58,6 +68,16 @@ export function setTheme(theme: string): Promise<void> {
 }
 
 /** Grava uma opção da tela de Configurações (só as que o núcleo aceita). */
+/** Grava a lista inteira de certificados de cliente em [http]. */
+export function setClientCerts(certs: ClientCert[]): Promise<void> {
+  return invoke("set_client_certs", { certs });
+}
+
+/** Confere se o certificado e a chave abrem (a chave fica no Rust). */
+export function checkClientCert(cert: string, key: string): Promise<void> {
+  return invoke("http_check_client_cert", { cert, key });
+}
+
 export function setConfigValue(
   section: "aparencia" | "terminal" | "gravacao" | "ia" | "http",
   key: string,

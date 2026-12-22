@@ -80,6 +80,94 @@ pub struct HttpConfig {
     /// Respostas entram na busca (segredos nunca entram).
     #[serde(rename(deserialize = "indexar_respostas"))]
     pub index_responses: bool,
+    /// Certificados de cliente (mTLS), cada um para alguns hosts. Só os caminhos: os arquivos
+    /// ficam onde a pessoa guardou.
+    #[serde(rename(deserialize = "certificados_cliente"))]
+    pub client_certs: Vec<ClientCert>,
+}
+
+/// `[[http.certificados_cliente]]` (gravado como lista em linha pela tela).
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct ClientCert {
+    /// `api.interna`, `*.banco.local`.
+    #[serde(rename(deserialize = "hosts"))]
+    pub hosts: Vec<String>,
+    /// PEM com o certificado (e a cadeia); pode trazer a chave junto.
+    #[serde(rename(deserialize = "certificado"))]
+    pub cert: String,
+    /// PEM com a chave privada, se estiver em outro arquivo.
+    #[serde(rename(deserialize = "chave"))]
+    pub key: String,
+}
+
+/// O que a tela manda para gravar um certificado de cliente.
+#[derive(Debug, Deserialize)]
+pub struct ClientCertInput {
+    pub hosts: Vec<String>,
+    pub cert: String,
+    pub key: String,
+}
+
+const MAX_CLIENT_CERTS: usize = 10;
+
+fn valid_cert_path(p: &str) -> bool {
+    p.len() <= 400 && !p.contains(['\n', '\r', '\0'])
+}
+
+/// Grava a lista inteira em `[http] certificados_cliente`.
+#[tauri::command]
+pub fn set_client_certs(certs: Vec<ClientCertInput>) -> Result<(), String> {
+    if certs.len() > MAX_CLIENT_CERTS {
+        return Err(format!("No máximo {MAX_CLIENT_CERTS} certificados."));
+    }
+    let mut items = Vec::new();
+    for c in certs {
+        let hosts: Vec<String> = c
+            .hosts
+            .iter()
+            .map(|h| h.trim().to_lowercase())
+            .filter(|h| !h.is_empty())
+            .collect();
+        if hosts.is_empty() || hosts.len() > 20 {
+            return Err("Cada certificado precisa de pelo menos um host.".into());
+        }
+        if let Some(bad) = hosts.iter().find(|h| {
+            h.len() > 60
+                || !h
+                    .trim_start_matches("*.")
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '-')
+        }) {
+            return Err(format!("Host inválido: {bad}"));
+        }
+        let (cert, key) = (c.cert.trim().to_string(), c.key.trim().to_string());
+        if cert.is_empty() || !valid_cert_path(&cert) || !valid_cert_path(&key) {
+            return Err("Escolha o arquivo do certificado.".into());
+        }
+        let mut table = toml::map::Map::new();
+        table.insert(
+            "hosts".into(),
+            toml::Value::Array(hosts.into_iter().map(toml::Value::String).collect()),
+        );
+        table.insert("certificado".into(), toml::Value::String(cert));
+        if !key.is_empty() {
+            table.insert("chave".into(), toml::Value::String(key));
+        }
+        items.push(toml::Value::Table(table));
+    }
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(CONFIG_FILE);
+    let text = read_optional(&path)?.unwrap_or_default();
+    let updated = upsert(
+        &text,
+        "http",
+        "certificados_cliente",
+        &toml::Value::Array(items),
+    );
+    parse_config(&updated)?;
+    std::fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 impl Default for HttpConfig {
@@ -97,6 +185,7 @@ impl Default for HttpConfig {
             no_proxy: vec!["localhost".into(), "127.0.0.1".into()],
             history_per_collection: 500,
             index_responses: true,
+            client_certs: Vec::new(),
         }
     }
 }

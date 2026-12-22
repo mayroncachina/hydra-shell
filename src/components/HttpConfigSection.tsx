@@ -2,6 +2,8 @@
 // Configurações › Requisições HTTP (docs/telas/ConfigHttp.webp). Grava em [http] no config.toml.
 import { useEffect, useState } from "react";
 import { setConfigValue, type HttpConfig, type Settings } from "../core";
+import { pickFile } from "../core/dialog";
+import { checkClientCert, setClientCerts, type ClientCert } from "../core/settings";
 import { clearCookies } from "../core/requests";
 
 interface Props {
@@ -26,7 +28,137 @@ const DEFAULTS: HttpConfig = {
   noProxy: ["localhost", "127.0.0.1"],
   historyPerCollection: 500,
   indexResponses: true,
+  clientCerts: [],
 };
+
+const PEM_FILTERS = [
+  { name: "PEM", extensions: ["pem", "crt", "cer", "key"] },
+  { name: "Todos", extensions: ["*"] },
+];
+
+/** Nome do arquivo, para a lista não ficar com caminhos enormes. */
+function fileName(path: string): string {
+  return path.split(/[\\/]/).pop() || path;
+}
+
+/** Certificados de cliente (mTLS): host → arquivos PEM. Só os caminhos vão para o config.toml. */
+function ClientCerts({ certs, onError }: { certs: ClientCert[]; onError: (e: string | null) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [hosts, setHosts] = useState("");
+  const [cert, setCert] = useState("");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const reset = () => {
+    setAdding(false);
+    setHosts("");
+    setCert("");
+    setKey("");
+  };
+
+  const add = async () => {
+    const list = splitList(hosts.toLowerCase());
+    if (!list.length) return onError("Diga para quais hosts vale o certificado (ex.: api.interna, *.banco.local).");
+    const bad = list.find((h) => !/^(\*\.)?[a-z0-9.-]+$/.test(h));
+    if (bad) return onError(`Host inválido: ${bad}. Use um nome (api.interna) ou *.dominio`);
+    if (!cert.trim()) return onError("Escolha o arquivo do certificado.");
+    setBusy(true);
+    try {
+      await checkClientCert(cert.trim(), key.trim());
+      await setClientCerts([...certs, { hosts: list, cert: cert.trim(), key: key.trim() }]);
+      onError(null);
+      reset();
+    } catch (e) {
+      onError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = (i: number) =>
+    void setClientCerts(certs.filter((_, j) => j !== i))
+      .then(() => onError(null))
+      .catch((e) => onError(String(e)));
+
+  const choose = async (title: string, set: (p: string) => void) => {
+    const path = await pickFile(title, PEM_FILTERS);
+    if (path) set(path);
+  };
+
+  return (
+    <div className="config__block">
+      <span>Certificado de cliente (mTLS)</span>
+      {certs.length > 0 && (
+        <ul className="http-certs">
+          {certs.map((c, i) => (
+            <li key={i}>
+              <code>{c.hosts.join(", ")}</code>
+              <span title={c.key ? `${c.cert}\n${c.key}` : c.cert}>
+                {fileName(c.cert)}
+                {c.key && ` + ${fileName(c.key)}`}
+              </span>
+              <button aria-label={`Tirar o certificado de ${c.hosts.join(", ")}`} onClick={() => remove(i)}>
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {adding ? (
+        <div className="http-certs__form">
+          <label>
+            <span>Hosts</span>
+            <input
+              value={hosts}
+              placeholder="api.interna, *.banco.local"
+              spellCheck={false}
+              onChange={(e) => setHosts(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>Certificado (PEM)</span>
+            <input value={cert} spellCheck={false} onChange={(e) => setCert(e.target.value)} />
+            <button
+              type="button"
+              className="row-btn"
+              onClick={() => void choose("Certificado de cliente (PEM)", setCert)}
+            >
+              Escolher…
+            </button>
+          </label>
+          <label>
+            <span>Chave (PEM)</span>
+            <input
+              value={key}
+              placeholder="Vazio se vier junto com o certificado"
+              spellCheck={false}
+              onChange={(e) => setKey(e.target.value)}
+            />
+            <button type="button" className="row-btn" onClick={() => void choose("Chave privada (PEM)", setKey)}>
+              Escolher…
+            </button>
+          </label>
+          <div className="http-certs__actions">
+            <button type="button" className="row-btn" onClick={reset}>
+              Cancelar
+            </button>
+            <button type="button" className="row-btn row-btn--danger" disabled={busy} onClick={() => void add()}>
+              {busy ? "Conferindo…" : "Adicionar"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="row-btn http-certs__add" onClick={() => setAdding(true)}>
+          + Certificado
+        </button>
+      )}
+      <small>
+        Só os caminhos ficam salvos; os arquivos continuam onde você guardou. Vale só para os hosts escolhidos e não
+        segue redirecionamento para outro host.
+      </small>
+    </div>
+  );
+}
 
 /** Lista separada por vírgula: tira espaços e repetidos. */
 function splitList(text: string): string[] {
@@ -200,10 +332,7 @@ export function HttpConfigSection({ settings, onError }: Props) {
             </div>
             <small>Mostra um aviso amarelo na resposta quando usado. Aceita *.dominio.</small>
           </div>
-          <div className="config__block">
-            <span>Certificado de cliente (mTLS)</span>
-            <small>Ainda não: chega numa próxima versão.</small>
-          </div>
+          <ClientCerts certs={http.clientCerts ?? []} onError={onError} />
         </section>
 
         <section className="config__card">

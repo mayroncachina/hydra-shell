@@ -712,6 +712,19 @@ fn explain(err: &reqwest::Error) -> String {
         "Tempo esgotado: o servidor não respondeu a tempo.".into()
     } else if text.contains("dns") || text.contains("resolve") || text.contains("no such host") {
         "Endereço não encontrado: confira o nome do servidor.".into()
+    } else if text.contains("certificaterequired") || text.contains("certificate required") {
+        "O servidor pede um certificado de cliente (mTLS): adicione um para este host em Configurações › Requisições HTTP.".into()
+    } else if text.contains("alertreceived")
+        && [
+            "badcertificate",
+            "unknownca",
+            "certificateunknown",
+            "accessdenied",
+        ]
+        .iter()
+        .any(|a| text.contains(a))
+    {
+        "O servidor recusou o certificado de cliente: confira se é o certificado certo para este host.".into()
     } else if text.contains("certificate") || text.contains("invalidcertificate") {
         let why = if text.contains("expired") {
             " (vencido)"
@@ -960,6 +973,74 @@ pub(crate) fn host_matches(host: &str, patterns: &[String]) -> bool {
     })
 }
 
+// ── Certificado de cliente (mTLS) ──────────────────────────────────────────
+
+const MAX_PEM: u64 = 1024 * 1024;
+
+fn read_pem(path: &str, what: &str) -> Result<String, String> {
+    let p = std::path::Path::new(path);
+    let size = std::fs::metadata(p)
+        .map_err(|e| format!("{what} ({path}): {e}"))?
+        .len();
+    if size > MAX_PEM {
+        return Err(format!("{what} ({path}) grande demais para um PEM."));
+    }
+    let bytes = std::fs::read(p).map_err(|e| format!("{what} ({path}): {e}"))?;
+    String::from_utf8(bytes).map_err(|_| {
+        format!(
+            "{what} ({path}) não está em PEM (texto). Arquivos .p12/.pfx precisam ser convertidos."
+        )
+    })
+}
+
+/// Lê certificado e chave (PEM) e monta a identidade. A chave não sai deste processo.
+pub(crate) fn load_identity(cert_path: &str, key_path: &str) -> Result<reqwest::Identity, String> {
+    let cert = read_pem(cert_path, "Certificado")?;
+    if !cert.contains("-----BEGIN CERTIFICATE-----") {
+        return Err(format!(
+            "{cert_path} não tem um certificado PEM (-----BEGIN CERTIFICATE-----)."
+        ));
+    }
+    let key = if key_path.trim().is_empty() {
+        cert.clone()
+    } else {
+        read_pem(key_path, "Chave")?
+    };
+    if key.contains("ENCRYPTED") {
+        return Err(
+            "A chave está protegida por senha, e isso ainda não é aceito. Use uma chave PEM sem senha guardada num lugar só seu."
+                .into(),
+        );
+    }
+    if !key.contains("PRIVATE KEY-----") {
+        return Err("Falta a chave privada: escolha o arquivo da chave (PEM).".into());
+    }
+    let mut pem = cert;
+    if !key_path.trim().is_empty() {
+        pem.push('\n');
+        pem.push_str(&key);
+    }
+    crypto();
+    reqwest::Identity::from_pem(pem.as_bytes())
+        .map_err(|e| format!("Certificado ou chave inválidos: {e}"))
+}
+
+/// O certificado de cliente para este host, se houver um configurado.
+fn client_cert_for<'a>(
+    cfg: &'a crate::config::HttpConfig,
+    host: &str,
+) -> Option<&'a crate::config::ClientCert> {
+    cfg.client_certs
+        .iter()
+        .find(|c| host_matches(host, &c.hosts))
+}
+
+/// Confere certificado e chave pela tela de Configurações (sem enviar nada).
+#[tauri::command]
+pub fn http_check_client_cert(cert: String, key: String) -> Result<(), String> {
+    load_identity(&cert, &key).map(|_| ())
+}
+
 /// Cookies recebidos, um pote por ambiente ("" = sem ambiente), enquanto o app está aberto.
 static JARS: LazyLock<Mutex<HashMap<String, std::sync::Arc<reqwest::cookie::Jar>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
@@ -1060,6 +1141,27 @@ fn client_for(
         .tls_danger_accept_invalid_certs(insecure);
     if cfg.cookies {
         builder = builder.cookie_provider(jar_for(environment));
+    }
+    // Certificado de cliente: só para os hosts dele. Um redirecionamento para outro host
+    // para ali, para o certificado não ser apresentado a quem não devia.
+    let client_cert = (url.scheme() == "https")
+        .then(|| url.host_str().and_then(|h| client_cert_for(cfg, h)))
+        .flatten();
+    if let Some(c) = client_cert {
+        builder = builder.identity(load_identity(&c.cert, &c.key)?);
+        let origin = url.host_str().unwrap_or_default().to_ascii_lowercase();
+        let follow = cfg.follow_redirects;
+        builder = builder.redirect(reqwest::redirect::Policy::custom(move |attempt| {
+            let same = attempt
+                .url()
+                .host_str()
+                .is_some_and(|h| h.eq_ignore_ascii_case(&origin));
+            if !follow || !same || attempt.previous().len() >= MAX_REDIRECTS {
+                attempt.stop()
+            } else {
+                attempt.follow()
+            }
+        }));
     }
     builder = match cfg.proxy.as_str() {
         "nenhum" => builder.no_proxy(),
@@ -1688,6 +1790,81 @@ mod tests {
         for bad in ["", "../x", "a/b", ".oculto", "a\\b"] {
             assert!(valid_name(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn client_cert_errors_are_clear() {
+        let dir = std::env::temp_dir().join(format!("hydra-mtls-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = |n: &str| dir.join(n).to_string_lossy().into_owned();
+        std::fs::write(dir.join("so-chave.pem"), "-----BEGIN PRIVATE KEY-----\nx\n").unwrap();
+        std::fs::write(dir.join("cert.pem"), "-----BEGIN CERTIFICATE-----\nx\n").unwrap();
+        std::fs::write(
+            dir.join("cifrada.pem"),
+            "-----BEGIN ENCRYPTED PRIVATE KEY-----\nx\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("binario.p12"), [0x30u8, 0x82, 0xff, 0xfe]).unwrap();
+        let err = |c: &str, k: &str| {
+            load_identity(
+                &path(c),
+                &k.is_empty().then(String::new).unwrap_or_else(|| path(k)),
+            )
+            .err()
+            .unwrap()
+        };
+        assert!(err("so-chave.pem", "").contains("BEGIN CERTIFICATE"));
+        assert!(err("cert.pem", "").contains("Falta a chave"));
+        assert!(err("cert.pem", "cifrada.pem").contains("senha"));
+        assert!(err("binario.p12", "").contains(".p12"));
+        assert!(err("nao-existe.pem", "").contains("Certificado"));
+        assert!(err("cert.pem", "so-chave.pem").contains("inválidos"));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Servidor que exige certificado de cliente em 127.0.0.1:8443 e os PEM de teste em
+    /// HYDRA_MTLS (ca/cli/cli-junto), feitos com openssl.
+    #[test]
+    #[ignore]
+    fn http_local_mtls() {
+        let dir = std::path::PathBuf::from(std::env::var("HYDRA_MTLS").unwrap());
+        let path = |n: &str| dir.join(n).to_string_lossy().into_owned();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let pending = Mutex::new(HashMap::new());
+        let send = |cfg: &crate::config::HttpConfig| {
+            let request: HttpRequest = serde_json::from_value(
+                serde_json::json!({"method": "GET", "url": "https://localhost:8443/"}),
+            )
+            .unwrap();
+            rt.block_on(perform(
+                &pending,
+                "m".into(),
+                request,
+                None,
+                cfg,
+                None,
+                None,
+            ))
+        };
+        let mut cfg = crate::config::HttpConfig {
+            insecure_hosts: vec!["localhost".into()],
+            ..Default::default()
+        };
+        let without = send(&cfg).unwrap_err();
+        assert!(!without.is_empty());
+        assert!(without.contains("certificado de cliente"), "{without}");
+        cfg.client_certs = vec![crate::config::ClientCert {
+            hosts: vec!["localhost".into()],
+            cert: path("cli.crt"),
+            key: path("cli.key"),
+        }];
+        assert_eq!(send(&cfg).unwrap().status, 200);
+        cfg.client_certs[0].cert = path("cli-junto.pem");
+        cfg.client_certs[0].key = String::new();
+        assert_eq!(send(&cfg).unwrap().status, 200);
+        // Outro host: o certificado não vai.
+        cfg.client_certs[0].hosts = vec!["outro.local".into()];
+        assert!(send(&cfg).is_err());
     }
 
     /// Precisa de um eco em 127.0.0.1:8765 (o teste da tela de Requisições sobe um).

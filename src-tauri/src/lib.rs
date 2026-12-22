@@ -77,6 +77,8 @@ pub fn run() {
             config::get_settings,
             config::set_theme,
             config::set_config_value,
+            config::set_client_certs,
+            requests::http_check_client_cert,
             config::set_shortcut,
             config::reset_shortcuts,
             config::open_shortcuts_file,

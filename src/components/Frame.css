@@ -756,3 +756,103 @@
   background: rgb(var(--accent-rgb) / 0.18);
   color: var(--text-primary);
 }
+
+.http-certs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.http-certs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-base);
+  font-size: 12px;
+}
+
+.http-certs li code {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.http-certs li span {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.http-certs li button {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.http-certs li button:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text-primary);
+}
+
+.http-certs__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.http-certs__form label {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.http-certs__form label > span {
+  color: var(--text-secondary);
+}
+
+.http-certs__form label:first-child input {
+  grid-column: 2 / 4;
+}
+
+.http-certs__form input {
+  height: 28px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.http-certs__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.http-certs__add {
+  align-self: flex-start;
+}
