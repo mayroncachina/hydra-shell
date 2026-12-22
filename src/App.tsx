@@ -157,6 +157,8 @@ export default function App() {
   const [editingHost, setEditingHost] = useState<Host | null>(null);
   /** Aba (painel) aberta em "Personalizar sessão". */
   const [customizing, setCustomizing] = useState<string | null>(null);
+  /** Pedido da paleta para recolher/expandir os grupos da lateral. */
+  const [fold, setFold] = useState<{ open: boolean; n: number } | undefined>(undefined);
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
   const [palette, setPalette] = useState<string | null>(null);
@@ -1053,6 +1055,24 @@ export default function App() {
         run: () => group && closeGroup(group.key),
       },
       {
+        id: "lateral.recolher",
+        group: "Conexões",
+        label: "Recolher todos os grupos da lateral",
+        run: () => {
+          setSidebarOpen(true);
+          setFold((f) => ({ open: false, n: (f?.n ?? 0) + 1 }));
+        },
+      },
+      {
+        id: "lateral.expandir",
+        group: "Conexões",
+        label: "Expandir todos os grupos da lateral",
+        run: () => {
+          setSidebarOpen(true);
+          setFold((f) => ({ open: true, n: (f?.n ?? 0) + 1 }));
+        },
+      },
+      {
         id: "aba.renomear",
         group: "Abas",
         label: "Personalizar sessão (nome, ícone e cor)",
@@ -1330,6 +1350,8 @@ export default function App() {
             onNewHost={() => setEditingHost(emptyHost())}
             onOpenShell={(id) => newTab(id)}
             onSerial={() => setSerialOpen(true)}
+            fold={fold}
+            onFoldDone={() => setFold(undefined)}
           />
         )}
         <div className="app__content">

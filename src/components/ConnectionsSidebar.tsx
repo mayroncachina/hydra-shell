@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lateral de Conexões: hosts por grupo (recolhíveis), filtro, perfis locais e recentes.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Host, ShellProfile } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import type { Tab } from "./TabBar";
@@ -36,6 +36,10 @@ interface Props {
   onNewHost: () => void;
   onOpenShell: (shellId: string) => void;
   onSerial: () => void;
+  /** Pedido de fora (paleta) para recolher ou expandir tudo; `n` muda a cada pedido. */
+  fold?: { open: boolean; n: number };
+  /** O pedido foi atendido (para não valer de novo quando a lateral reabrir). */
+  onFoldDone?: () => void;
 }
 
 export function ConnectionsSidebar({
@@ -48,17 +52,29 @@ export function ConnectionsSidebar({
   onNewHost,
   onOpenShell,
   onSerial,
+  fold,
+  onFoldDone,
 }: Props) {
   const [filter, setFilter] = useState("");
   // Grupos abertos; um grupo que nunca foi mexido começa aberto.
   const [closed, setClosed] = useState<string[]>(() => readJson<string[]>(OPEN_KEY, []));
   const recentIds = readJson<string[]>(RECENT_KEY, []);
 
-  const toggle = (group: string) => {
-    const next = closed.includes(group) ? closed.filter((g) => g !== group) : [...closed, group];
+  const remember = (next: string[]) => {
     setClosed(next);
     localStorage.setItem(OPEN_KEY, JSON.stringify(next));
   };
+  const toggle = (group: string) =>
+    remember(closed.includes(group) ? closed.filter((g) => g !== group) : [...closed, group]);
+  const allGroups = () => [...new Set(hosts.map((h) => h.group || NO_GROUP)), LOCAL_GROUP];
+  const setAll = (open: boolean) => remember(open ? [] : allGroups());
+
+  useEffect(() => {
+    if (!fold) return;
+    setAll(fold.open);
+    onFoldDone?.();
+    // Só quando chega um pedido novo.
+  }, [fold?.n]);
 
   const state = (host: Host) => {
     const own = tabs.filter((t) => t.hostId === host.id && t.ssh);
@@ -86,6 +102,19 @@ export function ConnectionsSidebar({
     <aside className="sidebar" aria-label="Conexões">
       <div className="sidebar__head">
         <h2>Conexões</h2>
+        {(() => {
+          const anyOpen = allGroups().some((g) => !closed.includes(g));
+          return (
+            <button
+              className="sidebar__fold"
+              aria-label={anyOpen ? "Recolher tudo" : "Expandir tudo"}
+              title={anyOpen ? "Recolher tudo" : "Expandir tudo"}
+              onClick={() => setAll(!anyOpen)}
+            >
+              {anyOpen ? "⊟" : "⊞"}
+            </button>
+          );
+        })()}
         <button
           className="sidebar__add"
           aria-label="Nova conexão"

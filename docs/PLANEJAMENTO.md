@@ -285,7 +285,7 @@ Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar í
 - [x] Lista com rolagem própria; botão "Nova conexão" (no topo, como no mockup) e Recentes no rodapé
 - [x] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
 - [x] Ao buscar host, abrir automaticamente os grupos com resultado
-- [ ] Atalho/ação "Recolher tudo" / "Expandir tudo"
+- [x] Atalho/ação "Recolher tudo" / "Expandir tudo" — feito em 22/12/2026: botão no topo da lateral e duas ações na paleta
 
 ### Fase 2c — Docker ⭐ (pedido do usuário)
 
