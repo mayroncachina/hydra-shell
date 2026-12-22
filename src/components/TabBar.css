@@ -354,3 +354,18 @@
   border-color: color-mix(in srgb, var(--tab-color) 45%, var(--border));
   box-shadow: inset 0 2px 0 var(--tab-color);
 }
+
+/* Programa em primeiro plano (vim, htop…) ao lado do título */
+.tab__program {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-left: -2px;
+  opacity: 0.9;
+}
+
+.tab__program .shell-icon {
+  width: 12px;
+  height: 12px;
+}
+

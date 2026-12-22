@@ -55,6 +55,8 @@ interface Props {
   onInput?: (data: string) => void;
   /** Um comando foi rodado (Enter numa linha com prompt). */
   onCommand?: (command: string) => void;
+  /** O shell voltou ao prompt vazio (o programa que rodava terminou). */
+  onPrompt?: () => void;
   /** Sugestão para o que está digitado (comando inteiro), ou null. */
   suggest?: (typed: string) => string | null;
   /** A tecla que aceita a sugestão. */
@@ -114,6 +116,7 @@ export function TerminalView({
   onState,
   onInput,
   onCommand,
+  onPrompt,
   suggest,
   isAcceptKey,
 }: Props) {
@@ -129,6 +132,7 @@ export function TerminalView({
     onState,
     onInput,
     onCommand,
+    onPrompt,
     suggest,
     isAcceptKey,
     onOutput,
@@ -146,6 +150,7 @@ export function TerminalView({
     onState,
     onInput,
     onCommand,
+    onPrompt,
     suggest,
     isAcceptKey,
     onOutput,
@@ -278,6 +283,15 @@ export function TerminalView({
         showGhost(found && found.length > typed.length && found.startsWith(typed) ? found.slice(typed.length) : "");
       };
       term.onWriteParsed(refreshGhost);
+      // Prompt vazio de volta: avisa (com folga, para não rodar a cada pedaço de saída).
+      let promptTimer = 0;
+      term.onWriteParsed(() => {
+        if (!latest.current.onPrompt) return;
+        window.clearTimeout(promptTimer);
+        promptTimer = window.setTimeout(() => {
+          if (atEmptyPrompt(term)) latest.current.onPrompt?.();
+        }, 250);
+      });
       term.textarea?.addEventListener("blur", () => showGhost(""));
       term.attachCustomKeyEventHandler((e) => {
         if (e.type === "keydown" && ghost && latest.current.isAcceptKey?.(e)) {
@@ -505,6 +519,12 @@ function safeFit(fit: FitAddon) {
  * A linha do cursor (juntando as quebradas), dividida no cursor. `after` fica vazio quando o
  * que vem depois do cursor é só espaço ou texto apagado (a previsão do próprio shell).
  */
+/** O cursor está num prompt vazio (o shell espera um comando). */
+export function atEmptyPrompt(term: Terminal): boolean {
+  const line = readInput(term);
+  return !!line && !line.after.trim() && splitPrompt(line.before)?.command === "";
+}
+
 function readInput(term: Terminal): { before: string; after: string; predicted: boolean } | null {
   const buf = term.buffer.active;
   if (buf.type !== "normal") return null;

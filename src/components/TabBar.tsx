@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ConnectionState, DockerSession, Host, SerialOptions, ShellProfile, SshTarget } from "../core";
-import { ShellIcon } from "./ShellIcon";
+import { ShellIcon, iconName } from "./ShellIcon";
 import "./TabBar.css";
 
 export interface Tab {
@@ -42,6 +42,8 @@ export interface Tab {
   color?: string;
   /** Sistema detectado (o ícone automático). */
   osIcon?: string;
+  /** Programa em primeiro plano (vim, htop, docker…), pelo título; id de ícone. */
+  program?: string;
 }
 
 interface Props {
@@ -180,6 +182,11 @@ export function TabBar({
             )}
           </span>
           <span className="tab__title">{tab.title}</span>
+          {tab.program && !tab.exited && (
+            <span className="tab__program" title={`Rodando: ${iconName(tab.program)}`}>
+              <ShellIcon icon={tab.program} />
+            </span>
+          )}
           {(tab.panes ?? 1) > 1 && (
             <span
               className={`tab__panes${tab.broadcast ? " tab__panes--broadcast" : ""}`}

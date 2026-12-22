@@ -44,6 +44,7 @@ import {
   setPasteFilter,
   type TerminalAppearance,
   type TerminalHandle,
+  atEmptyPrompt,
 } from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
 import { SessionDialog, type CustomizeScope, type SessionDraft } from "./components/SessionDialog";
@@ -55,6 +56,7 @@ import { CommandPalette, type PaletteItem } from "./components/CommandPalette";
 import { HistoryPanel } from "./components/HistoryPanel";
 import { SnippetsPanel } from "./components/SnippetsPanel";
 import { WelcomeBanner } from "./components/WelcomeBanner";
+import { programOf } from "./tabs/program";
 import { RequestsPanel, type RequestsCommand } from "./components/RequestsPanel";
 import { listCollections } from "./core/requests";
 import { parseHttpFile } from "./http/formats";
@@ -235,6 +237,8 @@ export default function App() {
   // Terminal de cada aba e o último comando rodado nela (com a linha onde começou), para a IA.
   const terms = useRef(new Map<string, TerminalHandle["term"]>());
   const lastCommand = useRef(new Map<string, { command: string; row: number }>());
+  /** Quando cada aba ganhou o ícone de programa: o prompt redesenhado logo depois não conta. */
+  const programAt = useRef(new Map<string, number>());
 
   const group = groups.find((g) => g.key === activeGroup) ?? null;
   const activeKey = group?.focus ?? null;
@@ -1592,10 +1596,37 @@ export default function App() {
                                       }
                                     : undefined
                                 }
+                                onPrompt={() => {
+                                  // Logo depois de começar, o prompt na tela ainda é o de antes: confere de novo depois.
+                                  const early = 1500 - (Date.now() - (programAt.current.get(tab.key) ?? 0));
+                                  if (early > 0) {
+                                    window.setTimeout(() => {
+                                      const t = terms.current.get(tab.key);
+                                      if (t && atEmptyPrompt(t))
+                                        setTabs((cur) =>
+                                          cur.map((x) =>
+                                            x.key === tab.key && x.program ? { ...x, program: undefined } : x,
+                                          ),
+                                        );
+                                    }, early + 50);
+                                    return;
+                                  }
+                                  // A aba deste fechamento pode estar velha (o terminal não redesenha): confere no estado atual.
+                                  setTabs((cur) =>
+                                    cur.some((t) => t.key === tab.key && t.program)
+                                      ? cur.map((t) => (t.key === tab.key ? { ...t, program: undefined } : t))
+                                      : cur,
+                                  );
+                                }}
                                 onCommand={
                                   tab.docker?.mode === "shell" || !tab.docker
                                     ? (command) => {
                                         recordCommand(tab, command);
+                                        const program = programOf(command);
+                                        if (program) {
+                                          programAt.current.set(tab.key, Date.now());
+                                          updateTab(tab.key, { program });
+                                        }
                                         const t = terms.current.get(tab.key);
                                         if (t) {
                                           const b = t.buffer.active;
@@ -1623,7 +1654,13 @@ export default function App() {
                                 }}
                                 onTitle={(title) => {
                                   const clean = cleanTitle(title, tab.autoTitle ?? tab.title);
-                                  updateTab(tab.key, { title: clean, autoTitle: clean });
+                                  const program = programOf(title);
+                                  updateTab(
+                                    tab.key,
+                                    program
+                                      ? { title: clean, autoTitle: clean, program }
+                                      : { title: clean, autoTitle: clean },
+                                  );
                                 }}
                                 onState={(status) => updateTab(tab.key, { status, exited: false })}
                                 onInfo={(info) => {
@@ -1725,6 +1762,11 @@ export default function App() {
                     if (!session) return;
                     openArea("terminal");
                     session.write(command + (run ? "\r" : ""));
+                    const program = run ? programOf(command) : null;
+                    if (program && activeKey) {
+                      programAt.current.set(activeKey, Date.now());
+                      updateTab(activeKey, { program });
+                    }
                     setSnippets((all) =>
                       all.map((s) =>
                         s.id === snippet.id ? { ...s, uses: (s.uses ?? 0) + 1, lastUsed: Date.now() } : s,

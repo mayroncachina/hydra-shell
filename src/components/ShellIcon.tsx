@@ -3,6 +3,27 @@
 // Simple Icons (CC0). Os logos são marcas dos donos: só identificam o sistema.
 import {
   siAlmalinux,
+  siBun,
+  siDeno,
+  siGit,
+  siGnuemacs,
+  siGo,
+  siKubernetes,
+  siLua,
+  siMongodb,
+  siMysql,
+  siNeovim,
+  siNginx,
+  siNodedotjs,
+  siPhp,
+  siPostgresql,
+  siPython,
+  siRedis,
+  siRuby,
+  siRust,
+  siSqlite,
+  siTmux,
+  siVim,
   siAlpinelinux,
   siDocker,
   siArchlinux,
@@ -53,6 +74,28 @@ const simple: Record<string, [SimpleIcon, string?]> = {
   openbsd: [siOpenbsd],
   linux: [siLinux],
   docker: [siDocker],
+  // Programas em primeiro plano (ver src/tabs/program.ts).
+  vim: [siVim, "#3FBF5F"],
+  neovim: [siNeovim],
+  emacs: [siGnuemacs, "#A58BE0"],
+  git: [siGit],
+  kubernetes: [siKubernetes],
+  python: [siPython, "#5A9FD4"],
+  node: [siNodedotjs],
+  deno: [siDeno, "#E0E0E0"],
+  bun: [siBun, "#FBF0DF"],
+  postgres: [siPostgresql, "#6A8FE8"],
+  mysql: [siMysql, "#5A93C2"],
+  redis: [siRedis],
+  mongodb: [siMongodb],
+  sqlite: [siSqlite, "#4FA3D1"],
+  tmux: [siTmux],
+  rust: [siRust, "#DEA584"],
+  go: [siGo],
+  php: [siPhp, "#8F93D1"],
+  ruby: [siRuby],
+  lua: [siLua, "#7A7FE0"],
+  nginx: [siNginx],
 };
 
 /** Ícones genéricos (traço, 16×16) para escolher à mão na aba ou na conexão. */
@@ -67,6 +110,7 @@ const GENERIC: Record<string, string> = {
   terminal: "M2 2.5h12v11H2z M4.5 6l2 2-2 2 M8 10.5h3.5",
   seguro: "M4 7.5h8v6H4z M5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5 M8 10v1.5",
   rapido: "M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z",
+  monitor: "M1.5 8.5h3l2-5 3 9 2-4h3",
 };
 
 /** Nomes na tela (os ids ficam em hosts.toml e sessoes.json). */
@@ -105,6 +149,8 @@ export const SYSTEM_ICONS: [string, string][] = [
 /** Nome do sistema para mostrar ("ubuntu" → "Ubuntu"). */
 export function iconName(icon: string): string {
   if (icon.startsWith(CUSTOM_PREFIX)) return "Ícone próprio";
+  if (icon === "monitor") return "monitor de processos";
+  if (simple[icon] && !SYSTEM_ICONS.some(([id]) => id === icon)) return simple[icon][0].title;
   return [...SYSTEM_ICONS, ...GENERIC_ICONS].find(([id]) => id === icon)?.[1] ?? icon;
 }
 

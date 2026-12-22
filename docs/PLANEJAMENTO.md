@@ -242,7 +242,7 @@ Ver detalhes na seção 6b.
 - [x] Guardar o SO detectado no host (cache) para mostrar o ícone antes de conectar (só nas conexões do `hosts.toml`)
 - [x] Bolinha de status sobreposta ao ícone (verde conectado, amarelo reconectando, vazio offline)
 - [x] Usuário pode trocar o ícone manualmente (campo Ícone na conexão)
-- [ ] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba
+- [x] Extra: ícone do programa em primeiro plano (vim, htop, docker, git…) na aba — feito em 22/12/2026: pelo comando digitado ou rodado por snippet e pelo título (vim, nvim, htop, git, docker, kubectl, python, node, psql…); some quando o shell volta ao prompt vazio
 
 ### Atalhos de teclado (pedido do usuário)
 
