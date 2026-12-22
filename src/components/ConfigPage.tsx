@@ -4,6 +4,9 @@
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import {
+  aiCheck,
+  aiSetKey,
+  aiStatus,
   openConfigFolder,
   setConfigValue,
   setTheme,
@@ -17,7 +20,18 @@ import { PluginsPanel } from "./PluginsPanel";
 import "./Frame.css";
 
 export type ConfigSection =
-  "aparencia" | "terminal" | "perfis" | "ssh" | "abas" | "atalhos" | "plugins" | "sync" | "http" | "dados" | "sobre";
+  | "aparencia"
+  | "terminal"
+  | "perfis"
+  | "ssh"
+  | "abas"
+  | "atalhos"
+  | "plugins"
+  | "sync"
+  | "http"
+  | "ia"
+  | "dados"
+  | "sobre";
 
 const SECTIONS: { id: ConfigSection; label: string }[] = [
   { id: "aparencia", label: "Aparência e temas" },
@@ -29,6 +43,7 @@ const SECTIONS: { id: ConfigSection; label: string }[] = [
   { id: "plugins", label: "Plugins" },
   { id: "sync", label: "Sincronização" },
   { id: "http", label: "Requisições HTTP" },
+  { id: "ia", label: "IA" },
   { id: "dados", label: "Dados e busca" },
 ];
 
@@ -63,7 +78,7 @@ interface Props {
 export function ConfigPage(props: Props) {
   const { section, settings, onSection, onClose } = props;
   const [error, setError] = useState<string | null>(null);
-  const save = (s: "aparencia" | "terminal", key: string, value: string | number | boolean) =>
+  const save = (s: "aparencia" | "terminal" | "ia", key: string, value: string | number | boolean) =>
     void setConfigValue(s, key, value)
       .then(() => setError(null))
       .catch((e) => setError(String(e)));
@@ -143,6 +158,7 @@ export function ConfigPage(props: Props) {
               text="Tempo limite, redirecionamentos, cookies por ambiente e verificação TLS. Hoje vale o padrão: 30 s, segue redirecionamentos, verifica TLS."
             />
           )}
+          {section === "ia" && <AiSection settings={settings} save={save} />}
           {section === "dados" && (
             <Soon
               title="Dados e busca"
@@ -156,7 +172,7 @@ export function ConfigPage(props: Props) {
   );
 }
 
-type Save = (s: "aparencia" | "terminal", key: string, value: string | number | boolean) => void;
+type Save = (s: "aparencia" | "terminal" | "ia", key: string, value: string | number | boolean) => void;
 
 function Head({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
   return (
@@ -349,6 +365,161 @@ function TerminalSection({ settings, shells, save }: Props & { save: Save }) {
         </div>
       </section>
     </>
+  );
+}
+
+function AiSection({ settings, save }: { settings: Settings | null; save: Save }) {
+  const ai = settings?.config.ai;
+  const provider = ai?.provider ?? "desligada";
+  const [hasKey, setHasKey] = useState(false);
+  const [key, setKey] = useState("");
+  const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    void aiStatus().then((s) => setHasKey(s.hasKey));
+  }, []);
+  useEffect(() => setCheck(null), [provider]);
+
+  const test = () => {
+    setBusy(true);
+    setCheck(null);
+    aiCheck()
+      .then((text) => setCheck({ ok: true, text }))
+      .catch((e) => setCheck({ ok: false, text: String(e) }))
+      .finally(() => setBusy(false));
+  };
+  const saveKey = (value: string) =>
+    aiSetKey(value)
+      .then(() => {
+        setHasKey(!!value.trim());
+        setKey("");
+        setCheck({ ok: true, text: value.trim() ? "Chave guardada no cofre do sistema." : "Chave apagada do cofre." });
+      })
+      .catch((e) => setCheck({ ok: false, text: String(e) }));
+
+  return (
+    <>
+      <Head
+        title="IA"
+        text="Explicar o último comando e sugerir um comando a partir do que você quer fazer. Só roda quando você pede, pela paleta de comandos."
+      />
+      <section className="config__card">
+        <label className="config__row">
+          <span>
+            Provedor
+            <small>Começa desligada</small>
+          </span>
+          <select value={provider} onChange={(e) => save("ia", "provedor", e.target.value)}>
+            <option value="desligada">Desligada</option>
+            <option value="ollama">Ollama (no seu computador)</option>
+            <option value="claude">Claude (na nuvem)</option>
+          </select>
+        </label>
+        {provider === "ollama" && (
+          <>
+            <TextRow
+              label="Modelo"
+              hint="Baixe antes com: ollama pull <modelo>"
+              value={ai?.ollamaModel ?? ""}
+              onSave={(v) => save("ia", "modelo_ollama", v)}
+            />
+            <TextRow
+              label="Endereço do Ollama"
+              hint="O padrão é este computador"
+              value={ai?.ollamaUrl ?? ""}
+              onSave={(v) => save("ia", "endereco_ollama", v)}
+            />
+          </>
+        )}
+        {provider === "claude" && (
+          <>
+            <div className="config__row">
+              <span>
+                Chave da API
+                <small>
+                  {hasKey ? "Guardada no cofre do sistema" : "Crie no console da Anthropic (platform.claude.com)"}
+                </small>
+              </span>
+              <span className="config__inline">
+                <input
+                  type="password"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder={hasKey ? "•••••••• (trocar)" : "sk-ant-…"}
+                  value={key}
+                  onChange={(e) => setKey(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && key.trim() && void saveKey(key)}
+                />
+                <button className="row-btn" disabled={!key.trim()} onClick={() => void saveKey(key)}>
+                  Guardar
+                </button>
+                {hasKey && (
+                  <button className="row-btn" onClick={() => void saveKey("")}>
+                    Apagar
+                  </button>
+                )}
+              </span>
+            </div>
+            <TextRow
+              label="Modelo"
+              hint="O padrão é claude-opus-5-5"
+              value={ai?.claudeModel ?? ""}
+              onSave={(v) => save("ia", "modelo_claude", v)}
+            />
+          </>
+        )}
+        {provider !== "desligada" && (
+          <div className="config__row">
+            <span>
+              Testar
+              <small>
+                {provider === "ollama" ? "Vê se o Ollama responde e tem o modelo" : "Vê se a chave está guardada"}
+              </small>
+            </span>
+            <button className="row-btn" disabled={busy} onClick={test}>
+              {busy ? "Testando…" : "Testar"}
+            </button>
+          </div>
+        )}
+      </section>
+      {check && <p className={check.ok ? "config__hint" : "req__error"}>{check.text}</p>}
+      <p className="config__hint">
+        {provider === "claude"
+          ? "Com a Claude, o comando e o que ele mostrou vão para a API da Anthropic, só quando você pede. Não mande saídas com senhas ou dados sigilosos."
+          : "Com o Ollama, nada sai do seu computador. Um comando sugerido só roda depois que você aperta Enter no terminal."}
+      </p>
+    </>
+  );
+}
+
+/** Uma linha de texto que grava ao sair do campo ou apertar Enter. */
+function TextRow({
+  label,
+  hint,
+  value,
+  onSave,
+}: {
+  label: string;
+  hint: string;
+  value: string;
+  onSave: (value: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <label className="config__row">
+      <span>
+        {label}
+        <small>{hint}</small>
+      </span>
+      <input
+        value={text}
+        spellCheck={false}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={() => text.trim() && text.trim() !== value && onSave(text.trim())}
+        onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+      />
+    </label>
   );
 }
 

@@ -37,6 +37,35 @@ pub struct Config {
     pub profiles: Vec<ProfileConfig>,
     #[serde(rename(deserialize = "gravacao"))]
     pub recording: RecordingConfig,
+    #[serde(rename(deserialize = "ia"))]
+    pub ai: AiConfig,
+}
+
+/// `[ia]`: a IA opcional (explicar comando, sugerir comando). Começa desligada.
+/// A chave da API da Claude não fica aqui: vai para o cofre do sistema.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct AiConfig {
+    /// "desligada", "ollama" (no computador) ou "claude" (na nuvem).
+    #[serde(rename(deserialize = "provedor"))]
+    pub provider: String,
+    #[serde(rename(deserialize = "modelo_ollama"))]
+    pub ollama_model: String,
+    #[serde(rename(deserialize = "endereco_ollama"))]
+    pub ollama_url: String,
+    #[serde(rename(deserialize = "modelo_claude"))]
+    pub claude_model: String,
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        Self {
+            provider: "desligada".into(),
+            ollama_model: "qwen2.5-coder:7b".into(),
+            ollama_url: "http://127.0.0.1:11434".into(),
+            claude_model: "claude-opus-5-5".into(),
+        }
+    }
 }
 
 /// `[gravacao]`: quais conexões gravam sozinhas e por quanto tempo as gravações ficam.
@@ -472,7 +501,7 @@ mod tests {
 }
 
 /// Chaves que a tela de Configurações pode mudar, e o tipo de cada uma.
-const EDITABLE: [(&str, &str, &str); 9] = [
+const EDITABLE: [(&str, &str, &str); 13] = [
     ("aparencia", "fonte", "texto"),
     ("aparencia", "tamanho_fonte", "numero"),
     ("aparencia", "cursor", "texto"),
@@ -482,6 +511,10 @@ const EDITABLE: [(&str, &str, &str); 9] = [
     ("terminal", "restaurar_sessoes", "booleano"),
     ("gravacao", "grupos", "lista"),
     ("gravacao", "dias", "inteiro"),
+    ("ia", "provedor", "texto"),
+    ("ia", "modelo_ollama", "texto"),
+    ("ia", "endereco_ollama", "texto"),
+    ("ia", "modelo_claude", "texto"),
 ];
 
 /// Grava uma opção da tela de Configurações no config.toml (comentários ficam).

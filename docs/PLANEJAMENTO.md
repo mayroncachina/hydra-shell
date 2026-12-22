@@ -378,7 +378,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Túneis (local, remoto, dinâmico/SOCKS) com painel de status: tela Túneis com desenho, tráfego, conexões abertas, "porta em uso" com sugestão de outra porta, abrir sempre que conectar e aceitar da rede local; voltam a valer quando a conexão reconecta
 - [x] Gravação de sessões (formato asciinema): tela Gravações com lista por dia, player com linha do tempo, velocidade, marcas nos comandos e pausas longas puladas, exportar .cast e copiar texto; regras em `[gravacao]` (grupos que gravam sozinhos ao conectar e dias que as gravações ficam). Só a saída é gravada, o que se digita não entra
 - [x] Conexão serial
-- [ ] IA: explicar erro, sugerir comando
+- [x] IA: explicar erro, sugerir comando — feito em 22/12/2026: "IA: explicar o último comando" e "IA: sugerir um comando" na paleta; Configurações › IA com Ollama (local) ou Claude (nuvem, chave no cofre), desligada por padrão; o comando sugerido vai para o terminal sem Enter. Ainda não tem: botão "Explicar erro" na marca do comando (o terminal não sabe o código de saída)
 - [ ] Sincronização entre dispositivos (criptografada ponta a ponta)
 
 ---
@@ -509,7 +509,7 @@ novo-cmd/  (raiz do projeto)
 - [ ] **Formato de config:** TOML (proposto e já usado em `config/atalhos.toml`) ou JSON
 - [x] **Plugins:** JS/TS em sandbox primeiro (decidido em 21/12/2026); WASM pode entrar depois com a mesma API
 - [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado
-- [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional?
+- [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional? — proposta em uso: as duas (Ollama ou Claude), desligada por padrão; falta a confirmação
 - [ ] **Distribuição:** winget, Homebrew, Flathub, AUR, site próprio
 
 ---

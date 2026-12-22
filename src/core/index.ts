@@ -78,3 +78,5 @@ export {
 export type { Cast, CastEvent, RecordingInfo } from "./recordings";
 export { SERIAL_BAUDS, serialPorts } from "./serial";
 export type { SerialOptions, SerialPortInfo } from "./serial";
+export { aiCheck, aiExplain, aiSetKey, aiStatus, aiSuggest } from "./ai";
+export type { AiProvider, AiStatus, AiSuggestion } from "./ai";

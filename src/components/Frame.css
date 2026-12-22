@@ -633,3 +633,10 @@
 .statusbar__rec {
   color: #ff6b5e;
 }
+
+/* Campo com botões na mesma linha (Configurações › IA). */
+.config__inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

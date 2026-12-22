@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Configuração lida pelo núcleo (config.toml + atalhos.toml), já com os padrões.
+import type { AiProvider } from "./ai";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -13,6 +14,7 @@ export interface Settings {
       restoreSessions: boolean;
     };
     recording: { groups: string[]; days: number };
+    ai: { provider: AiProvider; ollamaModel: string; ollamaUrl: string; claudeModel: string };
   };
   /** Ação (ex.: "aba.nova") → combinações. Lista vazia = sem atalho. */
   shortcuts: Record<string, string[]>;
@@ -37,7 +39,7 @@ export function setTheme(theme: string): Promise<void> {
 
 /** Grava uma opção da tela de Configurações (só as que o núcleo aceita). */
 export function setConfigValue(
-  section: "aparencia" | "terminal" | "gravacao",
+  section: "aparencia" | "terminal" | "gravacao" | "ia",
   key: string,
   value: string | number | boolean | string[],
 ): Promise<void> {

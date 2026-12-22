@@ -59,6 +59,8 @@ tauri-plugin-clipboard-manager = "2"
 russh-sftp = "4"
 # Sem libudev: no Linux a lista de portas sai do /sys, sem pedir a biblioteca do sistema.
 serialport = { version = "4.10", default-features = false }
+# Cliente oficial da API da Claude (IA opcional). Sem o aws-lc: usa o rustls com o ring, como o reqwest daqui.
+anthropic = { version = "0.4.0", default-features = false, features = ["rustls-no-provider"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

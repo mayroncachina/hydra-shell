@@ -30,7 +30,13 @@ import {
 } from "./core";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
-import { sendTerminalAction, TerminalView, setPasteFilter, type TerminalAppearance } from "./components/TerminalView";
+import {
+  sendTerminalAction,
+  TerminalView,
+  setPasteFilter,
+  type TerminalAppearance,
+  type TerminalHandle,
+} from "./components/TerminalView";
 import { CloseTabDialog } from "./components/CloseTabDialog";
 import { QuickConnect } from "./components/QuickConnect";
 import { HostDialog } from "./components/HostDialog";
@@ -63,6 +69,7 @@ import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
 import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
 import { SerialDialog } from "./components/SerialDialog";
+import { AiPanel, type AiMode } from "./components/AiPanel";
 import { RecordingsPage, useRecordings, type RecordPlace } from "./components/RecordingsPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
@@ -131,6 +138,13 @@ export default function App() {
   const [hostErrors, setHostErrors] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [serialOpen, setSerialOpen] = useState(false);
+  const [ai, setAi] = useState<{
+    mode: AiMode;
+    key: string | null;
+    command: string;
+    output: string;
+    context: string;
+  } | null>(null);
   const [editingHost, setEditingHost] = useState<Host | null>(null);
   const [containersOpen, setContainersOpen] = useState(false);
   /** Texto inicial da paleta aberta (">" para ações), ou null com ela fechada. */
@@ -153,6 +167,9 @@ export default function App() {
   const activeKeyRef = useRef<string | null>(null);
   const hostRef = useRef<PluginHost | null>(null);
   const sessions = useRef(new Map<string, TerminalSession>());
+  // Terminal de cada aba e o último comando rodado nela (com a linha onde começou), para a IA.
+  const terms = useRef(new Map<string, TerminalHandle["term"]>());
+  const lastCommand = useRef(new Map<string, { command: string; row: number }>());
 
   const group = groups.find((g) => g.key === activeGroup) ?? null;
   const activeKey = group?.focus ?? null;
@@ -379,6 +396,26 @@ export default function App() {
     },
     [place],
   );
+
+  /** Abre a IA para a aba em foco: o último comando e o que ele mostrou, ou um pedido novo. */
+  const openAi = (mode: AiMode) => {
+    const key = activeKeyRef.current;
+    const tab = tabs.find((t) => t.key === key);
+    const term = key ? terms.current.get(key) : undefined;
+    let command = "";
+    let output = "";
+    if (mode === "explicar" && term && key) {
+      const b = term.buffer.active;
+      const last = lastCommand.current.get(key);
+      // Do comando até o fim; sem comando, a tela visível.
+      const from = last && last.row <= b.length - 1 ? last.row + 1 : b.viewportY;
+      const lines: string[] = [];
+      for (let y = from; y < b.length; y++) lines.push(b.getLine(y)?.translateToString(true) ?? "");
+      output = lines.join("\n").replace(/\n+$/, "");
+      command = last?.command ?? "";
+    }
+    setAi({ mode, key, command, output, context: describeTab(tab, shells) });
+  };
 
   /** Aba ligada a uma porta serial. */
   const openSerial = useCallback(
@@ -657,6 +694,7 @@ export default function App() {
   const dialogOpen =
     quickOpen ||
     serialOpen ||
+    ai !== null ||
     editingHost !== null ||
     containersOpen ||
     filesOpen ||
@@ -1000,6 +1038,18 @@ export default function App() {
         run: () => setSerialOpen(true),
       },
       {
+        id: "ia.explicar",
+        group: "IA",
+        label: "IA: explicar o último comando",
+        run: () => openAi("explicar"),
+      },
+      {
+        id: "ia.sugerir",
+        group: "IA",
+        label: "IA: sugerir um comando",
+        run: () => openAi("sugerir"),
+      },
+      {
         id: "app.historico",
         group: "Histórico",
         label: "Histórico de comandos",
@@ -1284,6 +1334,11 @@ export default function App() {
                                   tab.docker?.mode === "shell" || !tab.docker
                                     ? (command) => {
                                         recordCommand(tab, command);
+                                        const t = terms.current.get(tab.key);
+                                        if (t) {
+                                          const b = t.buffer.active;
+                                          lastCommand.current.set(tab.key, { command, row: b.baseY + b.cursorY });
+                                        }
                                         const s = sessions.current.get(tab.key);
                                         if (s) recordings.mark(s.id, command);
                                       }
@@ -1295,9 +1350,14 @@ export default function App() {
                                     : (typed) => suggestFor(tab, typed)
                                 }
                                 isAcceptKey={isAcceptKey}
+                                onReady={(handle) => terms.current.set(tab.key, handle.term)}
                                 onSession={(session) => {
                                   if (session) sessions.current.set(tab.key, session);
-                                  else sessions.current.delete(tab.key);
+                                  else {
+                                    sessions.current.delete(tab.key);
+                                    terms.current.delete(tab.key);
+                                    lastCommand.current.delete(tab.key);
+                                  }
                                 }}
                                 onTitle={(title) =>
                                   updateTab(tab.key, {
@@ -1514,6 +1574,24 @@ export default function App() {
           initial={palette}
           shortcut={label(shortcuts, "app.paleta")}
           onClose={() => setPalette(null)}
+        />
+      )}
+      {ai && (
+        <AiPanel
+          mode={ai.mode}
+          command={ai.command}
+          output={ai.output}
+          context={ai.context}
+          onClose={() => setAi(null)}
+          onOpenSettings={() => {
+            setAi(null);
+            setConfigSection("ia");
+          }}
+          onPaste={(command) => {
+            // Sem Enter: a pessoa confere e roda.
+            if (ai.key) sessions.current.get(ai.key)?.write(command.replace(/[\r\n]+/g, " "));
+            setAi(null);
+          }}
         />
       )}
       {serialOpen && (
@@ -1748,4 +1826,20 @@ function localIcon(): string {
   if (ua.includes("Windows")) return "windows";
   if (ua.includes("Mac")) return "apple";
   return "linux";
+}
+
+/** Onde a aba roda, em poucas palavras, para a IA usar a sintaxe certa. */
+function describeTab(tab: Tab | undefined, shells: ShellProfile[]): string {
+  const system = navigator.userAgent.includes("Windows")
+    ? "Windows"
+    : navigator.userAgent.includes("Mac")
+      ? "macOS"
+      : "Linux";
+  if (!tab) return `terminal no ${system}`;
+  if (tab.serial) return `console de um aparelho pela porta serial ${tab.serial.port}`;
+  if (tab.docker) return `shell dentro de um container Docker (Linux)`;
+  if (tab.ssh)
+    return `sessão SSH num servidor${tab.icon && tab.icon !== "ssh" ? ` (${tab.icon})` : ""}, provavelmente Linux com bash`;
+  const shell = shells.find((s) => s.id === tab.shellId);
+  return `${shell?.name ?? "shell"} no ${system}`;
 }
