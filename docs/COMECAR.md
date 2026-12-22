@@ -105,7 +105,14 @@ Para a troca ser barata, **os componentes nunca chamam o Tauri direto**: tudo pa
 - Componentes React falam com o núcleo só por `src/core/`, nunca importando `@tauri-apps/api` direto.
 - Segredos nunca passam pelo frontend: senhas e chaves ficam só no Rust e no cofre do sistema.
 - Rust: `cargo fmt` e `cargo clippy` sem avisos. TypeScript: modo `strict`.
-- Commits pequenos, com mensagem curta em português.
+- Commits pequenos, com mensagem curta em português no formato do Conventional Commits:
+  `tipo(área opcional): descrição`. A versão e o CHANGELOG saem disso (ver `cliff.toml`):
+  - `feat:` nova função, sobe a versão menor (0.1.0 → 0.2.0);
+  - `fix:` correção e `perf:` desempenho, sobem a correção (0.1.0 → 0.1.1);
+  - `feat!:` ou `BREAKING CHANGE:` no corpo, quebra de compatibilidade;
+  - `docs:`, `refactor:`, `test:`, `build:`, `ci:`, `chore:` entram no CHANGELOG, mas não
+    lançam versão sozinhos.
+  - Exemplo: `feat(requisicoes): importar coleção do Insomnia`.
 
 ---
 

@@ -32,9 +32,13 @@ automática.
 
 - `.github/workflows/verificar.yml`: a cada push na `main` e em todo pull request, roda
   formatação, clippy sem avisos, testes e TypeScript no Windows.
-- `.github/workflows/versao.yml`: ao enviar uma tag `v<versão>`, gera o `-setup.exe`, os
-  `.msi`, as assinaturas e o `latest.json`, e cria a versão no GitHub como **rascunho**.
-  Também dá para rodar à mão pela aba Actions.
+- `.github/workflows/release.yml`: a cada push na `main` que traga um commit `feat`, `fix`,
+  `perf`, `sec` ou de quebra de compatibilidade, o git-cliff calcula a próxima versão pelos
+  tipos de commit (ver `cliff.toml` e os combinados em `docs/COMECAR.md`), atualiza o
+  `CHANGELOG.md` e a versão nos arquivos, faz o commit `chore(release): vX.Y.Z` com a tag,
+  gera o `-setup.exe`, os `.msi`, as assinaturas e o `latest.json`, e cria a versão no
+  GitHub como **rascunho**, com as notas do changelog. Pela aba Actions dá para rodar à
+  mão e forçar `patch`, `minor` ou `major`. A primeira versão sai como 0.1.0.
 
 Antes da primeira vez, cadastre em Settings › Secrets and variables › Actions:
 `TAURI_SIGNING_PRIVATE_KEY` (o conteúdo do arquivo da chave) e
@@ -42,12 +46,10 @@ Antes da primeira vez, cadastre em Settings › Secrets and variables › Action
 
 Para lançar:
 
-1. Suba a versão em `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` e `package.json`.
-2. `git tag v<versão>` e `git push origin v<versão>`. O workflow confere se a tag bate
-   com a versão do app.
-3. Na página de versões, confira o rascunho e publique. O atualizador só enxerga a versão
+1. Faça commits com os tipos certos e envie para a `main`. Não mexa na versão à mão.
+2. Na página de versões, confira o rascunho e publique. O atualizador só enxerga a versão
    publicada e marcada como Latest.
-4. Mande o manifesto para o winget (passo 4 abaixo).
+3. Mande o manifesto para o winget (passo 4 abaixo).
 
 ## Passo a passo de uma versão gerada no computador
 
