@@ -9,6 +9,7 @@ import {
   deleteCapture,
   deleteCollection,
   listCaptures,
+  onHttpProgress,
   GLOBALS,
   listCollections,
   loadDraft,
@@ -286,7 +287,24 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       return;
     }
     const sendId = newId();
-    setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
+    setResults((r) => ({
+      ...r,
+      [req.id]: {
+        ...r[req.id],
+        sending: sendId,
+        error: undefined,
+        progress: [],
+        startedAt: Date.now(),
+        secure: /^https:/i.test(fill(req.url, sendScope).trim()),
+      },
+    }));
+    const stop = await onHttpProgress(sendId, (p) =>
+      setResults((r) =>
+        r[req.id]?.sending === sendId
+          ? { ...r, [req.id]: { ...r[req.id], progress: [...(r[req.id].progress ?? []), p] } }
+          : r,
+      ),
+    ).catch(() => null);
     try {
       const colName = collection ?? cols.find((c) => c.items.some((i) => i.id === req.id))?.name ?? "";
       const response = await sendHttp(sendId, req, useEnv?.name ?? null, {
@@ -304,6 +322,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     } catch (e) {
       setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
     } finally {
+      stop?.();
       setSentCount((n) => n + 1);
     }
   };
@@ -644,6 +663,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
               onTab={setResTab}
               onCopy={(t) => copy(t, "Corpo")}
               onNotice={showNotice}
+              onCancel={cancel}
               onPick={result?.sentId ? (path, value) => setCapture({ path, value }) : undefined}
               picked={capture?.path}
               rules={ruleByPath}

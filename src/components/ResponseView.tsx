@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Painel da resposta: corpo (formatado, bruto ou prévia), headers, cookies e tempo.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { pickSavePath } from "../core";
-import { saveResponseBody, type HttpResponse } from "../core/requests";
+import { saveResponseBody, type HttpProgress, type HttpResponse } from "../core/requests";
 import {
   cellText,
   cookiesOf,
@@ -23,6 +23,11 @@ export interface ResponseResult {
   sentId?: string;
   error?: string;
   sending?: string;
+  /** Fases do envio em andamento, na ordem em que chegaram. */
+  progress?: HttpProgress[];
+  startedAt?: number;
+  /** O endereço é https (a conexão inclui o TLS). */
+  secure?: boolean;
 }
 
 export type ResTab = "corpo" | "headers" | "cookies" | "tempo";
@@ -36,6 +41,8 @@ interface Props {
   onNotice: (text: string) => void;
   /** Sem a aba Tempo (o histórico não guarda as fases). */
   noTiming?: boolean;
+  /** Cancela o envio em andamento. */
+  onCancel?: () => void;
   /** Clicar num valor do JSON: guardar em variável. */
   onPick?: (path: string, value: unknown) => void;
   /** Caminho escolhido agora, para destacar. */
@@ -44,21 +51,25 @@ interface Props {
   rules?: Record<string, string>;
 }
 
-export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming, onPick, picked, rules }: Props) {
+export function ResponseView({
+  result,
+  tab,
+  onTab,
+  onCopy,
+  onNotice,
+  noTiming,
+  onCancel,
+  onPick,
+  picked,
+  rules,
+}: Props) {
   const res = result?.response;
   const json = useMemo(() => (res ? parseJson(res) : null), [res]);
   const [view, setView] = useState<BodyView>("formatado");
   const [path, setPath] = useState("");
   const lines = useMemo(() => (onPick && json?.ok ? jsonLines(json.value) : null), [onPick, json]);
 
-  if (result?.sending) {
-    return (
-      <div className="req__empty">
-        <span className="req__spinner" />
-        <p>Enviando…</p>
-      </div>
-    );
-  }
+  if (result?.sending) return <Sending result={result} onCancel={onCancel} />;
   if (result?.error) {
     return (
       <div className="req-res">
@@ -136,7 +147,9 @@ export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming, o
         </p>
       )}
       {res.insecure && (
-        <p className="req__warn req-res__note">Certificado não verificado, como pedem as Configurações › Requisições HTTP.</p>
+        <p className="req__warn req-res__note">
+          Certificado não verificado, como pedem as Configurações › Requisições HTTP.
+        </p>
       )}
 
       {tab === "corpo" && (
@@ -327,6 +340,74 @@ function JsonTable({ value }: { value: unknown }) {
 }
 
 /** Cores do JSON formatado, sem biblioteca. */
+/** "Enviando": as fases que já passaram, a atual e quanto falta para o tempo limite. */
+function Sending({ result, onCancel }: { result: ResponseResult; onCancel?: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 200);
+    return () => window.clearInterval(t);
+  }, []);
+  const steps = result.progress ?? [];
+  const find = (phase: HttpProgress["phase"]) => [...steps].reverse().find((p) => p.phase === phase);
+  const limit = find("inicio")?.ms ?? 0;
+  const dns = find("dns");
+  const connect = find("conexao");
+  const answer = find("resposta");
+  const down = find("baixando");
+  const elapsed = now - (result.startedAt ?? now);
+  const title = answer
+    ? `Recebendo a resposta…${down ? ` ${formatSize(down.bytes)}` : ""}`
+    : connect
+      ? "Esperando o servidor…"
+      : "Conectando…";
+  const rows: { done: boolean; label: string; value: string }[] = [];
+  if (dns) rows.push({ done: true, label: "Endereço encontrado (DNS)", value: `${dns.ms} ms` });
+  if (connect)
+    rows.push({
+      done: true,
+      label: result.secure ? "Conectado, com conexão segura (TLS)" : "Conectado",
+      value: `${connect.ms} ms`,
+    });
+  if (connect || answer || elapsed > 400)
+    rows.push({
+      done: !!answer,
+      label: answer ? "Servidor respondeu" : "Pedido enviado, esperando resposta",
+      value: answer ? `${answer.ms} ms` : `${Math.round(elapsed / 100) / 10} s`,
+    });
+  const left = limit ? Math.max(0, Math.ceil((limit - elapsed) / 1000)) : null;
+  return (
+    <div className="req__empty res-sending" aria-live="polite">
+      <span className="req__spinner" />
+      <p className="res-sending__title">{title}</p>
+      {rows.length > 0 && (
+        <ul className="res-sending__steps">
+          {rows.map((r) => (
+            <li key={r.label} className={r.done ? "is-done" : ""}>
+              <span className="res-sending__check">{r.done ? "✓" : ""}</span>
+              <span>{r.label}</span>
+              <code>{r.value}</code>
+            </li>
+          ))}
+        </ul>
+      )}
+      {limit > 0 && (
+        <div className="res-sending__limit">
+          <div className="res-sending__bar">
+            <span style={{ width: `${Math.min(100, (elapsed / limit) * 100)}%` }} />
+          </div>
+          <small>Desiste em {left} s · muda em Configurações › Requisições HTTP</small>
+        </div>
+      )}
+      {onCancel && (
+        <button className="row-btn" onClick={onCancel}>
+          Cancelar <kbd>Esc</kbd>
+        </button>
+      )}
+      <p className="req__hint">Pode continuar usando o app. A resposta aparece aqui quando chegar.</p>
+    </div>
+  );
+}
+
 function JsonPick({
   lines,
   onPick,

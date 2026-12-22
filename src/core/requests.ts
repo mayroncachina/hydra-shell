@@ -2,6 +2,7 @@
 // Requisições HTTP: coleções, ambientes e envio. As variáveis `{{nome}}` são trocadas no
 // núcleo, na hora de enviar; os segredos ficam no cofre e só voltam com "Mostrar".
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface KeyValue {
   name: string;
@@ -232,4 +233,16 @@ export function deleteCapture(collection: string, requestId: string, variable: s
 /** Esquece os cookies guardados de um ambiente (ou de todos, com null). */
 export function clearCookies(environment: string | null): Promise<void> {
   return invoke<void>("http_clear_cookies", { environment });
+}
+
+/** Uma fase do envio: "inicio" (ms = tempo limite), "dns", "conexao", "resposta" ou "baixando". */
+export interface HttpProgress {
+  phase: "inicio" | "dns" | "conexao" | "resposta" | "baixando";
+  ms: number;
+  bytes: number;
+}
+
+/** Acompanha o envio `id` (registre antes de chamar sendHttp). */
+export function onHttpProgress(id: string, cb: (p: HttpProgress) => void): Promise<UnlistenFn> {
+  return listen<HttpProgress>(`http://progress/${id}`, (e) => cb(e.payload));
 }

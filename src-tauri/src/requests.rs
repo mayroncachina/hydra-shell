@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
+use tauri::{Emitter, Manager};
 
 const KEYRING_SERVICE: &str = "Hydra Shell";
 /// Ambiente com as variáveis que valem em todos.
@@ -579,13 +580,34 @@ pub struct Timing {
 const MAX_IMAGE: usize = 5 * 1024 * 1024;
 
 /// Camada no conector do reqwest que mede quanto cada conexão (TCP + TLS) levou.
+/// Uma fase do envio, para a tela de "Enviando".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// "inicio", "dns", "conexao", "resposta" ou "baixando".
+    pub phase: &'static str,
+    /// Duração da fase (ou, em "inicio", o tempo limite).
+    pub ms: u64,
+    /// Bytes recebidos até agora ("baixando").
+    pub bytes: u64,
+}
+
+type OnProgress = std::sync::Arc<dyn Fn(Progress) + Send + Sync>;
+
+fn step(on: &Option<OnProgress>, phase: &'static str, ms: u64, bytes: u64) {
+    if let Some(f) = on {
+        f(Progress { phase, ms, bytes });
+    }
+}
+
 #[derive(Clone)]
-struct ConnectTimer(std::sync::Arc<Mutex<Duration>>);
+struct ConnectTimer(std::sync::Arc<Mutex<Duration>>, Option<OnProgress>);
 
 #[derive(Clone)]
 struct TimedConnect<S> {
     inner: S,
     total: std::sync::Arc<Mutex<Duration>>,
+    on: Option<OnProgress>,
 }
 
 impl<S> tower_layer::Layer<S> for ConnectTimer {
@@ -594,6 +616,7 @@ impl<S> tower_layer::Layer<S> for ConnectTimer {
         TimedConnect {
             inner,
             total: self.0.clone(),
+            on: self.1.clone(),
         }
     }
 }
@@ -618,10 +641,13 @@ where
     fn call(&mut self, req: R) -> Self::Future {
         let start = Instant::now();
         let total = self.total.clone();
+        let on = self.on.clone();
         let fut = self.inner.call(req);
         Box::pin(async move {
             let out = fut.await;
-            *total.lock().unwrap() += start.elapsed();
+            let took = start.elapsed();
+            *total.lock().unwrap() += took;
+            step(&on, "conexao", took.as_millis() as u64, 0);
             out
         })
     }
@@ -715,7 +741,7 @@ pub struct SendInfo {
 pub async fn http_send(
     state: tauri::State<'_, HttpState>,
     search: tauri::State<'_, crate::search::SearchState>,
-    settings: tauri::State<'_, crate::config::SettingsState>,
+    app: tauri::AppHandle,
     id: String,
     request: HttpRequest,
     environment: Option<String>,
@@ -737,9 +763,20 @@ pub async fn http_send(
         .and_then(|n| load_environment(n).ok().flatten())
         .is_some_and(|e| e.protected);
     let sent = request.clone();
-    let cfg = settings.0.lock().unwrap().config.http.clone();
+    let cfg = app
+        .state::<crate::config::SettingsState>()
+        .0
+        .lock()
+        .unwrap()
+        .config
+        .http
+        .clone();
     let keep = cfg.history_per_collection as usize;
-    let result = perform(&state.0, id.clone(), request, environment, &cfg).await;
+    let event = format!("http://progress/{id}");
+    let on: OnProgress = std::sync::Arc::new(move |p| {
+        let _ = app.emit(&event, p);
+    });
+    let result = perform(&state.0, id.clone(), request, environment, &cfg, Some(on)).await;
     let mut entry = crate::http_history::HistoryEntry {
         id: id.clone(),
         at: std::time::SystemTime::now()
@@ -848,6 +885,7 @@ fn client_for(
     url: &reqwest::Url,
     environment: Option<&str>,
     connect_total: std::sync::Arc<Mutex<Duration>>,
+    on: Option<OnProgress>,
 ) -> Result<(reqwest::Client, bool), String> {
     let insecure = url.scheme() == "https"
         && (!cfg.verify_tls
@@ -860,7 +898,7 @@ fn client_for(
         cfg.user_agent.trim().to_string()
     };
     let mut builder = reqwest::Client::builder()
-        .connector_layer(ConnectTimer(connect_total))
+        .connector_layer(ConnectTimer(connect_total, on))
         .timeout(Duration::from_secs(
             cfg.timeout.clamp(1, MAX_TIMEOUT_S) as u64
         ))
@@ -902,6 +940,7 @@ async fn perform(
     request: HttpRequest,
     environment: Option<String>,
     cfg: &crate::config::HttpConfig,
+    on: Option<OnProgress>,
 ) -> Result<HttpResponse, String> {
     let max_body = cfg.max_body_mb.clamp(1, MAX_BODY_MB) as usize * 1024 * 1024;
     crypto();
@@ -1022,7 +1061,13 @@ async fn perform(
         parsed.query_pairs_mut().append_pair(&k, &v);
     }
     let connect_total = std::sync::Arc::new(Mutex::new(Duration::ZERO));
-    let (client, insecure) = client_for(cfg, &parsed, env_name.as_deref(), connect_total.clone())?;
+    let (client, insecure) = client_for(
+        cfg,
+        &parsed,
+        env_name.as_deref(),
+        connect_total.clone(),
+        on.clone(),
+    )?;
     let mut builder = client.request(method, parsed.clone());
     let has_content_type = !is_multipart
         && headers
@@ -1051,6 +1096,12 @@ async fn perform(
     let start = Instant::now();
     let host = parsed.host_str().unwrap_or("").to_string();
     let port = parsed.port_or_known_default().unwrap_or(80);
+    step(
+        &on,
+        "inicio",
+        cfg.timeout.clamp(1, MAX_TIMEOUT_S) as u64 * 1000,
+        0,
+    );
     let work = async {
         // O nome é resolvido antes, só para medir: o reqwest resolve de novo, já do cache.
         let dns_ms = if host.parse::<std::net::IpAddr>().is_err()
@@ -1059,12 +1110,15 @@ async fn perform(
         {
             let t = Instant::now();
             let _ = tokio::net::lookup_host((host.as_str(), port)).await;
-            Some(t.elapsed().as_millis() as u64)
+            let ms = t.elapsed().as_millis() as u64;
+            step(&on, "dns", ms, 0);
+            Some(ms)
         } else {
             None
         };
         let response = builder.send().await.map_err(|e| explain(&e))?;
         let headers_at = start.elapsed();
+        step(&on, "resposta", headers_at.as_millis() as u64, 0);
         let version = format!("{:?}", response.version());
         let status = response.status();
         let final_url = response.url().to_string();
@@ -1081,8 +1135,18 @@ async fn perform(
         let mut response = response;
         let mut bytes = Vec::new();
         let mut size = 0usize;
+        let mut told = Instant::now();
         while let Some(chunk) = response.chunk().await.map_err(|e| explain(&e))? {
             size += chunk.len();
+            if told.elapsed() >= Duration::from_millis(200) {
+                told = Instant::now();
+                step(
+                    &on,
+                    "baixando",
+                    start.elapsed().as_millis() as u64,
+                    size as u64,
+                );
+            }
             if bytes.len() < max_body {
                 let room = max_body - bytes.len();
                 bytes.extend_from_slice(&chunk[..chunk.len().min(room)]);
@@ -1215,17 +1279,17 @@ mod tests {
         let t = std::sync::Arc::new(Mutex::new(Duration::ZERO));
         let https = |u: &str| reqwest::Url::parse(u).unwrap();
         assert!(
-            client_for(&cfg, &https("https://localhost/"), None, t.clone())
+            client_for(&cfg, &https("https://localhost/"), None, t.clone(), None)
                 .unwrap()
                 .1
         );
         assert!(
-            !client_for(&cfg, &https("https://exemplo.com/"), None, t.clone())
+            !client_for(&cfg, &https("https://exemplo.com/"), None, t.clone(), None)
                 .unwrap()
                 .1
         );
         assert!(
-            !client_for(&cfg, &https("http://localhost/"), None, t.clone())
+            !client_for(&cfg, &https("http://localhost/"), None, t.clone(), None)
                 .unwrap()
                 .1
         );
@@ -1233,7 +1297,7 @@ mod tests {
             proxy: "manual".into(),
             ..Default::default()
         };
-        assert!(client_for(&manual, &https("https://exemplo.com/"), None, t).is_err());
+        assert!(client_for(&manual, &https("https://exemplo.com/"), None, t, None).is_err());
     }
 
     #[test]
@@ -1294,6 +1358,7 @@ mod tests {
                 request,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
             ))
             .unwrap();
         assert_eq!(r.status, 200);
@@ -1318,6 +1383,7 @@ mod tests {
                 missing,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
             ))
             .unwrap_err();
         assert!(err.contains("nada_aqui"), "{err}");
@@ -1332,6 +1398,7 @@ mod tests {
                 refused,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
             ))
             .unwrap_err();
         assert!(err.contains("recusada"), "{err}");
@@ -1362,6 +1429,7 @@ mod tests {
                 request,
                 None,
                 &crate::config::HttpConfig::default(),
+                None,
             ))
             .unwrap();
         assert!(r.timing.dns_ms.is_none(), "IP não resolve nome");
