@@ -168,6 +168,14 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     else if (hit.doc.source === "gravacoes") onOpenRecording(String(hit.doc.meta?.id ?? ""), markTime(hit));
   };
 
+  /** Busca por significado com o texto deste resultado (oferece ligar, se ainda não está). */
+  const similar = (hit: SearchHit) => {
+    const text = (hit.doc.source === "http" ? hit.doc.summary : `${hit.doc.title} ${hit.doc.summary}`).trim();
+    setQuery(text.slice(0, 200));
+    if (ready) setMeaning(true);
+    else setOffer(true);
+  };
+
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Escape") {
       e.preventDefault();
@@ -356,7 +364,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
             })}
           </div>
           <div className="search__detail">
-            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} onOpenAt={(t) => onOpenRecording(String(current.doc.meta?.id ?? ""), t)} /> : <div className="search__empty" />}
+            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} onOpenAt={(t) => onOpenRecording(String(current.doc.meta?.id ?? ""), t)} onSimilar={() => similar(current)} /> : <div className="search__empty" />}
           </div>
         </div>
         <div className="containers__foot search__foot">
@@ -425,6 +433,7 @@ function Detail({
   onCopy,
   onPrimary,
   onOpenAt,
+  onSimilar,
 }: {
   hit: SearchHit;
   words: string[];
@@ -434,6 +443,7 @@ function Detail({
   onPrimary: (run: boolean) => void;
   /** Abre a gravação neste segundo. */
   onOpenAt: (seconds: number) => void;
+  onSimilar: () => void;
 }) {
   const s = SOURCES[hit.doc.source] ?? { label: hit.doc.source, cls: "" };
   const leafKeys = hit.paths.map(([p]) => p.split(".").pop()?.replace("[]", "") ?? "").filter(Boolean);
@@ -548,6 +558,9 @@ function Detail({
             </button>
           </>
         )}
+        <button className="row-btn" title="Busca por significado com o texto deste resultado" onClick={onSimilar}>
+          Buscar parecidos
+        </button>
       </div>
     </div>
   );
