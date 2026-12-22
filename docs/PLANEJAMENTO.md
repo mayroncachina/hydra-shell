@@ -344,7 +344,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Variáveis **Globais** valem em todos os ambientes; o valor do ambiente vence quando o nome se repete
 - [x] Segredos aparecem como •••• com botão Mostrar; ficam no cofre, e o arquivo `.hydra/requisicoes/ambientes/<nome>.json` vai pro git sem eles
 - [x] Aviso de variável sem valor antes de enviar; prévia da URL resolvida
-- [ ] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — **feito em parte:** confirmação, destaque e só leitura; falta a rota padrão
+- [x] Proteção por ambiente: confirmar métodos que alteram dados, destacar em vermelho, só leitura (só GET) e rota padrão (direto, SSH ou túnel) — feito em 22/12: a rota (direto ou pelo SSH de uma aba) é guardada por ambiente; para um túnel já aberto, basta apontar para localhost:porta
 - [x] Variáveis automáticas: `{{$uuid}}`, `{{$timestamp}}`, `{{$randomInt}}`, `{{$env.NOME}}`
 - [x] **Criar e editar:** nova requisição e nova pasta, salvar (Ctrl+S) na pasta escolhida, marca de "não salva", rascunho guardado se o app fechar; menu ⋯ com Renomear (F2), Duplicar (Ctrl+D), Mover, Copiar como curl, Gerar código e Excluir — nova pasta (botão ▤+), mover pela pasta ou pelo seletor de coleção, rascunho cifrado que volta ao abrir
 - [x] Corpo em JSON, formulário, multipart (arquivos) ou texto, com Content-Type automático
