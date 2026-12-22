@@ -23,6 +23,7 @@ import {
   siRockylinux,
   type SimpleIcon,
 } from "simple-icons";
+import { CUSTOM_PREFIX, useCustomIcons } from "../core";
 import windows from "../assets/os/windows.svg";
 import ubuntu from "../assets/os/ubuntu.svg";
 import apple from "../assets/os/apple.svg";
@@ -103,10 +104,19 @@ export const SYSTEM_ICONS: [string, string][] = [
 
 /** Nome do sistema para mostrar ("ubuntu" → "Ubuntu"). */
 export function iconName(icon: string): string {
+  if (icon.startsWith(CUSTOM_PREFIX)) return "Ícone próprio";
   return [...SYSTEM_ICONS, ...GENERIC_ICONS].find(([id]) => id === icon)?.[1] ?? icon;
 }
 
+/** Ícone enviado pela pessoa (SVG/PNG). Sem o arquivo (apagado ou de outro computador), o genérico. */
+function CustomShellIcon({ id }: { id: string }) {
+  const found = useCustomIcons().find((i) => i.id === id);
+  if (!found) return <ShellIcon icon="terminal" />;
+  return <img className="shell-icon shell-icon--custom" src={found.dataUrl} alt="" draggable={false} />;
+}
+
 export function ShellIcon({ icon }: { icon: string }) {
+  if (icon.startsWith(CUSTOM_PREFIX)) return <CustomShellIcon id={icon} />;
   const generic = GENERIC[icon];
   if (generic) {
     return (

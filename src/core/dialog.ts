@@ -3,8 +3,11 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 
 /** Caminho de um arquivo escolhido pela pessoa, ou null se ela cancelar. */
-export async function pickFile(title: string): Promise<string | null> {
-  const path = await open({ multiple: false, directory: false, title });
+export async function pickFile(
+  title: string,
+  filters?: { name: string; extensions: string[] }[],
+): Promise<string | null> {
+  const path = await open({ multiple: false, directory: false, title, filters });
   return typeof path === "string" ? path : null;
 }
 

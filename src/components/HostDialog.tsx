@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { hostTarget, testSshConnection, type Host, type SshTestResult } from "../core";
 import { ShellIcon } from "./ShellIcon";
+import { CustomIconChoices } from "./CustomIconChoices";
 import "./Connections.css";
 
 /** Ícones que dá para escolher à mão (vazio = o do sistema detectado). */
@@ -163,6 +164,11 @@ export function HostDialog({ initial, groups, jumpChoices, hosts, onSave, onDele
                   <ShellIcon icon={icon} />
                 </button>
               ))}
+              <CustomIconChoices
+                selected={host.icon ?? ""}
+                itemClass="icon-picker__item"
+                onPick={(id) => set("icon", id)}
+              />
             </div>
           </div>
 

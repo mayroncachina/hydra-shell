@@ -9,6 +9,7 @@ mod history;
 mod hosts;
 mod http_capture;
 mod http_history;
+mod icons;
 mod plugins;
 mod pty;
 mod recording;
@@ -82,6 +83,9 @@ pub fn run() {
             config::open_config_folder,
             workspace::load_workspace,
             workspace::save_workspace,
+            icons::icons_import,
+            icons::icons_list,
+            icons::icons_remove,
             snippets::snippets_list,
             snippets::snippets_save,
             snippets::snippets_remove,

@@ -270,7 +270,7 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar ícone e cor…" na conexão.
 - [x] **Renomear sessão**: texto livre + variáveis `{usuario}`, `{host}`, `{pasta}`, `{programa}`, `{so}` — feito em 22/12/2026: lápis na aba, duplo clique, F2 ou a paleta abrem "Personalizar sessão"; {pasta} e {programa} saem do título que o shell manda
 - [x] Opção de deixar o programa mudar o título (sequências OSC 0/2) — feito: com nome próprio, vale o que o programa mandar depois
-- [ ] **Trocar ícone**: automático (SO detectado) · ícones de sistemas · ícones genéricos (servidor, banco, nuvem, container, roteador…) · enviar SVG/PNG próprio — feito em parte (22/12/2026): automático, sistemas e genéricos; falta enviar SVG/PNG próprio
+- [x] **Trocar ícone**: automático (SO detectado) · ícones de sistemas · ícones genéricos (servidor, banco, nuvem, container, roteador…) · enviar SVG/PNG próprio — feito em 22/12/2026: automático, sistemas, genéricos e "Enviar SVG/PNG…" (até 256 KB, em `icones/`; SVG com script, eventos ou links externos é recusado; botão direito apaga). Os arquivos de ícone ainda não vão na sincronização: noutro computador aparece o genérico
 - [x] **Cor da aba** (ex.: vermelho para produção) — feito: faixa no topo e um tom no fundo da aba
 - [x] Escopo: só esta aba · sempre para este host · todo o grupo — feito (as duas últimas só para conexões salvas no hosts.toml)
 - [x] Prévia ao vivo da aba e botão "Restaurar padrão"

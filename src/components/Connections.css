@@ -378,3 +378,30 @@ kbd {
   font-size: 11px;
   white-space: pre-wrap;
 }
+
+/* Ícones próprios (SVG/PNG enviados) */
+.shell-icon--custom {
+  object-fit: contain;
+}
+
+.custom-icon__add {
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.custom-icon__error,
+.custom-icon__confirm {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.custom-icon__error {
+  color: var(--status-error, var(--brand-red-light));
+}

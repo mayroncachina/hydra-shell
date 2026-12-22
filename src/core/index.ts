@@ -115,3 +115,5 @@ export type { AboutInfo, UpdateCheck } from "./about";
 export { pickFile, pickFolder, pickSavePath } from "./dialog";
 export { listSnippets, markSnippetUsed, removeSnippet, saveSnippet } from "./snippets";
 export type { Snippet } from "./snippets";
+export { CUSTOM_PREFIX, importIcon, removeIcon, useCustomIcons } from "./icons";
+export type { CustomIcon } from "./icons";

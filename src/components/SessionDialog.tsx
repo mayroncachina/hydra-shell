@@ -5,6 +5,7 @@ import { useRef, useState, type CSSProperties } from "react";
 import type { Host } from "../core";
 import type { Tab } from "./TabBar";
 import { GENERIC_ICONS, ShellIcon, SYSTEM_ICONS, iconName } from "./ShellIcon";
+import { CustomIconChoices } from "./CustomIconChoices";
 import { NAME_VARIABLES, withName } from "../tabName";
 import "./Connections.css";
 import "./SessionDialog.css";
@@ -184,6 +185,15 @@ export function SessionDialog({ tab, host, autoIcon, onApply, onClose }: Props) 
             {GENERIC_ICONS.map(([id, label]) => (
               <IconChoice key={id} id={id} label={label} selected={draft.icon === id} onPick={() => set("icon", id)} />
             ))}
+          </div>
+          <div className="session-icons__label">Seus ícones</div>
+          <div className="session-icons" role="radiogroup" aria-label="Seus ícones">
+            <CustomIconChoices
+              selected={draft.icon}
+              itemClass="session-icon"
+              withLabel
+              onPick={(id) => set("icon", id)}
+            />
           </div>
 
           <div className="form-section">Cor da aba</div>
