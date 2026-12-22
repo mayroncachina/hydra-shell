@@ -2,7 +2,14 @@
 // Painel da resposta: corpo (formatado, bruto ou prévia), headers, cookies e tempo.
 import { useEffect, useMemo, useState } from "react";
 import { pickSavePath } from "../core";
-import { saveResponseBody, type HttpError, type HttpProgress, type HttpResponse } from "../core/requests";
+import {
+  peerCertificate,
+  saveResponseBody,
+  type HttpError,
+  type HttpProgress,
+  type HttpResponse,
+  type PeerCert,
+} from "../core/requests";
 import { hostOf } from "../http/vars";
 import {
   cellText,
@@ -64,6 +71,9 @@ interface Props {
   onTrustHost?: (host: string) => void;
   /** Trocar o host escrito no endereço e enviar. */
   onFixHost?: (from: string, to: string) => void;
+  /** Conexões SSH abertas por onde dá para mandar de novo (conexão recusada). */
+  routes?: { id: string; label: string }[];
+  onSendVia?: (id: string) => void;
   /** Clicar num valor do JSON: guardar em variável. */
   onPick?: (path: string, value: unknown) => void;
   /** Caminho escolhido agora, para destacar. */
@@ -84,6 +94,8 @@ export function ResponseView({
   onManageEnvs,
   onTrustHost,
   onFixHost,
+  routes,
+  onSendVia,
   onPick,
   picked,
   rules,
@@ -104,6 +116,8 @@ export function ResponseView({
         onManageEnvs={onManageEnvs}
         onTrustHost={onTrustHost}
         onFixHost={onFixHost}
+        routes={routes}
+        onSendVia={onSendVia}
       />
     );
   }
@@ -395,6 +409,8 @@ function FailureCard({
   onManageEnvs,
   onTrustHost,
   onFixHost,
+  routes = [],
+  onSendVia,
 }: {
   failure: Failure;
   result: ResponseResult;
@@ -402,8 +418,18 @@ function FailureCard({
   onManageEnvs?: () => void;
   onTrustHost?: (host: string) => void;
   onFixHost?: (from: string, to: string) => void;
+  routes?: { id: string; label: string }[];
+  onSendVia?: (id: string) => void;
 }) {
   const host = hostOf(f.url);
+  const [cert, setCert] = useState<PeerCert | "lendo" | { error: string } | null>(null);
+  const showCert = () => {
+    if (cert && cert !== "lendo") return setCert(null);
+    setCert("lendo");
+    peerCertificate(f.url)
+      .then(setCert)
+      .catch((e) => setCert({ error: String(e) }));
+  };
   let port = "";
   try {
     const u = new URL(f.url);
@@ -480,17 +506,16 @@ function FailureCard({
             ))}
           {f.kind === "certificado" && (
             <>
-              {f.message
-                .replace(/^Certificado não confiável para este endereço/, "O certificado de ")
-                .replace(/^O certificado de \.$/, "")}
-              {f.message.endsWith("endereço.") ? "" : " "}
+              {certReason(f.message)}
               Ninguém garante que esse servidor é quem diz ser. Comum em ambientes internos; perigoso na internet.
             </>
           )}
           {f.kind === "recusada" &&
             (local
               ? `Nada está rodando na porta ${port}. A API local está de pé?`
-              : `Nada respondeu na porta ${port}. O serviço pode estar parado, ou só aceita conexões de dentro da rede: nesse caso use um túnel SSH.`)}
+              : routes.length > 0 && onSendVia
+                ? `Nada respondeu na porta ${port}. O serviço pode estar parado, ou só aceita conexões de dentro da rede: nesse caso mande pelo SSH de uma aba aberta.`
+                : `Nada respondeu na porta ${port}. O serviço pode estar parado, ou só aceita conexões de dentro da rede: nesse caso abra uma conexão SSH com um servidor de lá e escolha a rota "pelo SSH", ou use um túnel.`)}
           {f.kind === "variavel" && (
             <>
               {f.env ? (
@@ -515,6 +540,7 @@ function FailureCard({
           )}
           {f.kind === "cancelado" && "Você cancelou o envio. Nada mais chega desta vez."}
         </p>
+        {cert && cert !== "lendo" && ("error" in cert ? <p className="req__error">{cert.error}</p> : <CertDetails cert={cert} host={host} />)}
         <div className="res-fail__actions">
           {f.kind === "dns" && f.suggestion && f.literalHost && onFixHost && (
             <button className="row-btn row-btn--danger" onClick={() => onFixHost(host, f.suggestion!.host)}>
@@ -524,6 +550,19 @@ function FailureCard({
           {(f.kind === "variavel" || (f.kind === "dns" && f.suggestion && !f.literalHost)) && onManageEnvs && (
             <button className={`row-btn${f.kind === "variavel" ? " row-btn--danger" : ""}`} onClick={onManageEnvs}>
               {f.kind === "variavel" ? `Preencher${f.env ? ` em ${f.env}` : ""}` : "Abrir ambientes"}
+            </button>
+          )}
+          {f.kind === "recusada" &&
+            !local &&
+            onSendVia &&
+            routes.map((r, i) => (
+              <button key={r.id} className={`row-btn${i === 0 ? " row-btn--danger" : ""}`} onClick={() => onSendVia(r.id)}>
+                Enviar pelo SSH de {r.label}
+              </button>
+            ))}
+          {f.kind === "certificado" && (
+            <button className="row-btn" onClick={showCert} disabled={cert === "lendo"}>
+              {cert === "lendo" ? "Lendo o certificado…" : cert ? "Esconder certificado" : "Ver certificado"}
             </button>
           )}
           {f.kind === "certificado" && onTrustHost && host && (
@@ -544,6 +583,49 @@ function FailureCard({
         </div>
       </div>
     </div>
+  );
+}
+
+/** "(vencido)" no fim da mensagem do núcleo vira uma frase. */
+function certReason(message: string): string {
+  const why = /\(([^)]*)\)/.exec(message)?.[1];
+  return why ? `O certificado deste endereço não é confiável: ${why}${why.endsWith("?") ? "" : "."} ` : "";
+}
+
+/** O certificado que o servidor mostrou, para decidir antes de aceitar. */
+function CertDetails({ cert, host }: { cert: PeerCert; host: string }) {
+  const now = Date.now();
+  const day = (ms: number) => new Date(ms).toLocaleDateString("pt-BR");
+  const expired = cert.notAfter < now;
+  const early = cert.notBefore > now;
+  const plainHost = host.replace(/:\d+$/, "").toLowerCase();
+  const covers = cert.names.some((n) =>
+    n.startsWith("*.") ? plainHost.endsWith(n.slice(1).toLowerCase()) && plainHost.split(".").length === n.split(".").length : n.toLowerCase() === plainHost,
+  );
+  const rows: [string, React.ReactNode, boolean?][] = [
+    ["Para", cert.subject || "(sem nome)"],
+    ["Emitido por", cert.selfSigned ? `${cert.issuer} (ele mesmo: autoassinado)` : cert.issuer, cert.selfSigned],
+    [
+      "Vale",
+      `de ${day(cert.notBefore)} até ${day(cert.notAfter)}${expired ? " (vencido)" : early ? " (ainda não começou)" : ""}`,
+      expired || early,
+    ],
+    [
+      "Nomes",
+      cert.names.length ? `${cert.names.join(", ")}${covers ? "" : ` (não inclui ${plainHost})`}` : "nenhum",
+      !covers,
+    ],
+    ["SHA-256", <code key="h">{cert.sha256}</code>],
+  ];
+  return (
+    <dl className="res-cert">
+      {rows.map(([label, value, bad]) => (
+        <div key={label} className={bad ? "is-bad" : ""}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

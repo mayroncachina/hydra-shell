@@ -10,6 +10,7 @@ mod hosts;
 mod http_capture;
 mod http_history;
 mod icons;
+mod peer_cert;
 mod plugins;
 mod pty;
 mod recording;
@@ -108,6 +109,7 @@ pub fn run() {
             history::history_favorite,
             history::history_remove,
             history::history_clear,
+            peer_cert::http_peer_certificate,
             requests::req_list_collections,
             requests::req_projects,
             requests::req_add_project,

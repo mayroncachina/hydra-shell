@@ -406,6 +406,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
     useEnv: Environment | null = env,
     collection?: string,
     timeoutS?: number,
+    /** Rota escolhida agora (o estado ainda não mudou). */
+    routeNow?: string,
   ) => {
     if (results[req.id]?.sending) return;
     if (useEnv?.readOnly && !SAFE.has(req.method)) {
@@ -417,7 +419,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
       return;
     }
     const sendScope = useEnv === env ? scope : scopeFor(envs, useEnv?.name ?? null);
-    const wanted = routeByEnv[useEnv?.name ?? ""] ?? "";
+    const wanted = routeNow ?? routeByEnv[useEnv?.name ?? ""] ?? "";
     const via = wanted ? routes.find((r) => routeId(r) === wanted) : undefined;
     if (wanted && !via) {
       setResults((r) => ({
@@ -527,6 +529,16 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
     } catch (e) {
       showNotice(String(e));
     }
+  };
+
+  /** "Enviar pelo SSH de …": passa a rota do ambiente para essa conexão e reenvia. */
+  const sendVia = (req: RequestItem, id: string) => {
+    const next = { ...routeByEnv, [envName ?? ""]: id };
+    setRouteByEnv(next);
+    localStorage.setItem(ROUTE_KEY, JSON.stringify(next));
+    const label = routes.find((r) => routeId(r) === id)?.label ?? id;
+    showNotice(`Rota de ${envName ?? "sem ambiente"}: pelo SSH de ${label}`);
+    void send(req, false, env, undefined, undefined, id);
   };
 
   /** "Corrigir e enviar": troca o host escrito no endereço e envia de novo. */
@@ -1037,6 +1049,8 @@ export function RequestsPanel({ shortcut, onRunInTerminal, onSaveSnippet, termin
               onManageEnvs={() => setManaging(true)}
               onTrustHost={(host) => void trustHost(host)}
               onFixHost={item ? (from, to) => fixHost(item, from, to) : undefined}
+              routes={currentRoute ? [] : routes.slice(0, 3).map((r) => ({ id: routeId(r), label: r.label }))}
+              onSendVia={item ? (id) => sendVia(item, id) : undefined}
               onPick={result?.sentId ? (path, value) => setCapture({ path, value }) : undefined}
               picked={capture?.path}
               rules={ruleByPath}

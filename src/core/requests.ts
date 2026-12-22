@@ -309,3 +309,19 @@ export function findHttpFiles(): Promise<FoundFile[]> {
 export function readHttpFile(path: string): Promise<string> {
   return invoke("req_read_http_file", { path });
 }
+
+/** Certificado que um servidor https mostra (só para exibir; nada é enviado). */
+export interface PeerCert {
+  subject: string;
+  issuer: string;
+  notBefore: number;
+  notAfter: number;
+  names: string[];
+  sha256: string;
+  selfSigned: boolean;
+  intermediates: number;
+}
+
+export function peerCertificate(url: string): Promise<PeerCert> {
+  return invoke<PeerCert>("http_peer_certificate", { url });
+}

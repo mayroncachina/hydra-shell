@@ -427,3 +427,39 @@
   gap: 8px;
   padding-top: 4px;
 }
+
+.res-cert {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.res-cert div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 8px;
+}
+
+.res-cert dt {
+  color: var(--text-muted);
+}
+
+.res-cert dd {
+  margin: 0;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.res-cert code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.res-cert .is-bad dd {
+  color: var(--status-warn);
+}
