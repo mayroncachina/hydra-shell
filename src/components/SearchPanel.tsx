@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from "react";
+import { EmptyState } from "./EmptyState";
 import { cancelSemantic, clearSearchIndex, disableSemantic, enableSemantic, search, semanticStatus, type SearchHit, type SemanticStatus } from "../core";
 import "./Containers.css";
 import "./SearchPanel.css";
@@ -220,15 +221,67 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
                 <p className="search__hint">Busca no histórico de comandos de todas as abas e nas respostas das Requisições. Senhas e tokens nunca entram no índice.</p>
               </div>
             )}
+            {!query.trim() && meaning && sem && sem.pending > 0 && (
+              <EmptyState
+                icon="spinner"
+                title="Indexando…"
+                note={
+                  <span className="search__indexing">
+                    <span className="search-offer__bar">
+                      <span style={{ width: `${Math.round((sem.vectors / (sem.vectors + sem.pending)) * 100)}%` }} />
+                    </span>
+                    {sem.vectors.toLocaleString("pt-BR")} de {(sem.vectors + sem.pending).toLocaleString("pt-BR")} trechos
+                  </span>
+                }
+              >
+                A busca já funciona com o que foi indexado. O resto entra em segundo plano, sem travar o app.
+              </EmptyState>
+            )}
             {query.trim() && !busy && shown.length === 0 && !error && (
-              <div className="search__empty">
-                <p>Nada encontrado para “{query.trim()}”.</p>
-                <p className="search__hint">
-                  {meaning
-                    ? "Nenhum texto com sentido parecido o bastante. Tente descrever de outro jeito ou busque por palavra."
-                    : "A busca é por palavra (e começo de palavra). Tente outra palavra ou tire um filtro."}
-                </p>
-              </div>
+              <EmptyState
+                icon="search"
+                title={<>Nada encontrado para “{query.trim()}”</>}
+                note={
+                  (source || when !== "tudo") && (
+                    <>
+                      Filtros ativos: {[source && SOURCES[source]?.label, when !== "tudo" && `últimos ${when} dias`].filter(Boolean).join(" · ")}{" "}
+                      <button
+                        className="empty__link"
+                        onClick={() => {
+                          setSource(null);
+                          setWhen("tudo");
+                        }}
+                      >
+                        limpar
+                      </button>
+                    </>
+                  )
+                }
+                actions={
+                  <>
+                    {when !== "tudo" && (
+                      <button className="row-btn" onClick={() => setWhen("tudo")}>
+                        Buscar em todas as datas
+                      </button>
+                    )}
+                    {meaning ? (
+                      <button className="row-btn" onClick={() => setMeaning(false)}>
+                        Buscar por palavra
+                      </button>
+                    ) : (
+                      ready && (
+                        <button className="row-btn" onClick={() => setMeaning(true)}>
+                          Buscar por significado
+                        </button>
+                      )
+                    )}
+                  </>
+                }
+              >
+                {meaning
+                  ? "Nem por significado apareceu algo parecido. Tente descrever de outro jeito."
+                  : "A busca é por palavra (e começo de palavra). Tente outra palavra ou tire um filtro."}
+              </EmptyState>
             )}
             {query.trim() && shown.length > 0 && (
               <p className="search__count">

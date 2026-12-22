@@ -137,6 +137,8 @@ pub fn run() {
             plugins::plugins_data_delete,
             requests::req_save_draft,
             requests::req_load_draft,
+            requests::req_find_http_files,
+            requests::req_read_http_file,
             requests::http_send,
             requests::http_cancel,
             requests::http_save_body,

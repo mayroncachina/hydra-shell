@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFile } from "../core";
 import { CapturePanel } from "./CapturePanel";
 import { RequestHistory } from "./RequestHistory";
+import { EmptyState } from "./EmptyState";
 import { ResponseView, type Failure, type ResponseResult, type ResTab } from "./ResponseView";
 import {
   cancelHttp,
@@ -10,6 +11,9 @@ import {
   deleteCollection,
   asHttpError,
   listCaptures,
+  findHttpFiles,
+  readHttpFile,
+  type FoundFile,
   onHttpProgress,
   GLOBALS,
   listCollections,
@@ -89,7 +93,24 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const [reqTab, setReqTab] = useState<ReqTab>("body");
   const [resTab, setResTab] = useState<ResTab>("corpo");
   const [results, setResults] = useState<Record<string, Result>>({});
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<boolean | { text: string; fileName: string }>(false);
+  /** Arquivos .http achados nas pastas do usuário (para a tela sem coleção). */
+  const [httpFiles, setHttpFiles] = useState<FoundFile[] | null>(null);
+  const [colsReady, setColsReady] = useState(false);
+  const noCollections = colsReady && cols.length === 0;
+  useEffect(() => {
+    if (!noCollections || httpFiles) return;
+    findHttpFiles()
+      .then(setHttpFiles)
+      .catch(() => setHttpFiles([]));
+  }, [noCollections, httpFiles]);
+  const openFound = async (f: FoundFile) => {
+    try {
+      setImporting({ text: await readHttpFile(f.path), fileName: f.name });
+    } catch (e) {
+      showNotice(String(e));
+    }
+  };
   const [coding, setCoding] = useState(false);
   const [managing, setManaging] = useState(false);
   const [confirmProd, setConfirmProd] = useState<{ req: RequestItem; env: Environment | null } | null>(null);
@@ -128,6 +149,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
         }
         if (drafts.length) showNotice("Rascunho recuperado: o que não foi salvo voltou");
         draftReady.current = true;
+        setColsReady(true);
         setCols(loaded);
         setSelected((s) => s ?? loaded[0]?.items[0]?.id ?? null);
       })
@@ -550,23 +572,14 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
             }}
             onCopy={(t) => copy(t, "Corpo")}
             onNotice={showNotice}
+            onBack={() => setHistoryOpen(false)}
           />
         ) : (
         <div className={`req__body${capture && item && result?.sentId ? " is-capturing" : ""}`}>
           <aside className="req__side">
             <input className="containers__search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar…" spellCheck={false} aria-label="Filtrar requisições" />
             <div className="req__tree">
-              {cols.length === 0 && (
-                <div className="req__empty">
-                  <p>Nenhuma coleção ainda.</p>
-                  <button className="row-btn" onClick={() => setImporting(true)}>
-                    Importar do Postman, Insomnia, .http ou curl
-                  </button>
-                  <button className="row-btn" onClick={newCollection}>
-                    Criar coleção vazia
-                  </button>
-                </div>
-              )}
+              {noCollections && <p className="req__hint req__side-empty">Nenhuma coleção ainda.</p>}
               {cols.map((c) => (
                 <CollectionTree
                   key={c.name}
@@ -589,7 +602,35 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
           </aside>
 
           <section className="req__editor">
-            {!item ? (
+            {noCollections ? (
+              <EmptyState
+                icon="globe"
+                title="Nenhuma coleção ainda"
+                note={
+                  httpFiles && httpFiles.length > 0 ? (
+                    <>
+                      Achamos <code>{httpFiles[0].name}</code> em {httpFiles[0].folder}.{" "}
+                      <button className="empty__link" onClick={() => void openFound(httpFiles[0])}>
+                        Abrir
+                      </button>
+                      {httpFiles.length > 1 && ` (e mais ${httpFiles.length - 1})`}
+                    </>
+                  ) : undefined
+                }
+                actions={
+                  <>
+                    <button className="row-btn row-btn--danger" onClick={() => setImporting(true)}>
+                      Importar coleção
+                    </button>
+                    <button className="row-btn" onClick={() => addRequest()}>
+                      Nova requisição
+                    </button>
+                  </>
+                }
+              >
+                Importe do Postman, do Insomnia, um arquivo .http ou cole um curl. Ou comece do zero.
+              </EmptyState>
+            ) : !item ? (
               <div className="req__empty">
                 <p>Escolha uma requisição ou crie uma nova.</p>
                 <button className="row-btn" onClick={() => addRequest()}>
@@ -825,6 +866,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
         )}
         {importing && (
           <ImportDialog
+            initial={typeof importing === "object" ? importing : undefined}
             envs={userEnvs}
             currentEnv={env?.name ?? null}
             onClose={() => setImporting(false)}
@@ -1262,13 +1304,15 @@ function CodeDialog(props: {
 }
 
 function ImportDialog(props: {
+  /** Conteúdo já lido (um .http achado nas pastas do usuário). */
+  initial?: { text: string; fileName: string };
   envs: Environment[];
   currentEnv: string | null;
   onClose: () => void;
   onImport: (imported: Imported, targetEnv: string | null) => Promise<void>;
 }) {
-  const [text, setText] = useState("");
-  const [fileName, setFileName] = useState("");
+  const [text, setText] = useState(props.initial?.text ?? "");
+  const [fileName, setFileName] = useState(props.initial?.fileName ?? "");
   const [target, setTarget] = useState<string>(props.currentEnv ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

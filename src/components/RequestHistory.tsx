@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Histórico das Requisições: tudo o que foi enviado, filtros, reenviar e comparar duas respostas.
 import { useEffect, useMemo, useState } from "react";
+import { EmptyState } from "./EmptyState";
 import { clearHistory, listHistory, type HistoryEntry, type HttpResponse } from "../core/requests";
 import { changedFields, diffLines, withoutVolatile } from "../http/diff";
 import { formatSize } from "../http/response";
@@ -16,6 +17,8 @@ interface Props {
   onOpen: (entry: HistoryEntry) => void;
   onCopy: (text: string) => void;
   onNotice: (text: string) => void;
+  /** Volta para as requisições (estado vazio). */
+  onBack?: () => void;
 }
 
 type Only = "todas" | "erros" | "producao";
@@ -161,10 +164,19 @@ export function RequestHistory(props: Props) {
         {error && <p className="req__error">{error}</p>}
         <div className="rh__rows">
           {!list.length && !error && (
-            <div className="req__empty">
-              <p>Nada enviado ainda.</p>
-              <p className="req__hint">Cada envio fica aqui, com a resposta, para reenviar e comparar.</p>
-            </div>
+            <EmptyState
+              icon="history"
+              title="Nada enviado ainda"
+              actions={
+                props.onBack && (
+                  <button className="row-btn" onClick={props.onBack}>
+                    Ir para Requisições
+                  </button>
+                )
+              }
+            >
+              Cada requisição que você enviar aparece aqui com status e tempo, para reenviar ou comparar duas respostas.
+            </EmptyState>
           )}
           {list.length > 0 && !shown.length && <p className="req__hint rh__none">Nada com esse filtro.</p>}
           {groups.map(([label, entries]) => (

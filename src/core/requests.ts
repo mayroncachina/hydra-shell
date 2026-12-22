@@ -264,3 +264,21 @@ export function asHttpError(e: unknown): HttpError {
   if (e && typeof e === "object" && "kind" in e && "message" in e) return e as HttpError;
   return { kind: "outro", message: String(e), missing: [], timeoutS: 0 };
 }
+
+/** Um arquivo `.http` achado nas pastas do usuário. */
+export interface FoundFile {
+  path: string;
+  name: string;
+  /** Pasta, a partir da pasta do usuário (`~/projetos/loja`). */
+  folder: string;
+}
+
+/** Procura arquivos `.http`/`.rest` nas pastas do usuário (até 3 níveis). */
+export function findHttpFiles(): Promise<FoundFile[]> {
+  return invoke("req_find_http_files");
+}
+
+/** Lê um `.http` achado, para importar. */
+export function readHttpFile(path: string): Promise<string> {
+  return invoke("req_read_http_file", { path });
+}

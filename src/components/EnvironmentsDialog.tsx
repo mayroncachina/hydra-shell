@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from "react";
+import { EmptyState } from "./EmptyState";
 import { deleteEnvironment, GLOBALS, revealSecret, saveEnvironment, type Environment, type Variable } from "../core/requests";
 
 const COLORS = ["#3fb950", "#e3b341", "#ff4132", "#58a6ff", "#bc8cff", "#a8857d"];
@@ -55,6 +56,14 @@ export function EnvironmentsDialog({ envs, current, onChanged, onUse, onClose }:
     setDraft((d) => ({ ...d, rows: d.rows.map((r, j) => (j === i ? { ...r, ...next } : r)) }));
     setDirty(true);
   };
+  const addRow = () => {
+    setDraft((d) => ({ ...d, rows: [...d.rows, { name: "", value: "", secret: false, origin: "manual" }] }));
+    setDirty(true);
+  };
+  /** Outro ambiente com variáveis, para começar copiando (os globais não contam). */
+  const copyFrom = envs.find(
+    (e) => e.name !== GLOBALS && e.name !== (draft.previous ?? draft.env.name) && e.variables.length > 0,
+  );
   const open = (name: string) => {
     setDraft(
       draftOf(
@@ -249,16 +258,51 @@ export function EnvironmentsDialog({ envs, current, onChanged, onUse, onClose }:
                   </button>
                 </div>
               ))}
-              {draft.rows.length === 0 && <p className="req__hint">Nenhuma variável. Use {"{{nome}}"} na URL, nos headers, no corpo ou na autenticação.</p>}
+              {draft.rows.length === 0 ? (
+                <EmptyState
+                  compact
+                  icon="lock"
+                  title="Nenhuma variável neste ambiente"
+                  note={copyFrom ? "Segredos vêm só com o nome: o valor você digita de novo." : undefined}
+                  actions={
+                    <>
+                      <button className="row-btn row-btn--danger" onClick={addRow}>
+                        Adicionar variável
+                      </button>
+                      {copyFrom && (
+                        <button
+                          className="row-btn"
+                          onClick={() => {
+                            setDraft((d) => ({
+                              ...d,
+                              rows: copyFrom.variables.map((v) => ({
+                                name: v.name,
+                                value: v.secret ? "" : (v.value ?? ""),
+                                secret: v.secret,
+                                origin: "manual",
+                              })),
+                            }));
+                            setDirty(true);
+                          }}
+                        >
+                          Copiar de {copyFrom.name}
+                        </button>
+                      )}
+                    </>
+                  }
+                >
+                  Crie variáveis como {"{{base}}"} para trocar de dev para produção sem editar cada requisição.
+                </EmptyState>
+              ) : (
               <button
                 className="row-btn kv__add"
                 onClick={() => {
-                  setDraft((d) => ({ ...d, rows: [...d.rows, { name: "", value: "", secret: false, origin: "manual" }] }));
-                  setDirty(true);
+                  addRow();
                 }}
               >
                 + Variável
               </button>
+              )}
             </div>
           </div>
         </div>

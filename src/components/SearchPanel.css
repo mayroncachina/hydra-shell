@@ -402,3 +402,15 @@
   background: var(--brand-red);
   color: var(--on-accent);
 }
+
+.search__indexing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 280px;
+}
+
+.search__indexing .search-offer__bar {
+  width: 100%;
+}

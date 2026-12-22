@@ -1312,6 +1312,116 @@ fn base64(data: &[u8]) -> String {
     out
 }
 
+/// Um arquivo `.http` (ou `.rest`) achado nas pastas do usuário.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FoundFile {
+    pub path: String,
+    pub name: String,
+    /// Pasta onde está, a partir da pasta do usuário (`~/projetos/loja`).
+    pub folder: String,
+}
+
+/// Pastas que nunca têm projeto do usuário, ou que custam caro percorrer.
+const SKIP_DIRS: [&str; 9] = [
+    "node_modules",
+    "target",
+    "AppData",
+    "Library",
+    "OneDrive",
+    "vendor",
+    "dist",
+    "build",
+    "go",
+];
+
+fn is_http_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".http") || lower.ends_with(".rest")
+}
+
+/// Procura `.http` a até `depth` níveis de `root`, olhando no máximo `budget` pastas.
+/// Pastas ocultas e as de `SKIP_DIRS` ficam de fora; só lista nomes, não abre arquivos.
+fn find_http_files(
+    root: &std::path::Path,
+    depth: usize,
+    budget: usize,
+    max: usize,
+) -> Vec<FoundFile> {
+    let mut out = Vec::new();
+    let mut queue = std::collections::VecDeque::from([(root.to_path_buf(), 0usize)]);
+    let mut visited = 0;
+    while let Some((dir, level)) = queue.pop_front() {
+        visited += 1;
+        if visited > budget || out.len() >= max {
+            break;
+        }
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                let skip = name.starts_with('.')
+                    || name.starts_with('$')
+                    || SKIP_DIRS.iter().any(|s| name.starts_with(s));
+                if !skip && level < depth {
+                    queue.push_back((entry.path(), level + 1));
+                }
+            } else if kind.is_file() && is_http_file(&name) && out.len() < max {
+                let folder = dir
+                    .strip_prefix(root)
+                    .map(|p| {
+                        let rel = p.to_string_lossy().replace('\\', "/");
+                        if rel.is_empty() {
+                            "~".to_string()
+                        } else {
+                            format!("~/{rel}")
+                        }
+                    })
+                    .unwrap_or_else(|_| dir.to_string_lossy().into_owned());
+                out.push(FoundFile {
+                    path: entry.path().to_string_lossy().into_owned(),
+                    name,
+                    folder,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// Arquivos `.http` nas pastas do usuário, para o "Achamos api.http" da tela vazia.
+#[tauri::command]
+pub async fn req_find_http_files() -> Result<Vec<FoundFile>, String> {
+    let Some(home) = dirs::home_dir() else {
+        return Ok(Vec::new());
+    };
+    tauri::async_runtime::spawn_blocking(move || find_http_files(&home, 3, 3000, 5))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Lê um `.http` achado (só essa extensão, até 20 MB) para importar.
+#[tauri::command]
+pub fn req_read_http_file(path: String) -> Result<String, String> {
+    let p = std::path::Path::new(&path);
+    let name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if !is_http_file(&name) {
+        return Err("Só arquivos .http ou .rest.".into());
+    }
+    let size = std::fs::metadata(p).map_err(|e| e.to_string())?.len();
+    if size > 20 * 1024 * 1024 {
+        return Err("Arquivo grande demais (máximo 20 MB).".into());
+    }
+    std::fs::read_to_string(p).map_err(|e| format!("Não deu para ler {name}: {e}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1362,6 +1472,24 @@ mod tests {
             HttpError::from_message("Só http:// e https://".into(), 30).kind,
             "outro"
         );
+    }
+
+    #[test]
+    fn finds_http_files() {
+        let root = std::env::temp_dir().join(format!("hydra-http-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("loja/api")).unwrap();
+        std::fs::create_dir_all(root.join("node_modules/x")).unwrap();
+        std::fs::create_dir_all(root.join(".oculto")).unwrap();
+        std::fs::write(root.join("loja/api/pedidos.http"), "GET http://x/").unwrap();
+        std::fs::write(root.join("node_modules/x/a.http"), "").unwrap();
+        std::fs::write(root.join(".oculto/b.http"), "").unwrap();
+        std::fs::write(root.join("loja/notas.txt"), "").unwrap();
+        let found = find_http_files(&root, 3, 100, 5);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "pedidos.http");
+        assert_eq!(found[0].folder, "~/loja/api");
     }
 
     #[test]
