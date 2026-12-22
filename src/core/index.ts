@@ -66,3 +66,13 @@ export {
 export type { RemoteFile, TransferProgress } from "./sftp";
 export { tunnelList, tunnelStart, tunnelStop } from "./tunnels";
 export type { TunnelInfo, TunnelKind } from "./tunnels";
+export {
+  recordingDelete,
+  recordingExport,
+  recordingList,
+  recordingMark,
+  recordingRead,
+  recordingStart,
+  recordingStop,
+} from "./recordings";
+export type { Cast, CastEvent, RecordingInfo } from "./recordings";

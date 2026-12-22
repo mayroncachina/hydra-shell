@@ -160,7 +160,7 @@ pub(crate) fn spawn_local(
     );
 
     // Leitura da saída do shell: uma thread só lê, outra junta e envia.
-    let tx = output_pump(on_data);
+    let tx = output_pump(id.clone(), on_data);
     std::thread::spawn(move || {
         let mut buf = vec![0u8; 64 * 1024];
         loop {
@@ -193,6 +193,7 @@ pub(crate) fn finish(
     code: Option<u32>,
 ) {
     map.lock().unwrap().remove(id);
+    crate::recording::stop(id);
     let _ = app.emit(&format!("session://{id}/exit"), ExitPayload { code });
 }
 
@@ -201,7 +202,11 @@ pub(crate) fn finish(
 /// Envia assim que chega (eco de tecla sem atraso). Se a tela demora a
 /// receber, o que chegou nesse meio tempo vai junto no próximo envio:
 /// menos mensagens quando sai muito texto, sem esperar de propósito.
-pub(crate) fn output_pump(on_data: Channel<InvokeResponseBody>) -> mpsc::Sender<Vec<u8>> {
+/// Se a sessão está sendo gravada, o mesmo lote vai para a gravação.
+pub(crate) fn output_pump(
+    id: String,
+    on_data: Channel<InvokeResponseBody>,
+) -> mpsc::Sender<Vec<u8>> {
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     std::thread::spawn(move || {
         while let Ok(first) = rx.recv() {
@@ -212,6 +217,7 @@ pub(crate) fn output_pump(on_data: Channel<InvokeResponseBody>) -> mpsc::Sender<
                     Err(_) => break,
                 }
             }
+            crate::recording::feed(&id, &batch);
             if on_data.send(InvokeResponseBody::Raw(batch)).is_err() {
                 break;
             }
@@ -266,7 +272,7 @@ pub(crate) fn spawn_ssh(
         };
         map.insert(id.clone(), Session::Ssh(handle));
     }
-    let out = output_pump(on_data);
+    let out = output_pump(id.clone(), on_data);
     let map = Arc::clone(&sessions.map);
     tauri::async_runtime::spawn(async move {
         let info_app = app.clone();
@@ -315,6 +321,7 @@ pub fn resize_session(
     cols: u16,
     rows: u16,
 ) -> Result<(), String> {
+    crate::recording::resize(&id, cols.max(1), rows.max(1));
     let map = sessions.map.lock().unwrap();
     match map.get(&id).ok_or("Sessão encerrada")? {
         Session::Local(local) => local
@@ -371,6 +378,7 @@ fn running_children(pid: u32) -> Vec<String> {
 
 #[tauri::command]
 pub fn close_session(app: AppHandle, sessions: State<'_, Sessions>, id: String) {
+    crate::recording::stop(&id);
     match sessions.map.lock().unwrap().remove(&id) {
         Some(Session::Local(mut local)) => {
             let _ = local.killer.kill();

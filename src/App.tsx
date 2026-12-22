@@ -61,6 +61,7 @@ import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSide
 import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
 import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
+import { RecordingsPage, useRecordings, type RecordPlace } from "./components/RecordingsPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
@@ -106,7 +107,9 @@ interface SavedWorkspace {
   }[];
 }
 
-const newPaneKey = () => `painel-${++paneCounter}`;
+// Sufixo ao acaso: o contador volta a zero quando o módulo recarrega (HMR) e as abas continuam.
+const unique = () => Math.random().toString(36).slice(2, 7);
+const newPaneKey = () => `painel-${++paneCounter}-${unique()}`;
 
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -137,6 +140,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [tunnelsOpen, setTunnelsOpen] = useState(false);
+  const [recordingsOpen, setRecordingsOpen] = useState(false);
   const [configSection, setConfigSection] = useState<ConfigSection | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("hydra.lateral") !== "fechada");
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
@@ -311,7 +315,7 @@ export default function App() {
       const current = activeGroupRef.current;
       if (where === "tab" || !current) {
         const g: Group = {
-          key: `aba-${++groupCounter}`,
+          key: `aba-${++groupCounter}-${unique()}`,
           root: { pane: tab.key },
           focus: tab.key,
         };
@@ -609,7 +613,9 @@ export default function App() {
             ? "arquivos"
             : tunnelsOpen
               ? "tuneis"
-              : "terminal";
+              : recordingsOpen
+                ? "gravacoes"
+                : "terminal";
   const openArea = (next: Area) => {
     if (next === "terminal" && area === "terminal") {
       setSidebarOpen((open) => {
@@ -623,6 +629,7 @@ export default function App() {
     setHistoryOpen(next === "historico");
     setFilesOpen(next === "arquivos");
     setTunnelsOpen(next === "tuneis");
+    setRecordingsOpen(next === "gravacoes");
   };
   const dialogOpen =
     quickOpen ||
@@ -630,6 +637,7 @@ export default function App() {
     containersOpen ||
     filesOpen ||
     tunnelsOpen ||
+    recordingsOpen ||
     palette !== null ||
     historyOpen ||
     requestsOpen ||
@@ -843,6 +851,24 @@ export default function App() {
       sessionId: sessions.current.get(t.key)!.id,
     }));
   const tunnels = useTunnels(sshPlaces);
+  const recordPlaces: RecordPlace[] = tabs.flatMap((t) => {
+    const session = sessions.current.get(t.key);
+    if (!session || t.exited || (t.ssh && t.status !== "conectado")) return [];
+    const host = t.hostId ? hosts.find((h) => h.id === t.hostId) : undefined;
+    return [
+      {
+        key: t.key,
+        sessionId: session.id,
+        title: t.ssh && !t.docker ? placeOf(t) : t.title,
+        host: placeOf(t),
+        icon: t.icon,
+        group: t.ssh && !t.docker ? host?.group : undefined,
+        size: session.size,
+      },
+    ];
+  });
+  const recordingRules = settings?.config.recording ?? { groups: [], days: 30 };
+  const recordings = useRecordings(recordPlaces, recordingRules.groups);
   const activeDockerPlace = dockerPlaces.some((p) => p.key === activeKey) ? activeKey! : "local";
   const closeLabel = label(shortcuts, "aba.fechar");
   const cancelClose = useCallback(() => {
@@ -949,6 +975,20 @@ export default function App() {
         ...key("app.historico"),
         run: () => openArea("historico"),
       },
+      {
+        id: "app.gravacoes",
+        group: "Gravações",
+        label: "Gravações de sessão",
+        run: () => openArea("gravacoes"),
+      },
+      ...recordPlaces
+        .filter((p) => p.key === activeKey)
+        .map((p) => ({
+          id: "aba.gravar",
+          group: "Gravações",
+          label: recordings.active[p.sessionId] ? `Parar a gravação de ${p.title}` : `Gravar ${p.title}`,
+          run: () => void (recordings.active[p.sessionId] ? recordings.stop(p.sessionId) : recordings.start(p)),
+        })),
       {
         id: "app.tuneis",
         group: "Túneis",
@@ -1208,7 +1248,11 @@ export default function App() {
                                 }
                                 onCommand={
                                   tab.docker?.mode === "shell" || !tab.docker
-                                    ? (command) => recordCommand(tab, command)
+                                    ? (command) => {
+                                        recordCommand(tab, command);
+                                        const s = sessions.current.get(tab.key);
+                                        if (s) recordings.mark(s.id, command);
+                                      }
                                     : undefined
                                 }
                                 suggest={
@@ -1345,6 +1389,17 @@ export default function App() {
                   onClose={() => setRequestsOpen(false)}
                 />
               )}
+              {recordingsOpen && (
+                <RecordingsPage
+                  recordings={recordings}
+                  places={recordPlaces}
+                  activeKey={activeKey}
+                  appearance={appearance}
+                  rules={recordingRules}
+                  hostGroups={hosts.map((h) => h.group)}
+                  onClose={() => setRecordingsOpen(false)}
+                />
+              )}
               {tunnelsOpen && (
                 <TunnelsPage
                   tunnels={tunnels}
@@ -1392,6 +1447,7 @@ export default function App() {
       <StatusBar
         tabs={tabs}
         tunnels={tunnels.active}
+        recording={recordings.count}
         active={tabs.find((t) => t.key === activeKey) ?? null}
         paletteHint={label(shortcuts, "app.paleta")}
         onPalette={() => setPalette(">")}
@@ -1624,7 +1680,7 @@ function restoreWorkspace(
     const all = leaves(root);
     const focus = names.get(saved.focus);
     groups.push({
-      key: `aba-${++groupCounter}`,
+      key: `aba-${++groupCounter}-${unique()}`,
       root,
       focus: focus && all.includes(focus) ? focus : all[0],
     });

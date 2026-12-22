@@ -86,7 +86,7 @@ export function Rail({ area, sidebarOpen, hints, onArea, onConfig }: Props) {
     { area: "requisicoes", label: "Requisições HTTP" },
     { area: "busca", label: "Busca inteligente" },
     { area: "historico", label: "Histórico de comandos" },
-    { area: "gravacoes", label: "Gravações de sessão", soon: true },
+    { area: "gravacoes", label: "Gravações de sessão" },
   ];
   return (
     <nav className="rail" aria-label="Áreas">

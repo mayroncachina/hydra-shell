@@ -7,6 +7,7 @@ mod history;
 mod hosts;
 mod plugins;
 mod pty;
+mod recording;
 mod requests;
 mod search;
 mod semantic;
@@ -83,6 +84,13 @@ pub fn run() {
             tunnel::tunnel_start,
             tunnel::tunnel_stop,
             tunnel::tunnel_list,
+            recording::recording_start,
+            recording::recording_stop,
+            recording::recording_mark,
+            recording::recording_list,
+            recording::recording_read,
+            recording::recording_delete,
+            recording::recording_export,
             plugins::plugins_list,
             plugins::plugins_set,
             plugins::plugins_open_folder,

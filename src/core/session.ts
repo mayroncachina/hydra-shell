@@ -49,6 +49,8 @@ export interface TerminalSession {
   busy(): Promise<string[]>;
   /** Encerra o processo e para de ouvir os eventos. Pode ser chamado mais de uma vez. */
   close(): void;
+  /** Tamanho atual (colunas e linhas), para quem precisa começar do mesmo tamanho. */
+  readonly size: { cols: number; rows: number };
 }
 
 export function listShells(): Promise<ShellProfile[]> {
@@ -88,8 +90,8 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
     unlisten.push(await listen<ConnectionState>(`session://${id}/state`, (e) => onState(e.payload)));
   }
 
+  const size = { cols: opts.cols, rows: opts.rows };
   try {
-    const size = { cols: opts.cols, rows: opts.rows };
     if (opts.docker) {
       const { context, container, mode } = opts.docker;
       await invoke("open_docker_session", { id, context, container, mode, ...size, onData: channel });
@@ -105,10 +107,13 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
 
   return {
     id,
+    size,
     write(data) {
       if (!closed) invoke("write_session", { id, data }).catch(() => {});
     },
     resize(cols, rows) {
+      size.cols = cols;
+      size.rows = rows;
       if (!closed) invoke("resize_session", { id, cols, rows }).catch(() => {});
     },
     busy() {

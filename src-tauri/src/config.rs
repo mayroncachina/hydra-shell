@@ -35,6 +35,29 @@ pub struct Config {
     pub terminal: TerminalConfig,
     #[serde(rename(deserialize = "perfis"))]
     pub profiles: Vec<ProfileConfig>,
+    #[serde(rename(deserialize = "gravacao"))]
+    pub recording: RecordingConfig,
+}
+
+/// `[gravacao]`: quais conexões gravam sozinhas e por quanto tempo as gravações ficam.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default, rename_all(serialize = "camelCase"))]
+pub struct RecordingConfig {
+    /// Grupos de conexões salvas gravados assim que conectam.
+    #[serde(rename(deserialize = "grupos"))]
+    pub groups: Vec<String>,
+    /// Gravações mais velhas que isso são apagadas (0 = nunca).
+    #[serde(rename(deserialize = "dias"))]
+    pub days: u32,
+}
+
+impl Default for RecordingConfig {
+    fn default() -> Self {
+        Self {
+            groups: vec!["Produção".into()],
+            days: 30,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -449,7 +472,7 @@ mod tests {
 }
 
 /// Chaves que a tela de Configurações pode mudar, e o tipo de cada uma.
-const EDITABLE: [(&str, &str, &str); 7] = [
+const EDITABLE: [(&str, &str, &str); 9] = [
     ("aparencia", "fonte", "texto"),
     ("aparencia", "tamanho_fonte", "numero"),
     ("aparencia", "cursor", "texto"),
@@ -457,6 +480,8 @@ const EDITABLE: [(&str, &str, &str); 7] = [
     ("terminal", "scrollback", "inteiro"),
     ("terminal", "confirmar_fechar", "texto"),
     ("terminal", "restaurar_sessoes", "booleano"),
+    ("gravacao", "grupos", "lista"),
+    ("gravacao", "dias", "inteiro"),
 ];
 
 /// Grava uma opção da tela de Configurações no config.toml (comentários ficam).
@@ -479,6 +504,21 @@ pub fn set_config_value(
             toml::Value::Integer(n.as_i64().unwrap_or(0))
         }
         ("booleano", serde_json::Value::Bool(b)) => toml::Value::Boolean(*b),
+        ("lista", serde_json::Value::Array(items))
+            if items.len() <= 20
+                && items.iter().all(|i| {
+                    i.as_str().is_some_and(|s| {
+                        !s.is_empty() && s.len() <= 60 && !s.contains(['\n', '\r'])
+                    })
+                }) =>
+        {
+            toml::Value::Array(
+                items
+                    .iter()
+                    .filter_map(|i| i.as_str().map(|s| toml::Value::String(s.into())))
+                    .collect(),
+            )
+        }
         _ => return Err(format!("valor inválido para {key}")),
     };
     let dir = config_dir();

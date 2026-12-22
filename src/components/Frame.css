@@ -629,3 +629,7 @@
   padding: 0;
   overflow: visible;
 }
+
+.statusbar__rec {
+  color: #ff6b5e;
+}

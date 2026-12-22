@@ -12,6 +12,7 @@ export interface Settings {
       confirmClose: "ativa" | "sempre" | "nunca" | string;
       restoreSessions: boolean;
     };
+    recording: { groups: string[]; days: number };
   };
   /** Ação (ex.: "aba.nova") → combinações. Lista vazia = sem atalho. */
   shortcuts: Record<string, string[]>;
@@ -36,9 +37,9 @@ export function setTheme(theme: string): Promise<void> {
 
 /** Grava uma opção da tela de Configurações (só as que o núcleo aceita). */
 export function setConfigValue(
-  section: "aparencia" | "terminal",
+  section: "aparencia" | "terminal" | "gravacao",
   key: string,
-  value: string | number | boolean,
+  value: string | number | boolean | string[],
 ): Promise<void> {
   return invoke("set_config_value", { section, key, value });
 }

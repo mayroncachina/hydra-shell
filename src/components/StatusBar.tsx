@@ -8,13 +8,14 @@ import "./Frame.css";
 interface Props {
   tabs: Tab[];
   tunnels: number;
+  recording: number;
   active: Tab | null;
   paletteHint?: string;
   onPalette: () => void;
   onAbout: () => void;
 }
 
-export function StatusBar({ tabs, tunnels, active, paletteHint, onPalette, onAbout }: Props) {
+export function StatusBar({ tabs, tunnels, recording, active, paletteHint, onPalette, onAbout }: Props) {
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion()
@@ -32,6 +33,9 @@ export function StatusBar({ tabs, tunnels, active, paletteHint, onPalette, onAbo
         <span className="statusbar__ok">
           ● {connected} SSH {connected === 1 ? "conectado" : "conectados"}
         </span>
+      )}
+      {recording > 0 && (
+        <span className="statusbar__rec">{recording === 1 ? "gravando 1 aba" : `gravando ${recording} abas`}</span>
       )}
       {tunnels > 0 && <span>{tunnels === 1 ? "1 túnel ativo" : `${tunnels} túneis ativos`}</span>}
       {pending > 0 && <span className="statusbar__warn">◌ {pending} conectando</span>}
