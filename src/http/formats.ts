@@ -77,10 +77,47 @@ function encodeForm(fields: KeyValue[]): string {
     .join("&");
 }
 
+/** Fronteira fixa no arquivo .http (no envio o núcleo usa uma aleatória). */
+const BOUNDARY = "HydraShell";
+
+/** Partes de um multipart no formato do REST Client: `< caminho` é arquivo. */
+function decodeMultipart(text: string, boundary: string): KeyValue[] {
+  const fields: KeyValue[] = [];
+  for (const chunk of text.split(`--${boundary}`)) {
+    const part = chunk.replace(/^\r?\n/, "");
+    if (!part.trim() || part.startsWith("--")) continue;
+    const [head, ...rest] = part.split(/\r?\n\r?\n/);
+    const name = /name="([^"]*)"/.exec(head)?.[1];
+    if (name === undefined) continue;
+    const value = rest.join("\n\n").replace(/\r?\n$/, "");
+    const file = /^<\s+(.+)$/.exec(value.trim());
+    fields.push(file ? { name, value: file[1].trim(), enabled: true, file: true } : kv(name, value));
+  }
+  return fields;
+}
+
+function encodeMultipart(fields: KeyValue[]): string {
+  const lines: string[] = [];
+  for (const f of fields.filter((x) => x.enabled && x.name)) {
+    lines.push(`--${BOUNDARY}`);
+    if (f.file) {
+      const base = f.value.split(/[\\/]/).pop() || "arquivo";
+      lines.push(`Content-Disposition: form-data; name="${f.name}"; filename="${base}"`, "", `< ${f.value}`);
+    } else lines.push(`Content-Disposition: form-data; name="${f.name}"`, "", f.value);
+  }
+  lines.push(`--${BOUNDARY}--`);
+  return lines.join("\n");
+}
+
 /** Corpo a partir do texto e do Content-Type. */
 function bodyFrom(text: string, headers: KeyValue[]): Body {
   if (!text.trim()) return { kind: "none" };
   const type = contentType(headers);
+  if (type.includes("multipart/form-data")) {
+    const raw = headers.find((h) => h.enabled && h.name.toLowerCase() === "content-type")?.value ?? "";
+    const boundary = /boundary="?([^";]+)"?/i.exec(raw)?.[1] ?? BOUNDARY;
+    return { kind: "multipart", fields: decodeMultipart(text, boundary) };
+  }
   if (type.includes("x-www-form-urlencoded")) return { kind: "form", fields: decodeForm(text.trim()) };
   if (type.includes("json") || /^\s*[[{]/.test(text)) return { kind: "json", text };
   return { kind: "text", text };
@@ -92,6 +129,8 @@ function bodyText(body: Body): string {
       return "";
     case "form":
       return encodeForm(body.fields);
+    case "multipart":
+      return encodeMultipart(body.fields);
     default:
       return body.text;
   }
@@ -104,6 +143,8 @@ export function bodyContentType(body: Body): string | null {
       return "application/json";
     case "form":
       return "application/x-www-form-urlencoded";
+    case "multipart":
+      return `multipart/form-data; boundary=${BOUNDARY}`;
     case "text":
       return "text/plain; charset=utf-8";
     default:
@@ -203,14 +244,16 @@ export function parseHttpFile(name: string, text: string): ParsedCollection {
       if (key) auth = { kind: "apiKey", name: key, value: value ?? "", inQuery: true };
     }
     const method = requestLine[1].toUpperCase();
+    const body = bodyFrom(bodyLines.join("\n"), rest);
     items.push({
       id: newId(),
       name: title || `${method} ${url.replace(/^https?:\/\//, "").slice(0, 40)}`,
       folder,
       method,
       url,
-      headers: rest,
-      body: bodyFrom(bodyLines.join("\n"), rest),
+      // No multipart o Content-Type (com a fronteira) é automático.
+      headers: body.kind === "multipart" ? rest.filter((h) => h.name.toLowerCase() !== "content-type") : rest,
+      body,
       auth,
     });
   }
@@ -402,10 +445,19 @@ export function finalHeaders(req: HttpRequest): KeyValue[] {
   } else if (auth && !headers.some((h) => h.name.toLowerCase() === auth.name.toLowerCase())) {
     headers.push(auth);
   }
+  // Multipart: cada ferramenta monta a fronteira dela; o Content-Type fica por conta dela.
+  if (req.body.kind === "multipart") return headers.filter((h) => h.name.toLowerCase() !== "content-type");
   const type = bodyContentType(req.body);
   if (type && !headers.some((h) => h.name.toLowerCase() === "content-type")) headers.push(kv("Content-Type", type));
   return headers;
 }
+
+/** Campos ligados de um multipart. */
+function multipartFields(req: HttpRequest): KeyValue[] {
+  return req.body.kind === "multipart" ? req.body.fields.filter((f) => f.enabled && f.name) : [];
+}
+
+const baseName = (path: string) => path.split(/[\\/]/).pop() || "arquivo";
 
 export function finalUrl(req: HttpRequest): string {
   if (req.auth.kind === "apiKey" && req.auth.inQuery) {
@@ -421,6 +473,10 @@ export function toCurl(req: HttpRequest): string {
   parts.push(quoteSh(finalUrl(req)));
   if (req.auth.kind === "basic") parts.push("-u", quoteSh(`${req.auth.user}:${req.auth.password}`));
   for (const h of finalHeaders(req)) parts.push("-H", quoteSh(`${h.name}: ${h.value}`));
+  if (req.body.kind === "multipart") {
+    for (const f of multipartFields(req)) parts.push("-F", quoteSh(`${f.name}=${f.file ? "@" : ""}${f.value}`));
+    return parts.join(" ");
+  }
   const body = bodyText(req.body);
   if (body) parts.push("--data-raw", quoteSh(body));
   return parts.join(" ");
@@ -438,6 +494,12 @@ export function toPowerShell(req: HttpRequest): string {
   if (req.auth.kind === "basic") entries.push(`'Authorization' = "Basic $basic"`);
   let cmd = `Invoke-RestMethod -Method ${req.method} -Uri ${quotePs(finalUrl(req))}`;
   if (entries.length) cmd += ` -Headers @{ ${entries.join("; ")} }`;
+  if (req.body.kind === "multipart") {
+    const form = multipartFields(req).map((f) => `${quotePs(f.name)} = ${f.file ? `Get-Item ${quotePs(f.value)}` : quotePs(f.value)}`);
+    cmd += ` -Form @{ ${form.join("; ")} }`;
+    lines.push("# -Form precisa do PowerShell 7 ou mais novo", cmd);
+    return lines.join("\n");
+  }
   const body = bodyText(req.body);
   if (body) cmd += ` -Body ${quotePs(body)}`;
   lines.push(cmd);
@@ -468,6 +530,28 @@ export function toFetch(req: HttpRequest): string {
   if (headers.length) opts.push(`  headers: {\n${headers.join("\n")}\n  },`);
   const parsed = parsedJson(req);
   const body = bodyText(req.body);
+  if (req.body.kind === "multipart") {
+    const fields = multipartFields(req);
+    const form = ["const form = new FormData();"];
+    for (const f of fields) {
+      form.push(
+        f.file
+          ? `form.append(${json(f.name)}, await openAsBlob(${json(f.value)}), ${json(baseName(f.value))});`
+          : `form.append(${json(f.name)}, ${json(f.value)});`,
+      );
+    }
+    opts.push("  body: form,");
+    const head = fields.some((f) => f.file) ? ['import { openAsBlob } from "node:fs";', ""] : [];
+    return [
+      ...head,
+      ...form,
+      "",
+      `const response = await fetch(${json(finalUrl(req))}, {`,
+      ...opts,
+      `});`,
+      `console.log(response.status, await response.text());`,
+    ].join("\n");
+  }
   if (parsed !== undefined) opts.push(`  body: JSON.stringify(${JSON.stringify(parsed, null, 2).replace(/\n/g, "\n  ")}),`);
   else if (body) opts.push(`  body: ${json(body)},`);
   return [
@@ -505,6 +589,18 @@ export function toPython(req: HttpRequest): string {
   if (parsed !== undefined) {
     lines.push(`payload = ${pyValue(parsed)}`);
     args.push("json=payload");
+  } else if (req.body.kind === "multipart") {
+    const fields = multipartFields(req);
+    const data = fields.filter((f) => !f.file);
+    const files = fields.filter((f) => f.file);
+    if (data.length) {
+      lines.push(`data = {\n${data.map((f) => `    ${pyStr(f.name)}: ${pyStr(f.value)},`).join("\n")}\n}`);
+      args.push("data=data");
+    }
+    if (files.length) {
+      lines.push(`files = {\n${files.map((f) => `    ${pyStr(f.name)}: open(${pyStr(f.value)}, "rb"),`).join("\n")}\n}`);
+      args.push("files=files");
+    }
   } else if (req.body.kind === "form") {
     lines.push(`data = {\n${req.body.fields.filter((f) => f.enabled && f.name).map((f) => `    ${pyStr(f.name)}: ${pyStr(f.value)},`).join("\n")}\n}`);
     args.push("data=data");
@@ -526,6 +622,7 @@ export function toHttpie(req: HttpRequest): string {
   if (req.auth.kind === "basic") parts.push("-a", quoteSh(`${req.auth.user}:${req.auth.password}`));
   const body = bodyText(req.body);
   if (req.body.kind === "form") parts.push("--form");
+  if (req.body.kind === "multipart") parts.push("--multipart");
   parts.push(req.method, quoteSh(finalUrl(req)));
   for (const h of finalHeaders(req)) {
     if (req.body.kind === "form" && h.name.toLowerCase() === "content-type") continue;
@@ -533,6 +630,10 @@ export function toHttpie(req: HttpRequest): string {
   }
   if (req.body.kind === "form") {
     for (const f of req.body.fields.filter((x) => x.enabled && x.name)) parts.push(quoteSh(`${f.name}=${f.value}`));
+    return parts.join(" ");
+  }
+  if (req.body.kind === "multipart") {
+    for (const f of multipartFields(req)) parts.push(quoteSh(`${f.name}${f.file ? "@" : "="}${f.value}`));
     return parts.join(" ");
   }
   if (body) return `printf '%s' ${quoteSh(body)} | ${parts.join(" ")}`;
@@ -611,6 +712,8 @@ interface PmKv {
   value?: unknown;
   disabled?: boolean;
   type?: string;
+  /** Arquivo de um formdata (caminho). */
+  src?: unknown;
 }
 
 function pmValue(list: PmKv[] | undefined, key: string): string {
@@ -684,10 +787,15 @@ export function parsePostman(data: unknown): Imported | null {
       } else if (b?.mode === "urlencoded") {
         body = { kind: "form", fields: (b.urlencoded ?? []).filter((f) => f.key).map((f) => kv(f.key!, String(f.value ?? ""), !f.disabled)) };
       } else if (b?.mode === "formdata") {
-        notes.add("Corpo multipart (formdata) virou formulário simples; arquivos não foram importados.");
         body = {
-          kind: "form",
-          fields: (b.formdata ?? []).filter((f) => f.key && f.type !== "file").map((f) => kv(f.key!, String(f.value ?? ""), !f.disabled)),
+          kind: "multipart",
+          fields: (b.formdata ?? [])
+            .filter((f) => f.key)
+            .map((f) =>
+              f.type === "file"
+                ? { name: f.key!, value: String((Array.isArray(f.src) ? f.src[0] : f.src) ?? ""), enabled: !f.disabled, file: true }
+                : kv(f.key!, String(f.value ?? ""), !f.disabled),
+            ),
         };
       } else if (b?.mode) {
         notes.add(`Corpo "${b.mode}" do Postman não é suportado.`);
@@ -739,10 +847,20 @@ export function parseInsomnia(data: unknown): Imported | null {
     const headers = ((r.headers as { name?: string; value?: string; disabled?: boolean }[]) ?? [])
       .filter((h) => h.name)
       .map((h) => kv(fromInsomnia(h.name!), fromInsomnia(h.value ?? ""), !h.disabled));
-    const b = (r.body ?? {}) as { mimeType?: string; text?: string; params?: { name?: string; value?: string; disabled?: boolean }[] };
+    const b = (r.body ?? {}) as { mimeType?: string; text?: string; params?: { name?: string; value?: string; disabled?: boolean; type?: string; fileName?: string }[] };
     let body: Body = { kind: "none" };
-    if (b.mimeType === "application/x-www-form-urlencoded" || b.mimeType === "multipart/form-data") {
-      if (b.mimeType === "multipart/form-data") notes.add("Corpo multipart virou formulário simples; arquivos não foram importados.");
+    if (b.mimeType === "multipart/form-data") {
+      body = {
+        kind: "multipart",
+        fields: (b.params ?? [])
+          .filter((p) => p.name)
+          .map((p) =>
+            p.type === "file"
+              ? { name: p.name!, value: p.fileName ?? "", enabled: !p.disabled, file: true }
+              : kv(p.name!, fromInsomnia(p.value ?? ""), !p.disabled),
+          ),
+      };
+    } else if (b.mimeType === "application/x-www-form-urlencoded") {
       body = { kind: "form", fields: (b.params ?? []).filter((p) => p.name).map((p) => kv(p.name!, fromInsomnia(p.value ?? ""), !p.disabled)) };
     } else if (b.text) {
       const text = fromInsomnia(b.text);

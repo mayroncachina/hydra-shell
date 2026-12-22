@@ -112,3 +112,4 @@ export {
 export type { SyncDevice, SyncItem, SyncMode, SyncOutcome, SyncStatus } from "./sync";
 export { aboutInfo, checkUpdates, diagnostics } from "./about";
 export type { AboutInfo, UpdateCheck } from "./about";
+export { pickFile, pickFolder } from "./dialog";

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { pickFile } from "../core";
 import {
   cancelHttp,
   deleteCollection,
@@ -775,14 +776,74 @@ function KeyValues(props: { rows: KeyValue[]; onChange: (rows: KeyValue[]) => vo
   );
 }
 
+/** Campos de um multipart: texto ou arquivo (escolhido pela janela do sistema; vale também colar o caminho). */
+function MultipartFields({ rows, onChange }: { rows: KeyValue[]; onChange: (rows: KeyValue[]) => void }) {
+  const set = (i: number, change: Partial<KeyValue>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...change } : r)));
+  const pick = async (i: number) => {
+    const path = await pickFile("Arquivo para enviar");
+    if (path) set(i, { value: path, file: true, name: rows[i].name || "arquivo" });
+  };
+  return (
+    <div className="kv">
+      {rows.map((r, i) => (
+        <div key={i} className={`kv__row kv__row--multipart${r.enabled ? "" : " is-off"}`}>
+          <input type="checkbox" checked={r.enabled} onChange={(e) => set(i, { enabled: e.target.checked })} aria-label="Ligado" />
+          <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Campo" spellCheck={false} />
+          <button
+            className="row-btn kv__type"
+            title={r.file ? "É um arquivo: clique para virar texto" : "É texto: clique para virar arquivo"}
+            onClick={() => set(i, { file: !r.file, value: "" })}
+          >
+            {r.file ? "Arquivo" : "Texto"}
+          </button>
+          <input
+            value={r.value}
+            onChange={(e) => set(i, { value: e.target.value })}
+            placeholder={r.file ? "caminho do arquivo" : "valor ou {{variavel}}"}
+            spellCheck={false}
+            className={r.file ? "mono" : undefined}
+          />
+          {r.file ? (
+            <button className="row-btn" onClick={() => void pick(i)}>
+              Escolher…
+            </button>
+          ) : (
+            <span />
+          )}
+          <button className="row-btn row-btn--quiet-danger" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Tirar">
+            ✕
+          </button>
+        </div>
+      ))}
+      <div className="kv__adds">
+        <button className="row-btn kv__add" onClick={() => onChange([...rows, { name: "", value: "", enabled: true }])}>
+          + Texto
+        </button>
+        <button
+          className="row-btn kv__add"
+          onClick={async () => {
+            const path = await pickFile("Arquivo para enviar");
+            if (path) onChange([...rows, { name: "arquivo", value: path, enabled: true, file: true }]);
+          }}
+        >
+          + Arquivo
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function BodyEditor({ body, onChange }: { body: Body; onChange: (b: Body) => void }) {
   const text = body.kind === "json" || body.kind === "text" ? body.text : "";
   const [jsonError, setJsonError] = useState<string | null>(null);
   const setKind = (kind: Body["kind"]) => {
     if (kind === body.kind) return;
     if (kind === "none") onChange({ kind });
-    else if (kind === "form") onChange({ kind, fields: [] });
-    else onChange({ kind, text });
+    else if (kind === "form" || kind === "multipart") {
+      // Formulário ↔ multipart: os campos de texto passam de um para o outro.
+      const fields = body.kind === "form" || body.kind === "multipart" ? body.fields.filter((f) => !f.file) : [];
+      onChange({ kind, fields });
+    } else onChange({ kind, text });
   };
   return (
     <div className="req-body">
@@ -792,6 +853,7 @@ function BodyEditor({ body, onChange }: { body: Body; onChange: (b: Body) => voi
             ["none", "Nenhum"],
             ["json", "JSON"],
             ["form", "Formulário"],
+            ["multipart", "Multipart"],
             ["text", "Texto"],
           ] as [Body["kind"], string][]
         ).map(([k, label]) => (
@@ -832,6 +894,14 @@ function BodyEditor({ body, onChange }: { body: Body; onChange: (b: Body) => voi
         />
       )}
       {body.kind === "form" && <KeyValues rows={body.fields} onChange={(fields) => onChange({ kind: "form", fields })} namePlaceholder="Campo" />}
+      {body.kind === "multipart" && <MultipartFields rows={body.fields} onChange={(fields) => onChange({ kind: "multipart", fields })} />}
+      {(body.kind === "form" || body.kind === "multipart") && (
+        <p className="req__hint">
+          Content-Type automático:{" "}
+          <code>{body.kind === "form" ? "application/x-www-form-urlencoded" : "multipart/form-data"}</code>
+          {body.kind === "multipart" && " (com a fronteira gerada na hora de enviar)"}.
+        </p>
+      )}
     </div>
   );
 }

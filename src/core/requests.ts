@@ -7,13 +7,16 @@ export interface KeyValue {
   name: string;
   value: string;
   enabled: boolean;
+  /** Multipart: o valor é o caminho de um arquivo. */
+  file?: boolean;
 }
 
 export type Body =
   | { kind: "none" }
   | { kind: "json"; text: string }
   | { kind: "text"; text: string }
-  | { kind: "form"; fields: KeyValue[] };
+  | { kind: "form"; fields: KeyValue[] }
+  | { kind: "multipart"; fields: KeyValue[] };
 
 export type Auth =
   | { kind: "none" }
@@ -111,7 +114,12 @@ export function revealSecret(environment: string, name: string): Promise<string>
 }
 
 /** `label`: nome da requisição, para a busca. */
-export function sendHttp(id: string, request: HttpRequest, environment: string | null, label = ""): Promise<HttpResponse> {
+export function sendHttp(
+  id: string,
+  request: HttpRequest,
+  environment: string | null,
+  label = "",
+): Promise<HttpResponse> {
   return invoke<HttpResponse>("http_send", { id, request, environment, label });
 }
 

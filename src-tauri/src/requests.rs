@@ -391,6 +391,9 @@ pub struct KeyValue {
     pub value: String,
     #[serde(default = "yes")]
     pub enabled: bool,
+    /// Multipart: o valor é o caminho de um arquivo a enviar.
+    #[serde(default)]
+    pub file: bool,
 }
 
 fn yes() -> bool {
@@ -411,6 +414,87 @@ pub enum Body {
     Form {
         fields: Vec<KeyValue>,
     },
+    /// multipart/form-data: campos de texto e arquivos (o valor é o caminho).
+    Multipart {
+        fields: Vec<KeyValue>,
+    },
+}
+
+/// Maior arquivo que vai num multipart (o corpo todo fica na memória).
+const MAX_UPLOAD: u64 = 50 * 1024 * 1024;
+
+fn mime_for(name: &str) -> &'static str {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "json" => "application/json",
+        "txt" | "log" | "md" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "xml" => "application/xml",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "pdf" => "application/pdf",
+        "zip" => "application/zip",
+        _ => "application/octet-stream",
+    }
+}
+
+/// Aspas e quebras de linha não podem ir no nome do campo nem do arquivo.
+fn header_safe(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c == '"' || c == '\r' || c == '\n' {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+/// Monta o corpo multipart/form-data. `fields` já vem com as variáveis trocadas.
+fn multipart_body(boundary: &str, fields: &[(String, String, bool)]) -> Result<Vec<u8>, String> {
+    let mut out = Vec::new();
+    for (name, value, file) in fields {
+        out.extend_from_slice(format!("--{boundary}\r\n").as_bytes());
+        let name = header_safe(name);
+        if *file {
+            let path = std::path::Path::new(value.trim());
+            let meta = std::fs::metadata(path)
+                .map_err(|e| format!("arquivo do campo \"{name}\" ({}): {e}", path.display()))?;
+            if meta.len() > MAX_UPLOAD {
+                return Err(format!(
+                    "o arquivo do campo \"{name}\" passa de {} MB",
+                    MAX_UPLOAD / 1024 / 1024
+                ));
+            }
+            let file_name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "arquivo".into());
+            let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+            out.extend_from_slice(
+                format!(
+                    "Content-Disposition: form-data; name=\"{name}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n",
+                    header_safe(&file_name),
+                    mime_for(&file_name)
+                )
+                .as_bytes(),
+            );
+            out.extend_from_slice(&bytes);
+        } else {
+            out.extend_from_slice(
+                format!("Content-Disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes(),
+            );
+            out.extend_from_slice(value.as_bytes());
+        }
+        out.extend_from_slice(b"\r\n");
+    }
+    out.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    Ok(out)
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -552,8 +636,19 @@ async fn perform(
         .filter(|h| h.enabled && !h.name.trim().is_empty())
         .map(|h| (r(h.name.trim()), r(&h.value)))
         .collect();
+    let mut multipart: Option<Vec<(String, String, bool)>> = None;
     let body = match &request.body {
         Body::None => None,
+        Body::Multipart { fields } => {
+            multipart = Some(
+                fields
+                    .iter()
+                    .filter(|f| f.enabled && !f.name.is_empty())
+                    .map(|f| (r(&f.name), r(&f.value), f.file))
+                    .collect(),
+            );
+            None
+        }
         Body::Json { text } => Some(("application/json", r(text).into_bytes())),
         Body::Text { text } => Some(("text/plain; charset=utf-8", r(text).into_bytes())),
         Body::Form { fields } => {
@@ -609,6 +704,25 @@ async fn perform(
         ));
     }
 
+    // Multipart: a fronteira é nossa, então o Content-Type também (o do usuário sairia errado).
+    let body: Option<(String, Vec<u8>)> = match multipart {
+        Some(fields) => {
+            let mut random = [0u8; 8];
+            let _ = getrandom::fill(&mut random);
+            let boundary = format!(
+                "----HydraShell{}",
+                random
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<String>()
+            );
+            let bytes = multipart_body(&boundary, &fields)?;
+            Some((format!("multipart/form-data; boundary={boundary}"), bytes))
+        }
+        None => body.map(|(t, b)| (t.to_string(), b)),
+    };
+    let is_multipart = matches!(request.body, Body::Multipart { .. });
+
     let method = reqwest::Method::from_bytes(method_name.as_bytes())
         .map_err(|_| format!("método inválido: {method_name}"))?;
     let mut parsed =
@@ -625,10 +739,14 @@ async fn perform(
         .build()
         .map_err(|e| e.to_string())?;
     let mut builder = client.request(method, parsed.clone());
-    let has_content_type = headers
-        .iter()
-        .any(|(k, _)| k.eq_ignore_ascii_case("content-type"));
+    let has_content_type = !is_multipart
+        && headers
+            .iter()
+            .any(|(k, _)| k.eq_ignore_ascii_case("content-type"));
     for (k, v) in &headers {
+        if is_multipart && k.eq_ignore_ascii_case("content-type") {
+            continue;
+        }
         builder = builder.header(k.as_str(), v.as_str());
     }
     if let Some((k, v)) = auth
@@ -758,6 +876,35 @@ mod tests {
     }
 
     #[test]
+    fn builds_multipart_with_files() {
+        let path = std::env::temp_dir().join(format!("hydra-mp-{}.json", std::process::id()));
+        std::fs::write(&path, b"{\"a\":1}").unwrap();
+        let fields = vec![
+            ("nome".to_string(), "Ana \"A\"".to_string(), false),
+            (
+                "arquivo".to_string(),
+                path.to_string_lossy().into_owned(),
+                true,
+            ),
+        ];
+        let body = String::from_utf8(multipart_body("XYZ", &fields).unwrap()).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(body.starts_with(
+            "--XYZ\r\nContent-Disposition: form-data; name=\"nome\"\r\n\r\nAna \"A\"\r\n"
+        ));
+        assert!(body.contains(&format!("name=\"arquivo\"; filename=\"{name}\"\r\nContent-Type: application/json\r\n\r\n{{\"a\":1}}\r\n")));
+        assert!(body.ends_with("--XYZ--\r\n"));
+        let _ = std::fs::remove_file(&path);
+        let missing = vec![("f".to_string(), "C:/nao/existe.bin".to_string(), true)];
+        assert!(
+            multipart_body("XYZ", &missing)
+                .unwrap_err()
+                .contains("\"f\"")
+        );
+        assert_eq!(header_safe("a\"b\nc"), "a_b_c");
+    }
+
+    #[test]
     fn rejects_unsafe_names() {
         assert!(valid_name("API Pagamentos").is_ok());
         for bad in ["", "../x", "a/b", ".oculto", "a\\b"] {
@@ -809,6 +956,39 @@ mod tests {
             .block_on(perform(&pending, "v".into(), refused, None))
             .unwrap_err();
         assert!(err.contains("recusada"), "{err}");
+    }
+
+    /// Precisa de um eco em 127.0.0.1:8799 que devolva o corpo recebido.
+    #[test]
+    #[ignore]
+    fn http_local_echo_sends_multipart() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let pending = Mutex::new(HashMap::new());
+        let path = std::env::temp_dir().join("hydra-mp-eco.txt");
+        std::fs::write(&path, "conteudo do arquivo").unwrap();
+        let request: HttpRequest = serde_json::from_value(serde_json::json!({
+            "method": "POST",
+            "url": "http://127.0.0.1:8799/upload",
+            "headers": [{"name": "Content-Type", "value": "text/plain"}],
+            "body": {"kind": "multipart", "fields": [
+                {"name": "nome", "value": "{{$uuid}}"},
+                {"name": "arq", "value": path.to_string_lossy(), "file": true}
+            ]}
+        }))
+        .unwrap();
+        let r = rt
+            .block_on(perform(&pending, "m".into(), request, None))
+            .unwrap();
+        let echo: serde_json::Value = serde_json::from_str(&r.body).unwrap();
+        let tipo = echo["tipo"].as_str().unwrap();
+        assert!(
+            tipo.starts_with("multipart/form-data; boundary=----HydraShell"),
+            "{tipo}"
+        );
+        let corpo = echo["corpo"].as_str().unwrap();
+        assert!(corpo.contains("filename=\"hydra-mp-eco.txt\"\r\nContent-Type: text/plain\r\n\r\nconteudo do arquivo"), "{corpo}");
+        assert!(!corpo.contains("{{"), "{corpo}");
+        let _ = std::fs::remove_file(&path);
     }
 
     /// Precisa de rede: `cargo test http_live -- --ignored`.

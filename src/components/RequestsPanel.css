@@ -521,6 +521,20 @@
   gap: 6px;
 }
 
+/* Multipart: ligado, campo, texto/arquivo, valor, escolher arquivo, tirar. */
+.kv__row--multipart {
+  grid-template-columns: auto minmax(0, 0.7fr) 74px minmax(0, 1.3fr) 84px auto;
+}
+
+.kv__type {
+  justify-content: center;
+}
+
+.kv__adds {
+  display: flex;
+  gap: 6px;
+}
+
 .kv__row:has(> input:first-child:not([type="checkbox"])) {
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) auto;
 }
