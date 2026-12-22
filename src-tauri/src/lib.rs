@@ -40,6 +40,8 @@ pub fn run() {
             bench::bench_finish,
             config::get_settings,
             config::set_theme,
+            config::set_config_value,
+            config::open_config_folder,
             workspace::load_workspace,
             workspace::save_workspace,
             docker::docker_list,

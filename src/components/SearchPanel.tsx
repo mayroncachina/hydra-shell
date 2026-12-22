@@ -158,7 +158,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onClose }:
 
   return (
     <div className="dialog-backdrop" onMouseDown={onClose}>
-      <div className="dialog search" role="dialog" aria-modal="true" aria-label="Busca inteligente" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
+      <div className="dialog search" role="region" aria-label="Busca inteligente" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKeyDown}>
         <div className="search__box">
           <span className="search__spark" aria-hidden="true">
             ✦

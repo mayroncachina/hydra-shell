@@ -56,7 +56,10 @@ import {
 } from "./layout";
 import { applyTheme, findTheme, THEMES, type Theme } from "./theme/themes";
 import { PluginHost, type PluginCommand, type PluginStatus } from "./plugins/host";
-import { PluginsPanel } from "./components/PluginsPanel";
+import { Rail, type Area } from "./components/Rail";
+import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSidebar";
+import { StatusBar } from "./components/StatusBar";
+import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
 import { listPlugins, type PluginInfo } from "./core";
 import "./App.css";
 
@@ -130,7 +133,8 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [requestsOpen, setRequestsOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [pluginsOpen, setPluginsOpen] = useState(false);
+  const [configSection, setConfigSection] = useState<ConfigSection | null>(null);
+  const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("hydra.lateral") !== "fechada");
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginCommands, setPluginCommands] = useState<PluginCommand[]>([]);
   const [pluginStatus, setPluginStatus] = useState<PluginStatus[]>([]);
@@ -347,6 +351,7 @@ export default function App() {
   /** Abre uma sessão SSH. */
   const connect = useCallback(
     (target: SshTarget, title: string, host?: Host, where: "tab" | Dir = "tab") => {
+      if (host) rememberRecent(host.id);
       place(
         {
           key: newPaneKey(),
@@ -587,6 +592,28 @@ export default function App() {
   }, [groups, tabs, activeGroup, restoreOn]);
 
   // Atalhos do atalhos.toml. Rodam na fase de captura, antes do terminal receber a tecla.
+  // Área do trilho: cada tela é uma página no lugar do terminal (uma de cada vez).
+  const area: Area = containersOpen
+    ? "containers"
+    : requestsOpen
+      ? "requisicoes"
+      : searchOpen
+        ? "busca"
+        : historyOpen
+          ? "historico"
+          : "terminal";
+  const openArea = (next: Area) => {
+    if (next === "terminal" && area === "terminal") {
+      setSidebarOpen((open) => {
+        localStorage.setItem("hydra.lateral", open ? "fechada" : "aberta");
+        return !open;
+      });
+    }
+    setContainersOpen(next === "containers");
+    setRequestsOpen(next === "requisicoes");
+    setSearchOpen(next === "busca");
+    setHistoryOpen(next === "historico");
+  };
   const dialogOpen =
     quickOpen ||
     editingHost !== null ||
@@ -595,7 +622,7 @@ export default function App() {
     historyOpen ||
     requestsOpen ||
     searchOpen ||
-    pluginsOpen;
+    configSection !== null;
   const state = useRef({
     tabs,
     groups,
@@ -742,19 +769,19 @@ export default function App() {
           setEditingHost(emptyHost());
           break;
         case "docker.painel":
-          setContainersOpen(true);
+          openArea("containers");
           break;
         case "app.paleta":
           setPalette(">");
           break;
         case "app.historico":
-          setHistoryOpen(true);
+          openArea("historico");
           break;
         case "req.painel":
-          setRequestsOpen(true);
+          openArea("requisicoes");
           break;
         case "busca.abrir":
-          setSearchOpen(true);
+          openArea("busca");
           break;
         default:
           // Ação ainda não implementada: deixa a tecla seguir para o terminal.
@@ -898,7 +925,7 @@ export default function App() {
         group: "Histórico",
         label: "Histórico de comandos",
         ...key("app.historico"),
-        run: () => setHistoryOpen(true),
+        run: () => openArea("historico"),
       },
       {
         id: "docker.painel",
@@ -906,21 +933,21 @@ export default function App() {
         label: "Docker: abrir tela de containers",
         ...key("docker.painel"),
         icon: "docker",
-        run: () => setContainersOpen(true),
+        run: () => openArea("containers"),
       },
       {
         id: "req.painel",
         group: "Requisições",
         label: "Requisições HTTP",
         ...key("req.painel"),
-        run: () => setRequestsOpen(true),
+        run: () => openArea("requisicoes"),
       },
       {
         id: "busca.abrir",
         group: "Busca",
         label: "Busca inteligente (comandos e respostas HTTP)",
         ...key("busca.abrir"),
-        run: () => setSearchOpen(true),
+        run: () => openArea("busca"),
       },
       {
         id: "fonte.maior",
@@ -947,7 +974,7 @@ export default function App() {
         id: "app.plugins",
         group: "Plugins",
         label: "Plugins: gerenciar",
-        run: () => setPluginsOpen(true),
+        run: () => setConfigSection("plugins"),
       },
       ...pluginCommands.map((c) => ({
         id: `plugin.${c.plugin}.${c.id}`,
@@ -1031,172 +1058,280 @@ export default function App() {
         onQuickConnect={() => setQuickOpen(true)}
         onNewHost={() => setEditingHost(emptyHost())}
         containersHint={label(shortcuts, "docker.painel")}
-        onContainers={() => setContainersOpen(true)}
+        onContainers={() => openArea("containers")}
       />
-      <main className="app__body">
-        {groups.map((g) => {
-          const { panes: rects, bars } = compute(g.root);
-          const multi = rects.size > 1;
-          const zoomed = multi && g.zoom ? g.zoom : null;
-          const receiving = leaves(g.root).filter((k) => !tabs.find((t) => t.key === k)?.muted);
-          return (
-            <div key={g.key} className={`app__group${g.key === activeGroup ? " app__group--active" : ""}`}>
-              {multi && g.broadcast && (
-                <div className="broadcast-bar" role="status">
-                  <strong>Broadcast ligado</strong>
-                  <span>
-                    tudo que você digitar vai para {receiving.length} de {rects.size} painéis
-                  </span>
-                  <button className="row-btn" onClick={() => updateGroup(g.key, (x) => ({ ...x, broadcast: false }))}>
-                    Desligar
-                  </button>
-                </div>
-              )}
-              <div className="app__panes">
-                {tabs
-                  .filter((tab) => rects.has(tab.key))
-                  .map((tab) => {
-                    const rect = zoomed ? (zoomed === tab.key ? FULL : null) : rects.get(tab.key)!;
-                    const focused = tab.key === g.focus;
-                    return (
-                      <div
-                        key={tab.key}
-                        className={`app__pane${multi ? " app__pane--split" : ""}${focused && multi ? " is-focused" : ""}${
-                          g.broadcast && multi && !tab.muted ? " is-receiving" : ""
-                        }`}
-                        style={rect ? rectStyle(rect) : { visibility: "hidden" }}
-                        onMouseDown={() => {
-                          if (!focused)
+      <div className="app__frame">
+        <Rail
+          area={area}
+          sidebarOpen={sidebarOpen}
+          hints={{
+            containers: label(shortcuts, "docker.painel"),
+            requisicoes: label(shortcuts, "req.painel"),
+            busca: label(shortcuts, "busca.abrir"),
+            historico: label(shortcuts, "app.historico"),
+          }}
+          onArea={openArea}
+          onConfig={() => setConfigSection("aparencia")}
+        />
+        {area === "terminal" && sidebarOpen && (
+          <ConnectionsSidebar
+            hosts={hosts}
+            shells={shells}
+            tabs={tabs}
+            newHostHint={label(shortcuts, "ssh.nova_conexao")}
+            onConnect={(host) => connect(hostTarget(host, hosts), host.name, host)}
+            onEdit={setEditingHost}
+            onNewHost={() => setEditingHost(emptyHost())}
+            onOpenShell={(id) => newTab(id)}
+          />
+        )}
+        <div className="app__content">
+          <main className="app__body">
+            {groups.map((g) => {
+              const { panes: rects, bars } = compute(g.root);
+              const multi = rects.size > 1;
+              const zoomed = multi && g.zoom ? g.zoom : null;
+              const receiving = leaves(g.root).filter((k) => !tabs.find((t) => t.key === k)?.muted);
+              return (
+                <div key={g.key} className={`app__group${g.key === activeGroup ? " app__group--active" : ""}`}>
+                  {multi && g.broadcast && (
+                    <div className="broadcast-bar" role="status">
+                      <strong>Broadcast ligado</strong>
+                      <span>
+                        tudo que você digitar vai para {receiving.length} de {rects.size} painéis
+                      </span>
+                      <button
+                        className="row-btn"
+                        onClick={() => updateGroup(g.key, (x) => ({ ...x, broadcast: false }))}
+                      >
+                        Desligar
+                      </button>
+                    </div>
+                  )}
+                  <div className="app__panes">
+                    {tabs
+                      .filter((tab) => rects.has(tab.key))
+                      .map((tab) => {
+                        const rect = zoomed ? (zoomed === tab.key ? FULL : null) : rects.get(tab.key)!;
+                        const focused = tab.key === g.focus;
+                        return (
+                          <div
+                            key={tab.key}
+                            className={`app__pane${multi ? " app__pane--split" : ""}${focused && multi ? " is-focused" : ""}${
+                              g.broadcast && multi && !tab.muted ? " is-receiving" : ""
+                            }`}
+                            style={rect ? rectStyle(rect) : { visibility: "hidden" }}
+                            onMouseDown={() => {
+                              if (!focused)
+                                updateGroup(g.key, (x) => ({
+                                  ...x,
+                                  focus: tab.key,
+                                }));
+                            }}
+                          >
+                            {multi && (
+                              <div className="pane-head">
+                                <span className="pane-head__title">{tab.title}</span>
+                                {g.broadcast && (
+                                  <label className="pane-head__check">
+                                    <input
+                                      type="checkbox"
+                                      checked={!tab.muted}
+                                      onChange={(e) =>
+                                        updateTab(tab.key, {
+                                          muted: !e.target.checked,
+                                        })
+                                      }
+                                    />
+                                    {tab.muted ? "fora do broadcast" : "recebendo"}
+                                  </label>
+                                )}
+                                <button
+                                  className="pane-head__close"
+                                  aria-label={`Fechar painel ${tab.title}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void requestClose([tab.key], tab.title);
+                                  }}
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            )}
+                            <div className="app__term">
+                              <TerminalView
+                                shellId={tab.shellId}
+                                ssh={tab.ssh}
+                                docker={tab.docker}
+                                active={g.key === activeGroup && focused && !pendingClose && !dialogOpen}
+                                appearance={appearance}
+                                onInput={
+                                  multi && g.broadcast && !tab.muted
+                                    ? (data) => {
+                                        for (const k of receiving) sessions.current.get(k)?.write(data);
+                                      }
+                                    : undefined
+                                }
+                                onCommand={
+                                  tab.docker?.mode === "shell" || !tab.docker
+                                    ? (command) => recordCommand(tab, command)
+                                    : undefined
+                                }
+                                suggest={
+                                  tab.docker && tab.docker.mode !== "shell"
+                                    ? undefined
+                                    : (typed) => suggestFor(tab, typed)
+                                }
+                                isAcceptKey={isAcceptKey}
+                                onSession={(session) => {
+                                  if (session) sessions.current.set(tab.key, session);
+                                  else sessions.current.delete(tab.key);
+                                }}
+                                onTitle={(title) =>
+                                  updateTab(tab.key, {
+                                    title: cleanTitle(title, tab.title),
+                                  })
+                                }
+                                onState={(status) => updateTab(tab.key, { status, exited: false })}
+                                onInfo={(info) => {
+                                  updateTab(
+                                    tab.key,
+                                    tab.fixedIcon
+                                      ? { hasDocker: info.docker }
+                                      : { icon: info.os, hasDocker: info.docker },
+                                  );
+                                  // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
+                                  const host = hostsRef.current.find((h) => h.id === tab.hostId);
+                                  if (
+                                    host?.source === "hydra" &&
+                                    (host.os !== info.os || host.osVersion !== info.osVersion)
+                                  ) {
+                                    saveHost({
+                                      ...host,
+                                      os: info.os,
+                                      osVersion: info.osVersion,
+                                    })
+                                      .then(reloadHosts)
+                                      .catch(() => {});
+                                  }
+                                }}
+                                onExit={(code) => {
+                                  // Saída normal fecha o painel; com erro, ele fica aberto para ler a mensagem.
+                                  if (code === 0) removePanes([tab.key]);
+                                  else updateTab(tab.key, { exited: true });
+                                }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    {!zoomed &&
+                      bars.map((bar) => (
+                        <Divider
+                          key={bar.path}
+                          bar={bar}
+                          onRatio={(ratio) =>
                             updateGroup(g.key, (x) => ({
                               ...x,
-                              focus: tab.key,
-                            }));
-                        }}
-                      >
-                        {multi && (
-                          <div className="pane-head">
-                            <span className="pane-head__title">{tab.title}</span>
-                            {g.broadcast && (
-                              <label className="pane-head__check">
-                                <input
-                                  type="checkbox"
-                                  checked={!tab.muted}
-                                  onChange={(e) =>
-                                    updateTab(tab.key, {
-                                      muted: !e.target.checked,
-                                    })
-                                  }
-                                />
-                                {tab.muted ? "fora do broadcast" : "recebendo"}
-                              </label>
-                            )}
-                            <button
-                              className="pane-head__close"
-                              aria-label={`Fechar painel ${tab.title}`}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void requestClose([tab.key], tab.title);
-                              }}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        )}
-                        <div className="app__term">
-                          <TerminalView
-                            shellId={tab.shellId}
-                            ssh={tab.ssh}
-                            docker={tab.docker}
-                            active={g.key === activeGroup && focused && !pendingClose && !dialogOpen}
-                            appearance={appearance}
-                            onInput={
-                              multi && g.broadcast && !tab.muted
-                                ? (data) => {
-                                    for (const k of receiving) sessions.current.get(k)?.write(data);
-                                  }
-                                : undefined
-                            }
-                            onCommand={
-                              tab.docker?.mode === "shell" || !tab.docker
-                                ? (command) => recordCommand(tab, command)
-                                : undefined
-                            }
-                            suggest={
-                              tab.docker && tab.docker.mode !== "shell" ? undefined : (typed) => suggestFor(tab, typed)
-                            }
-                            isAcceptKey={isAcceptKey}
-                            onSession={(session) => {
-                              if (session) sessions.current.set(tab.key, session);
-                              else sessions.current.delete(tab.key);
-                            }}
-                            onTitle={(title) =>
-                              updateTab(tab.key, {
-                                title: cleanTitle(title, tab.title),
-                              })
-                            }
-                            onState={(status) => updateTab(tab.key, { status, exited: false })}
-                            onInfo={(info) => {
-                              updateTab(
-                                tab.key,
-                                tab.fixedIcon ? { hasDocker: info.docker } : { icon: info.os, hasDocker: info.docker },
-                              );
-                              // Guarda o sistema na conexão salva, para o ícone aparecer antes de conectar.
-                              const host = hostsRef.current.find((h) => h.id === tab.hostId);
-                              if (
-                                host?.source === "hydra" &&
-                                (host.os !== info.os || host.osVersion !== info.osVersion)
-                              ) {
-                                saveHost({
-                                  ...host,
-                                  os: info.os,
-                                  osVersion: info.osVersion,
-                                })
-                                  .then(reloadHosts)
-                                  .catch(() => {});
-                              }
-                            }}
-                            onExit={(code) => {
-                              // Saída normal fecha o painel; com erro, ele fica aberto para ler a mensagem.
-                              if (code === 0) removePanes([tab.key]);
-                              else updateTab(tab.key, { exited: true });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                {!zoomed &&
-                  bars.map((bar) => (
-                    <Divider
-                      key={bar.path}
-                      bar={bar}
-                      onRatio={(ratio) =>
-                        updateGroup(g.key, (x) => ({
-                          ...x,
-                          root: setRatio(x.root, bar.path, ratio),
-                        }))
-                      }
-                    />
-                  ))}
+                              root: setRatio(x.root, bar.path, ratio),
+                            }))
+                          }
+                        />
+                      ))}
+                  </div>
+                </div>
+              );
+            })}
+            {groups.length === 0 && (
+              <div className="app__empty">
+                {error ? <p>Não foi possível listar os shells: {error}</p> : <p>Nenhuma aba aberta.</p>}
+                {shells.length > 0 && <button onClick={() => newTab()}>Nova aba</button>}
               </div>
+            )}
+            {settings && settings.errors.length + hostErrors.length > 0 && (
+              <div className="app__config-error" role="status">
+                <strong>Problema na configuração</strong> (o resto continua no padrão)
+                {[...settings.errors, ...hostErrors].map((e) => (
+                  <pre key={e}>{e}</pre>
+                ))}
+              </div>
+            )}
+          </main>
+          {area !== "terminal" && (
+            <div className="app__page">
+              {historyOpen && (
+                <HistoryPanel
+                  entries={history}
+                  shortcut={label(shortcuts, "app.historico")}
+                  onUse={(command, run) => {
+                    setHistoryOpen(false);
+                    if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
+                  }}
+                  onFavorite={(entry) => {
+                    setHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, favorite: !e.favorite } : e)));
+                    void setHistoryFavorite(entry.id, !entry.favorite).catch(() => {});
+                  }}
+                  onRemove={(entry) => {
+                    setHistory((h) => h.filter((e) => e.id !== entry.id));
+                    void removeHistory(entry.id).catch(() => {});
+                  }}
+                  onClear={(keepFavorites) => {
+                    setHistory((h) => (keepFavorites ? h.filter((e) => e.favorite) : []));
+                    void clearHistory(keepFavorites).catch(() => {});
+                  }}
+                  onClose={() => setHistoryOpen(false)}
+                />
+              )}
+              {searchOpen && (
+                <SearchPanel
+                  shortcut={label(shortcuts, "busca.abrir")}
+                  onUseCommand={(command, run) => {
+                    setSearchOpen(false);
+                    if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
+                  }}
+                  onOpenRequests={() => {
+                    setSearchOpen(false);
+                    openArea("requisicoes");
+                  }}
+                  onClose={() => setSearchOpen(false)}
+                />
+              )}
+              {requestsOpen && (
+                <RequestsPanel
+                  shortcut={label(shortcuts, "req.painel")}
+                  terminalIsWindows={isWindowsTerminal}
+                  onRunInTerminal={
+                    activeKey
+                      ? (command) => {
+                          setRequestsOpen(false);
+                          sessions.current.get(activeKey)?.write(command);
+                        }
+                      : null
+                  }
+                  onClose={() => setRequestsOpen(false)}
+                />
+              )}
+              {containersOpen && (
+                <ContainersPanel
+                  places={dockerPlaces}
+                  initialKey={activeDockerPlace}
+                  shortcut={label(shortcuts, "docker.painel")}
+                  onOpen={openContainer}
+                  onComposeLogs={openComposeLogs}
+                  onClose={() => setContainersOpen(false)}
+                />
+              )}
             </div>
-          );
-        })}
-        {groups.length === 0 && (
-          <div className="app__empty">
-            {error ? <p>Não foi possível listar os shells: {error}</p> : <p>Nenhuma aba aberta.</p>}
-            {shells.length > 0 && <button onClick={() => newTab()}>Nova aba</button>}
-          </div>
-        )}
-        {settings && settings.errors.length + hostErrors.length > 0 && (
-          <div className="app__config-error" role="status">
-            <strong>Problema na configuração</strong> (o resto continua no padrão)
-            {[...settings.errors, ...hostErrors].map((e) => (
-              <pre key={e}>{e}</pre>
-            ))}
-          </div>
-        )}
-      </main>
+          )}
+        </div>
+      </div>
+      <StatusBar
+        tabs={tabs}
+        active={tabs.find((t) => t.key === activeKey) ?? null}
+        paletteHint={label(shortcuts, "app.paleta")}
+        onPalette={() => setPalette(">")}
+        onAbout={() => setConfigSection("sobre")}
+      />
       {pendingClose && (
         <CloseTabDialog
           title={pendingClose.title}
@@ -1204,29 +1339,6 @@ export default function App() {
           closeShortcut={closeLabel}
           onConfirm={() => removePanes(pendingClose.keys)}
           onCancel={cancelClose}
-        />
-      )}
-      {historyOpen && (
-        <HistoryPanel
-          entries={history}
-          shortcut={label(shortcuts, "app.historico")}
-          onUse={(command, run) => {
-            setHistoryOpen(false);
-            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
-          }}
-          onFavorite={(entry) => {
-            setHistory((h) => h.map((e) => (e.id === entry.id ? { ...e, favorite: !e.favorite } : e)));
-            void setHistoryFavorite(entry.id, !entry.favorite).catch(() => {});
-          }}
-          onRemove={(entry) => {
-            setHistory((h) => h.filter((e) => e.id !== entry.id));
-            void removeHistory(entry.id).catch(() => {});
-          }}
-          onClear={(keepFavorites) => {
-            setHistory((h) => (keepFavorites ? h.filter((e) => e.favorite) : []));
-            void clearHistory(keepFavorites).catch(() => {});
-          }}
-          onClose={() => setHistoryOpen(false)}
         />
       )}
       {palette !== null && (
@@ -1278,8 +1390,21 @@ export default function App() {
           }}
         />
       )}
-      {pluginsOpen && (
-        <PluginsPanel plugins={plugins} onChanged={reloadPlugins} onClose={() => setPluginsOpen(false)} />
+      {configSection !== null && (
+        <ConfigPage
+          section={configSection}
+          settings={settings}
+          themes={[...THEMES, ...pluginThemes]}
+          currentTheme={theme.id}
+          shells={shells}
+          hosts={hosts}
+          plugins={plugins}
+          onSection={setConfigSection}
+          onPluginsChanged={reloadPlugins}
+          onNewHost={() => setEditingHost(emptyHost())}
+          onEditHost={setEditingHost}
+          onClose={() => setConfigSection(null)}
+        />
       )}
       {toasts.length > 0 && (
         <div className="toasts" role="status">
@@ -1290,45 +1415,6 @@ export default function App() {
             </div>
           ))}
         </div>
-      )}
-      {searchOpen && (
-        <SearchPanel
-          shortcut={label(shortcuts, "busca.abrir")}
-          onUseCommand={(command, run) => {
-            setSearchOpen(false);
-            if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
-          }}
-          onOpenRequests={() => {
-            setSearchOpen(false);
-            setRequestsOpen(true);
-          }}
-          onClose={() => setSearchOpen(false)}
-        />
-      )}
-      {requestsOpen && (
-        <RequestsPanel
-          shortcut={label(shortcuts, "req.painel")}
-          terminalIsWindows={isWindowsTerminal}
-          onRunInTerminal={
-            activeKey
-              ? (command) => {
-                  setRequestsOpen(false);
-                  sessions.current.get(activeKey)?.write(command);
-                }
-              : null
-          }
-          onClose={() => setRequestsOpen(false)}
-        />
-      )}
-      {containersOpen && (
-        <ContainersPanel
-          places={dockerPlaces}
-          initialKey={activeDockerPlace}
-          shortcut={label(shortcuts, "docker.painel")}
-          onOpen={openContainer}
-          onComposeLogs={openComposeLogs}
-          onClose={() => setContainersOpen(false)}
-        />
       )}
       {editingHost && (
         <HostDialog

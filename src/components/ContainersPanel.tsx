@@ -211,8 +211,7 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onCompos
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <section
         className="dialog containers"
-        role="dialog"
-        aria-modal="true"
+        role="region"
         aria-labelledby="containers-title"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}

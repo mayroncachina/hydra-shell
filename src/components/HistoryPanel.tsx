@@ -90,8 +90,7 @@ export function HistoryPanel({ entries, shortcut, onUse, onFavorite, onRemove, o
     <div className="dialog-backdrop" onMouseDown={onClose}>
       <div
         className="dialog containers history"
-        role="dialog"
-        aria-modal="true"
+        role="region"
         aria-label="Histórico de comandos"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={onKeyDown}

@@ -258,11 +258,11 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 ### Tela "Sobre"
 
 🖼️ Telas: [Sobre o Hydra Shell](TELAS.md#sobre)
-- [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença
+- [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença — feito em parte (21/12/2026): versão, base, pasta e licença em Configurações › Sobre
 - [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados)
 - [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos
 - [ ] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes)
-- [ ] Acesso: clique na versão na barra de status, menu Ajuda, Configurações
+- [x] Acesso: clique na versão na barra de status e em Configurações
 
 ### Personalizar sessão (pedido do usuário)
 
@@ -279,11 +279,12 @@ Tela própria, aberta pelo lápis na aba, F2, duplo clique na aba ou "Alterar í
 ### Barra lateral (pedido do usuário)
 
 🖼️ Telas: [Janela principal](TELAS.md#mainc)
-- [ ] Seções **Conexões SSH**, **Perfis locais** e **Túneis ativos** recolhíveis, com contador de itens
-- [ ] Grupos de hosts (Produção, Staging…) também recolhíveis
-- [ ] Lista com rolagem própria; botão "Nova conexão" fixo no rodapé
-- [ ] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
-- [ ] Ao buscar host, abrir automaticamente os grupos com resultado
+> **Feito em 21/12/2026 (moldura da variante C):** trilho de ícones à esquerda (Túneis, Arquivos e Gravações aparecem apagados até existirem), lateral de Conexões, barra de status embaixo, e Requisições, Busca, Containers e Histórico como páginas no lugar do terminal (o terminal continua vivo por baixo). Configurações virou tela inteira com menu lateral; Aparência, Terminal, Perfis, Conexões SSH, Atalhos (só leitura), Plugins e Sobre funcionam, o resto mostra o que falta. O que muda na tela vai para o config.toml, só nas opções que o núcleo aceita.
+- [x] Seções **Conexões** (por grupo) e **Perfis locais** recolhíveis, com contador de itens (Túneis ativos virá com os túneis)
+- [x] Grupos de hosts (Produção, Staging…) também recolhíveis
+- [x] Lista com rolagem própria; botão "Nova conexão" (no topo, como no mockup) e Recentes no rodapé
+- [x] Lembrar o que estava aberto/fechado entre sessões (salvar no estado do app)
+- [x] Ao buscar host, abrir automaticamente os grupos com resultado
 - [ ] Atalho/ação "Recolher tudo" / "Expandir tudo"
 
 ### Fase 2c — Docker ⭐ (pedido do usuário)

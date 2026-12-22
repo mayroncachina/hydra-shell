@@ -447,3 +447,53 @@ mod tests {
         assert_eq!(config.profiles[0].name, "Node REPL");
     }
 }
+
+/// Chaves que a tela de Configurações pode mudar, e o tipo de cada uma.
+const EDITABLE: [(&str, &str, &str); 7] = [
+    ("aparencia", "fonte", "texto"),
+    ("aparencia", "tamanho_fonte", "numero"),
+    ("aparencia", "cursor", "texto"),
+    ("terminal", "perfil_padrao", "texto"),
+    ("terminal", "scrollback", "inteiro"),
+    ("terminal", "confirmar_fechar", "texto"),
+    ("terminal", "restaurar_sessoes", "booleano"),
+];
+
+/// Grava uma opção da tela de Configurações no config.toml (comentários ficam).
+/// A recarga do arquivo avisa a interface.
+#[tauri::command]
+pub fn set_config_value(
+    section: String,
+    key: String,
+    value: serde_json::Value,
+) -> Result<(), String> {
+    let Some((_, _, kind)) = EDITABLE.iter().find(|(s, k, _)| *s == section && *k == key) else {
+        return Err("opção que a tela não pode mudar".into());
+    };
+    let value = match (*kind, &value) {
+        ("texto", serde_json::Value::String(s)) if s.len() <= 200 && !s.contains(['\n', '\r']) => {
+            toml::Value::String(s.clone())
+        }
+        ("numero", serde_json::Value::Number(n)) => toml::Value::Float(n.as_f64().unwrap_or(13.0)),
+        ("inteiro", serde_json::Value::Number(n)) if n.as_i64().is_some() => {
+            toml::Value::Integer(n.as_i64().unwrap_or(0))
+        }
+        ("booleano", serde_json::Value::Bool(b)) => toml::Value::Boolean(*b),
+        _ => return Err(format!("valor inválido para {key}")),
+    };
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(CONFIG_FILE);
+    let text = read_optional(&path)?.unwrap_or_default();
+    let updated = upsert(&text, &section, &key, &value);
+    parse_config(&updated)?;
+    std::fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Abre a pasta de configuração no explorador de arquivos.
+#[tauri::command]
+pub fn open_config_folder() -> Result<(), String> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    tauri_plugin_opener::open_path(&dir, None::<&str>).map_err(|e| e.to_string())
+}

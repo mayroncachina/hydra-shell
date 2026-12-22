@@ -23,13 +23,11 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
   };
 
   return (
-    <div className="dialog-backdrop" onMouseDown={onClose}>
+    <div className="plugins-host">
       <div
-        className="dialog plugins"
-        role="dialog"
-        aria-modal="true"
+        className="plugins"
+        role="region"
         aria-label="Plugins"
-        onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.stopPropagation();
@@ -38,7 +36,6 @@ export function PluginsPanel({ plugins, onChanged, onClose }: Props) {
           }
         }}
         tabIndex={-1}
-        ref={(el) => el?.focus()}
       >
         <header className="plugins__head">
           <div>

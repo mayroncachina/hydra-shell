@@ -339,7 +339,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
 
   return (
     <div className="dialog-backdrop" onMouseDown={requestClose}>
-      <div className="dialog req" role="dialog" aria-modal="true" aria-label="Requisições" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="dialog req" role="region" aria-label="Requisições" onMouseDown={(e) => e.stopPropagation()}>
         <header className="req__head">
           <h2>Requisições</h2>
           <span className="req__sub">Coleções do Postman, Insomnia, .http ou curl</span>

@@ -6,7 +6,10 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 export interface Settings {
   config: {
     appearance: { font: string; fontSize: number; cursor: "bloco" | "barra" | "sublinhado" | string; theme: string };
-    terminal: { defaultProfile: string | null; scrollback: number; confirmClose: "ativa" | "sempre" | "nunca" | string;
+    terminal: {
+      defaultProfile: string | null;
+      scrollback: number;
+      confirmClose: "ativa" | "sempre" | "nunca" | string;
       restoreSessions: boolean;
     };
   };
@@ -29,4 +32,17 @@ export function onSettingsChanged(handler: (s: Settings) => void): Promise<Unlis
 /** Grava o tema no config.toml; a recarga do arquivo traz as configurações novas. */
 export function setTheme(theme: string): Promise<void> {
   return invoke("set_theme", { theme });
+}
+
+/** Grava uma opção da tela de Configurações (só as que o núcleo aceita). */
+export function setConfigValue(
+  section: "aparencia" | "terminal",
+  key: string,
+  value: string | number | boolean,
+): Promise<void> {
+  return invoke("set_config_value", { section, key, value });
+}
+
+export function openConfigFolder(): Promise<void> {
+  return invoke("open_config_folder");
 }

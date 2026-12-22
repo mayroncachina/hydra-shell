@@ -2,8 +2,6 @@
 /* Configurações › Plugins (usa .dialog, .row-btn e .req__confirm). */
 .plugins {
   position: relative;
-  width: min(820px, 94vw);
-  max-height: 86vh;
   display: flex;
   flex-direction: column;
   outline: none;
