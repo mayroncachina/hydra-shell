@@ -250,10 +250,10 @@ Ver detalhes na seção 6b.
 Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/atalhos.toml`.
 - [x] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell) — feito em 22/12/2026: lista como na tela AtalhosRapidos (busca, grupos, aviso de conflito, "Personalizar atalhos…"); também abre pelo "Atalhos" da barra de status
 - [x] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell — feito: fecha direto se a aba está parada; com SSH ou comando rodando pergunta como na tela FecharAba, e Ctrl+W de novo confirma (a tela trocou o "envia ao shell" por "confirma")
-- [ ] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos
-- [ ] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários)
-- [ ] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos
-- [ ] Avisos de conflito: entre atalhos e com o shell
+- [x] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos — feito em 22/12/2026, testado no app (falta só apertar a combinação nova, que fica com o teste manual)
+- [x] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários) — feito: a tela mexe só na linha da ação; comentários, macros e o resto ficam
+- [x] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos — já funcionava desde a leitura do atalhos.toml; a tela mostra como fica no Mac
+- [x] Avisos de conflito: entre atalhos e com o shell — feito: na lista rápida e na tela de Configurações
 
 ### Tela "Sobre"
 

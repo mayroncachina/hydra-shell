@@ -1,0 +1,191 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Configurações › Atalhos de teclado (docs/telas/ConfigAtalhos.webp). */
+
+.shortcuts__head code {
+  font-family: var(--font-mono);
+  color: var(--text-strong);
+}
+
+.shortcuts__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.shortcuts__os {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.shortcuts__os button,
+.shortcuts__chip {
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.shortcuts__os button.is-on {
+  background: var(--bg-panel);
+  color: var(--text-strong);
+}
+
+.shortcuts__filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.shortcuts__filters .config__search {
+  width: 280px;
+  margin: 0 6px 0 0;
+}
+
+.shortcuts__chip {
+  border-color: var(--border);
+  border-radius: 999px;
+}
+
+.shortcuts__chip.is-on {
+  border-color: var(--brand-red);
+  background: color-mix(in srgb, var(--brand-red) 18%, transparent);
+  color: var(--text-strong);
+}
+
+.shortcuts__table {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 290px);
+  min-height: 240px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.shortcuts__body {
+  overflow: auto;
+}
+
+.shortcuts__row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(200px, 1fr) 140px 130px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-strong);
+}
+
+.shortcuts__row--head {
+  border-top: 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.shortcuts__row.is-recording {
+  background: color-mix(in srgb, var(--brand-red) 10%, transparent);
+}
+
+.shortcuts__row > span:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.shortcuts__row > span:first-child code {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.shortcuts__row > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.shortcuts__ctx {
+  display: none;
+}
+
+.shortcuts__keys,
+.shortcuts__combo {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shortcuts__keys {
+  gap: 8px;
+}
+
+.shortcuts__combo small,
+.shortcuts__none {
+  color: var(--text-muted);
+}
+
+.shortcuts__table kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.shortcuts__warn {
+  color: var(--status-warn);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.shortcuts__rec {
+  color: var(--brand-red-light);
+  font-style: normal;
+}
+
+.shortcuts__origin {
+  color: var(--text-muted);
+}
+
+.shortcuts__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.shortcuts__reset {
+  width: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-body);
+  cursor: pointer;
+}
+
+.shortcuts__count {
+  padding: 9px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.shortcuts__help {
+  margin-top: 12px;
+}

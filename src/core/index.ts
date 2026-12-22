@@ -2,7 +2,16 @@
 export { appWindow } from "./window";
 export { listShells, onShellsChanged, openSession } from "./session";
 export type { ConnectionState, RemoteInfo, ShellProfile, TerminalSession } from "./session";
-export { getSettings, onSettingsChanged, openConfigFolder, setConfigValue, setTheme } from "./settings";
+export {
+  getSettings,
+  onSettingsChanged,
+  openConfigFolder,
+  openShortcutsFile,
+  resetShortcuts,
+  setConfigValue,
+  setShortcut,
+  setTheme,
+} from "./settings";
 export { loadWorkspace, saveWorkspace } from "./workspace";
 export type { Settings } from "./settings";
 export {

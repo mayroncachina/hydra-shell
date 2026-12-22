@@ -18,6 +18,8 @@ export interface Settings {
   };
   /** Ação (ex.: "aba.nova") → combinações. Lista vazia = sem atalho. */
   shortcuts: Record<string, string[]>;
+  /** Ações que o atalhos.toml do usuário muda. */
+  custom: string[];
   macros: { keys: string; name: string; send: string; onlyIn: string[] }[];
   /** Pasta onde ficam os arquivos. */
   dir: string;
@@ -48,4 +50,17 @@ export function setConfigValue(
 
 export function openConfigFolder(): Promise<void> {
   return invoke("open_config_folder");
+}
+
+/** Muda o atalho de uma ação: "" = sem atalho, null = volta ao padrão. */
+export function setShortcut(action: string, combo: string | null): Promise<void> {
+  return invoke("set_shortcut", { action, combo });
+}
+
+export function resetShortcuts(): Promise<void> {
+  return invoke("reset_shortcuts");
+}
+
+export function openShortcutsFile(): Promise<void> {
+  return invoke("open_shortcuts_file");
 }

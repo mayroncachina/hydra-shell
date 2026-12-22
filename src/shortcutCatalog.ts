@@ -72,9 +72,9 @@ export const ACTIONS: ActionInfo[] = [
   { id: "app.sobre", label: "Sobre o Hydra Shell", group: G.app },
 ];
 
-/** "Mod+T" como aparece neste sistema. */
-export function display(combo: string): string {
-  return combo.replace(/^Mod\+/, isMac ? "⌘" : "Ctrl+Shift+");
+/** "Mod+T" como aparece neste sistema (ou no Mac, com `mac`). */
+export function display(combo: string, mac = isMac): string {
+  return combo.replace(/^Mod\+/, mac ? "⌘" : "Ctrl+Shift+").replace(/^Cmd\+/, "⌘");
 }
 
 /**

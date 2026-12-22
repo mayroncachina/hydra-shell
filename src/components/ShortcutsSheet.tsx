@@ -45,7 +45,7 @@ export function ShortcutsSheet({ shortcuts, onClose, onPassThrough, onCustomize 
   const q = norm(query.trim());
   const rows = ACTIONS.map((a) => ({ ...a, keys: (shortcuts[a.id] ?? []).filter(Boolean) }))
     .filter((a) => a.keys.length > 0)
-    .filter((a) => !q || norm(`${a.label} ${a.group} ${a.id} ${a.keys.map(display).join(" ")}`).includes(q));
+    .filter((a) => !q || norm(`${a.label} ${a.group} ${a.id} ${a.keys.map((k) => display(k)).join(" ")}`).includes(q));
   const conflicts = ACTIONS.filter((a) => !a.context && (shortcuts[a.id] ?? []).some(shellConflict)).map((a) =>
     (shortcuts[a.id] ?? []).find(shellConflict)!,
   );

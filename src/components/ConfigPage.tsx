@@ -18,6 +18,7 @@ import type { Theme } from "../theme/themes";
 import { PluginsPanel } from "./PluginsPanel";
 import { AboutSection } from "./AboutSection";
 import { SyncSection } from "./SyncSection";
+import { ShortcutsConfig } from "./ShortcutsConfig";
 import "./Frame.css";
 
 export type ConfigSection =
@@ -57,9 +58,6 @@ const FONTS = [
   "Source Code Pro",
   "Ubuntu Mono",
 ];
-
-/** Nome que aparece na tela para cada ação de atalho. */
-const ACTION_GROUP = (action: string) => action.split(".")[0];
 
 interface Props {
   section: ConfigSection;
@@ -137,7 +135,7 @@ export function ConfigPage(props: Props) {
           {section === "ssh" && (
             <SshSection hosts={props.hosts} onNewHost={props.onNewHost} onEditHost={props.onEditHost} />
           )}
-          {section === "atalhos" && <Shortcuts settings={settings} />}
+          {section === "atalhos" && <ShortcutsConfig settings={settings} onError={setError} />}
           {section === "plugins" && (
             <PluginsPanel plugins={props.plugins} onChanged={props.onPluginsChanged} onClose={onClose} />
           )}
@@ -584,46 +582,6 @@ function SshSection({
                 Editar
               </button>
             )}
-          </div>
-        ))}
-      </section>
-    </>
-  );
-}
-
-function Shortcuts({ settings }: { settings: Settings | null }) {
-  const [q, setQ] = useState("");
-  const entries = Object.entries(settings?.shortcuts ?? {})
-    .filter(([a, keys]) => !q || a.includes(q.toLowerCase()) || keys.join(" ").toLowerCase().includes(q.toLowerCase()))
-    .sort(([a], [b]) => a.localeCompare(b));
-  return (
-    <>
-      <Head
-        title="Atalhos de teclado"
-        text="Os atalhos vêm de atalhos.toml. Mudar pela tela ainda não dá: abra o arquivo na pasta de configuração."
-      >
-        <button className="row-btn" onClick={() => void openConfigFolder()}>
-          Abrir pasta de configuração
-        </button>
-      </Head>
-      <section className="config__card">
-        <input
-          className="config__search"
-          placeholder="Buscar atalho…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        {entries.map(([action, keys], i) => (
-          <div key={action} className="config__row">
-            <span>
-              {action}
-              {(i === 0 || ACTION_GROUP(entries[i - 1][0]) !== ACTION_GROUP(action)) && (
-                <small>{ACTION_GROUP(action)}</small>
-              )}
-            </span>
-            <span className="config__keys">
-              {keys.length === 0 ? <small>sem atalho</small> : keys.map((k) => <kbd key={k}>{k}</kbd>)}
-            </span>
           </div>
         ))}
       </section>

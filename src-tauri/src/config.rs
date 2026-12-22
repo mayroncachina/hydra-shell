@@ -188,6 +188,8 @@ pub struct Settings {
     /// Ação → combinações (vazio = sem atalho).
     pub shortcuts: BTreeMap<String, Vec<String>>,
     pub macros: Vec<Macro>,
+    /// Ações que o atalhos.toml do usuário muda (o resto vem do modelo).
+    pub custom: Vec<String>,
     pub dir: String,
     /// Problemas ao ler os arquivos. A parte com erro fica no padrão.
     pub errors: Vec<String>,
@@ -302,6 +304,10 @@ pub fn load() -> Settings {
         }
     };
     let (shortcuts, macros, error) = merge_shortcuts(user_shortcuts.as_deref());
+    let custom = user_shortcuts
+        .as_deref()
+        .map(custom_actions)
+        .unwrap_or_default();
     if let Some(e) = error {
         errors.push(format!("{}: {e}", file_name(&shortcuts_path)));
     }
@@ -310,6 +316,7 @@ pub fn load() -> Settings {
         config,
         shortcuts,
         macros,
+        custom,
         dir: dir.to_string_lossy().into_owned(),
         errors,
     }
@@ -415,6 +422,29 @@ pub fn set_theme(theme: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_only_the_shortcut_line() {
+        let text = "# meus atalhos\nversao = 1\n\n[atalhos]\n# abas\n\"aba.nova\" = \"Mod+T\"  # nova\n\n[[macro]]\nteclas = \"Ctrl+Alt+1\"\nenviar = \"ls\"\n";
+        let changed = edit_shortcut(text, "aba.nova", Some("Ctrl+T"));
+        assert!(changed.contains("\"aba.nova\" = \"Ctrl+T\"\n"));
+        assert!(changed.contains("# abas\n") && changed.contains("[[macro]]"));
+        let added = edit_shortcut(&changed, "aba.fechar", Some(""));
+        assert!(added.contains("\"aba.nova\" = \"Ctrl+T\"\n\"aba.fechar\" = \"\"\n\n[[macro]]"));
+        let (shortcuts, macros, err) = merge_shortcuts(Some(&added));
+        assert!(err.is_none());
+        assert_eq!(shortcuts["aba.nova"], vec!["Ctrl+T"]);
+        assert!(shortcuts["aba.fechar"].is_empty());
+        assert_eq!(macros.len(), 1);
+        assert_eq!(custom_actions(&added), vec!["aba.fechar", "aba.nova"]);
+        let back = edit_shortcut(&added, "aba.nova", None);
+        assert!(!back.contains("aba.nova"));
+        let reset = reset_shortcut_lines(&added);
+        assert!(!reset.contains("aba.") && reset.contains("# abas") && reset.contains("teclas"));
+        let fresh = edit_shortcut("versao = 1\n", "app.atalhos", Some("Mod+K"));
+        assert!(fresh.ends_with("[atalhos]\n\"app.atalhos\" = \"Mod+K\"\n"));
+        assert!(valid_combo("Ctrl+Shift+=") && !valid_combo("Ctrl+\"x"));
+    }
 
     #[test]
     fn repository_model_has_tab_shortcuts() {
@@ -561,6 +591,175 @@ pub fn set_config_value(
     let updated = upsert(&text, &section, &key, &value);
     parse_config(&updated)?;
     std::fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+// ── Atalhos pela tela ──────────────────────────────────────────────────────
+// A tela grava só as diferenças no atalhos.toml do usuário e mexe só na linha
+// da ação: comentários e o resto do arquivo ficam como estão.
+
+const NEW_SHORTCUTS_FILE: &str = "# Atalhos do Hydra Shell. Aqui ficam só os que você mudou;\n\
+# o resto vem do padrão. Veja todas as ações em Configurações › Atalhos de teclado.\n\
+versao = 1\n\n[atalhos]\n";
+
+/// Ações definidas em [atalhos] (e em [atalhos.macos], no Mac).
+fn custom_actions(text: &str) -> Vec<String> {
+    let Ok(file) = toml::from_str::<ShortcutsFile>(text) else {
+        return Vec::new();
+    };
+    let mut out: Vec<String> = file
+        .atalhos
+        .iter()
+        .filter(|(_, v)| !v.is_table())
+        .map(|(k, _)| k.clone())
+        .collect();
+    if cfg!(target_os = "macos")
+        && let Some(toml::Value::Table(mac)) = file.atalhos.get("macos")
+    {
+        out.extend(mac.keys().cloned());
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Faixa de linhas de uma seção ("[atalhos]"): do cabeçalho até a próxima seção.
+fn section_range(lines: &[String], header: &str) -> Option<(usize, usize)> {
+    let start = lines.iter().position(|l| l.trim() == header)?;
+    let end = lines[start + 1..]
+        .iter()
+        .position(|l| l.trim_start().starts_with('['))
+        .map_or(lines.len(), |i| start + 1 + i);
+    Some((start, end))
+}
+
+/// A linha define esta ação? Aceita a chave com ou sem aspas.
+fn line_key(line: &str) -> Option<String> {
+    let t = line.trim_start();
+    let (key, rest) = if let Some(r) = t.strip_prefix('"') {
+        let end = r.find('"')?;
+        (&r[..end], &r[end + 1..])
+    } else {
+        let end = t.find(|c: char| c == '=' || c.is_whitespace())?;
+        (&t[..end], &t[end..])
+    };
+    rest.trim_start().starts_with('=').then(|| key.to_string())
+}
+
+/// Troca (ou tira, com `None`) a linha de uma ação em [atalhos].
+pub fn edit_shortcut(text: &str, action: &str, combo: Option<&str>) -> String {
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let range = section_range(&lines, "[atalhos]");
+    let found = range
+        .and_then(|(s, e)| (s + 1..e).find(|&i| line_key(&lines[i]).as_deref() == Some(action)));
+    let new_line = combo.map(|c| {
+        format!(
+            "{} = {}",
+            toml::Value::String(action.into()),
+            toml::Value::String(c.into())
+        )
+    });
+    match (found, new_line) {
+        (Some(i), Some(line)) => lines[i] = line,
+        (Some(i), None) => {
+            lines.remove(i);
+        }
+        (None, Some(line)) => match range {
+            Some((s, e)) => {
+                let last = (s..e)
+                    .rev()
+                    .find(|&i| !lines[i].trim().is_empty())
+                    .unwrap_or(s);
+                lines.insert(last + 1, line);
+            }
+            None => {
+                while lines.last().is_some_and(|l| l.trim().is_empty()) {
+                    lines.pop();
+                }
+                if !lines.is_empty() {
+                    lines.push(String::new());
+                }
+                lines.push("[atalhos]".into());
+                lines.push(line);
+            }
+        },
+        (None, None) => {}
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+/// Tira todas as ações de [atalhos], mantendo comentários, macros e o resto.
+pub fn reset_shortcut_lines(text: &str) -> String {
+    let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    if let Some((s, e)) = section_range(&lines, "[atalhos]") {
+        let mut i = e;
+        while i > s + 1 {
+            i -= 1;
+            if line_key(&lines[i]).is_some() {
+                lines.remove(i);
+            }
+        }
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    out
+}
+
+fn valid_combo(combo: &str) -> bool {
+    combo.len() <= 40
+        && combo
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || r"+=-,./;'[]\`…".contains(c))
+}
+
+fn write_shortcuts(change: impl FnOnce(&str) -> String) -> Result<(), String> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(SHORTCUTS_FILE);
+    let text = read_optional(&path)?.unwrap_or_else(|| NEW_SHORTCUTS_FILE.into());
+    let updated = change(&text);
+    if let (_, _, Some(e)) = merge_shortcuts(Some(&updated)) {
+        return Err(e);
+    }
+    std::fs::write(&path, updated).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Muda o atalho de uma ação. `combo` vazio = sem atalho; `None` = volta ao padrão.
+#[tauri::command]
+pub fn set_shortcut(action: String, combo: Option<String>) -> Result<(), String> {
+    let (defaults, _, _) = merge_shortcuts(None);
+    if !defaults.contains_key(&action) {
+        return Err(format!("ação desconhecida: {action}"));
+    }
+    if let Some(c) = &combo
+        && !valid_combo(c)
+    {
+        return Err(format!("combinação inválida: {c}"));
+    }
+    write_shortcuts(|text| edit_shortcut(text, &action, combo.as_deref()))
+}
+
+/// Volta todos os atalhos ao padrão.
+#[tauri::command]
+pub fn reset_shortcuts() -> Result<(), String> {
+    let path = config_dir().join(SHORTCUTS_FILE);
+    if !path.exists() {
+        return Ok(());
+    }
+    write_shortcuts(reset_shortcut_lines)
+}
+
+/// Abre o atalhos.toml do usuário no editor do sistema (cria se não existir).
+#[tauri::command]
+pub fn open_shortcuts_file() -> Result<(), String> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(SHORTCUTS_FILE);
+    if !path.exists() {
+        std::fs::write(&path, NEW_SHORTCUTS_FILE).map_err(|e| e.to_string())?;
+    }
+    tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| e.to_string())
 }
 
 /// Abre a pasta de configuração no explorador de arquivos.
