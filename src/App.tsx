@@ -225,6 +225,8 @@ export default function App() {
   const [filesOpen, setFilesOpen] = useState(false);
   const [tunnelsOpen, setTunnelsOpen] = useState(false);
   const [recordingsOpen, setRecordingsOpen] = useState(false);
+  /** Gravação a abrir num segundo (pedido da busca). */
+  const [recordingFocus, setRecordingFocus] = useState<{ id: string; at: number; n: number } | null>(null);
   const [configSection, setConfigSection] = useState<ConfigSection | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => localStorage.getItem("hydra.lateral") !== "fechada");
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
@@ -1827,6 +1829,11 @@ export default function App() {
                     setSearchOpen(false);
                     openArea("requisicoes");
                   }}
+                  onOpenRecording={(id, at) => {
+                    setSearchOpen(false);
+                    openArea("gravacoes");
+                    setRecordingFocus((f) => ({ id, at, n: (f?.n ?? 0) + 1 }));
+                  }}
                   onOpenSnippet={(id) => {
                     setSearchOpen(false);
                     openArea("snippets");
@@ -1865,6 +1872,7 @@ export default function App() {
                   appearance={appearance}
                   rules={recordingRules}
                   hostGroups={hosts.map((h) => h.group)}
+                  focus={recordingFocus}
                   onClose={() => setRecordingsOpen(false)}
                 />
               )}

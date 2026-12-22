@@ -344,6 +344,71 @@ pub fn recording_list(settings: State<'_, SettingsState>) -> Vec<RecordingInfo> 
     list
 }
 
+/// Comandos marcados numa gravação: (segundo, comando).
+pub(crate) type Marks = Vec<(f64, String)>;
+
+/// Gravações para a busca: informações e as marcas (comandos) com o segundo de cada uma.
+/// Só lê de novo um arquivo que mudou de tamanho desde `known`.
+pub(crate) fn for_search(known: &HashMap<String, u64>) -> Vec<(RecordingInfo, Option<Marks>)> {
+    let Ok(entries) = std::fs::read_dir(folder()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Some(id) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_suffix(".cast"))
+        else {
+            continue;
+        };
+        if !valid_id(id) {
+            continue;
+        }
+        let size = entry.metadata().map_or(0, |m| m.len());
+        if known.get(id) == Some(&size) {
+            // Igual: só o tamanho, para a busca saber que continua lá.
+            out.push((
+                RecordingInfo {
+                    id: id.into(),
+                    title: String::new(),
+                    host: String::new(),
+                    icon: String::new(),
+                    started: 0,
+                    duration: 0.0,
+                    size,
+                    session_id: None,
+                },
+                None,
+            ));
+            continue;
+        }
+        let Some(info) = read_info(&path, id) else {
+            continue;
+        };
+        out.push((info, Some(marks(&path))));
+    }
+    out
+}
+
+/// As marcas (`"m"`) de uma gravação, até 2000, lidas linha a linha.
+fn marks(path: &std::path::Path) -> Marks {
+    let Ok(file) = File::open(path) else {
+        return Vec::new();
+    };
+    BufReader::new(file)
+        .lines()
+        .skip(1)
+        .map_while(Result::ok)
+        .filter(|l| l.contains(",\"m\","))
+        .filter_map(|l| serde_json::from_str::<(f64, String, String)>(&l).ok())
+        .filter(|e| e.1 == "m" && !e.2.trim().is_empty())
+        .map(|e| (e.0, e.2))
+        .take(2000)
+        .collect()
+}
+
 /// O arquivo inteiro, para a tela tocar.
 #[tauri::command]
 pub fn recording_read(id: String) -> Result<String, String> {
@@ -408,6 +473,25 @@ pub fn recording_export(app: AppHandle, id: String) -> Result<String, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_marks_for_search() {
+        let path = std::env::temp_dir().join(format!("hydra-marks-{}.cast", std::process::id()));
+        std::fs::write(
+            &path,
+            "{\"version\":2}\n[0.5,\"o\",\"ls \\\"m\\\",\"]\n[1.25,\"m\",\"docker ps\"]\n[2.0,\"m\",\" \"]\n[3.5,\"m\",\"git status\"]\n",
+        )
+        .unwrap();
+        let found = marks(&path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(
+            found,
+            vec![
+                (1.25, "docker ps".to_string()),
+                (3.5, "git status".to_string())
+            ]
+        );
+    }
 
     fn recorder(path: &std::path::Path) -> Recorder {
         Recorder {

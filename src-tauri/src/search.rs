@@ -26,6 +26,8 @@ struct Index {
     history_sig: (usize, u64, u64),
     /// Muda quando o snippets.toml muda (hash do conteúdo).
     snippets_sig: u64,
+    /// Tamanho de cada gravação já indexada.
+    recordings: std::collections::HashMap<String, u64>,
 }
 
 #[derive(Default)]
@@ -54,6 +56,7 @@ fn load() -> Result<Index, String> {
         store,
         history_sig: (0, 0, 0),
         snippets_sig: 0,
+        recordings: Default::default(),
     })
 }
 
@@ -157,6 +160,60 @@ fn sync_snippets(index: &mut Index) -> Result<(), String> {
     Ok(())
 }
 
+/// Põe as gravações no índice: título, host e os comandos marcados (com o segundo de
+/// cada um, para abrir no ponto exato). O que a tela mostrou não entra.
+fn sync_recordings(index: &mut Index) -> Result<(), String> {
+    let found = crate::recording::for_search(&index.recordings);
+    let store = &mut index.store;
+    let present: std::collections::HashSet<&str> =
+        found.iter().map(|(info, _)| info.id.as_str()).collect();
+    for id in index.recordings.keys() {
+        if !present.contains(id.as_str()) {
+            store
+                .remove(&format!("gravacoes:{id}"))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    index
+        .recordings
+        .retain(|id, _| present.contains(id.as_str()));
+    for (info, marks) in found {
+        let Some(marks) = marks else { continue };
+        let title = if info.title.is_empty() {
+            info.host.clone()
+        } else {
+            info.title.clone()
+        };
+        let doc = Doc {
+            id: format!("gravacoes:{}", info.id),
+            source: "gravacoes".into(),
+            title,
+            place: info.host.clone(),
+            time: info.started * 1000,
+            summary: marks
+                .iter()
+                .take(5)
+                .map(|m| m.1.as_str())
+                .collect::<Vec<_>>()
+                .join(" · "),
+            body: None,
+            meta: serde_json::json!({
+                "id": info.id,
+                "icon": info.icon,
+                "duration": info.duration,
+                "marks": marks,
+            }),
+        };
+        let extra: Vec<(String, String)> = marks
+            .iter()
+            .map(|(t, label)| (format!("{t:.1}"), label.clone()))
+            .collect();
+        store.put(&doc, &extra).map_err(|e| e.to_string())?;
+        index.recordings.insert(info.id, info.size);
+    }
+    Ok(())
+}
+
 fn cut(text: &str, max: usize) -> &str {
     if text.len() <= max {
         return text;
@@ -239,7 +296,8 @@ pub fn search_query(
         Some(true) if !query.trim().is_empty() => {
             with(&state, |index| {
                 sync_history(index, &history)?;
-                sync_snippets(index)
+                sync_snippets(index)?;
+                sync_recordings(index)
             })?;
             Some(crate::semantic::query_vector(&app, query.trim())?)
         }
@@ -248,6 +306,7 @@ pub fn search_query(
     let result = with(&state, |index| {
         sync_history(index, &history)?;
         sync_snippets(index)?;
+        sync_recordings(index)?;
         let hits = match &vector {
             Some(v) => {
                 index

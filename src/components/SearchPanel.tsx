@@ -12,6 +12,8 @@ interface Props {
   onOpenRequests: () => void;
   /** Abre o snippet na tela de Snippets. */
   onOpenSnippet: (id: string) => void;
+  /** Abre a gravação no segundo `at` (o do comando achado). */
+  onOpenRecording: (id: string, at: number) => void;
   /** Pedido da paleta: modo de busca ou ligar a busca por significado; `n` muda a cada pedido. */
   command?: { kind: "palavra" | "significado"; n: number } | null;
   onCommandDone?: () => void;
@@ -24,6 +26,7 @@ const SOURCES: Record<string, { label: string; cls: string }> = {
   historico: { label: "Histórico", cls: "src-hist" },
   http: { label: "Respostas HTTP", cls: "src-http" },
   snippets: { label: "Snippets", cls: "src-snip" },
+  gravacoes: { label: "Gravações", cls: "src-rec" },
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -40,6 +43,18 @@ function Marked({ text }: { text: string }) {
   );
 }
 
+/** Segundo do comando achado numa gravação (o trecho tem o segundo como caminho). */
+function markTime(hit: SearchHit): number {
+  return hit.paths.map(([p]) => (p === "" ? NaN : Number(p))).find((n) => Number.isFinite(n) && n >= 0) ?? 0;
+}
+
+/** 75.4 → "1:15". */
+function clock(seconds: number): string {
+  const s = Math.floor(seconds);
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
 function formatTime(ms: number): string {
   // Snippet que nunca rodou.
   if (!ms) return "nunca rodou";
@@ -53,7 +68,7 @@ function formatTime(ms: number): string {
 }
 
 /** Busca no histórico de comandos e nas respostas HTTP. */
-export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnippet, command, onCommandDone, onClose }: Props) {
+export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnippet, onOpenRecording, command, onCommandDone, onClose }: Props) {
   const [query, setQuery] = useState("");
   const [source, setSource] = useState<string | null>(null);
   const [when, setWhen] = useState<When>("tudo");
@@ -103,6 +118,8 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     }
   }, [sem, ready, meaning, offer]);
 
+  /** Busca cujo resultado está na tela (evita "nada encontrado" antes de a busca rodar). */
+  const [doneQuery, setDoneQuery] = useState<string | null>(null);
   const run = (q: string) => {
     const id = ++seq.current;
     setBusy(true);
@@ -110,6 +127,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
       .then((r) => {
         if (id !== seq.current) return;
         setHits(r.hits);
+        setDoneQuery(q);
         setCounts(Object.fromEntries(r.counts));
         setError(null);
       })
@@ -147,6 +165,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     if (hit.doc.source === "historico") onUseCommand(hit.doc.title, run);
     else if (hit.doc.source === "http") onOpenRequests();
     else if (hit.doc.source === "snippets") onOpenSnippet(String(hit.doc.meta?.id ?? ""));
+    else if (hit.doc.source === "gravacoes") onOpenRecording(String(hit.doc.meta?.id ?? ""), markTime(hit));
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -255,7 +274,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
                 A busca já funciona com o que foi indexado. O resto entra em segundo plano, sem travar o app.
               </EmptyState>
             )}
-            {query.trim() && !busy && shown.length === 0 && !error && (
+            {query.trim() && !busy && doneQuery === query && shown.length === 0 && !error && (
               <EmptyState
                 icon="search"
                 title={<>Nada encontrado para “{query.trim()}”</>}
@@ -337,7 +356,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
             })}
           </div>
           <div className="search__detail">
-            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} /> : <div className="search__empty" />}
+            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} onOpenAt={(t) => onOpenRecording(String(current.doc.meta?.id ?? ""), t)} /> : <div className="search__empty" />}
           </div>
         </div>
         <div className="containers__foot search__foot">
@@ -405,6 +424,7 @@ function Detail({
   query,
   onCopy,
   onPrimary,
+  onOpenAt,
 }: {
   hit: SearchHit;
   words: string[];
@@ -412,6 +432,8 @@ function Detail({
   query: string;
   onCopy: (t: string) => void;
   onPrimary: (run: boolean) => void;
+  /** Abre a gravação neste segundo. */
+  onOpenAt: (seconds: number) => void;
 }) {
   const s = SOURCES[hit.doc.source] ?? { label: hit.doc.source, cls: "" };
   const leafKeys = hit.paths.map(([p]) => p.split(".").pop()?.replace("[]", "") ?? "").filter(Boolean);
@@ -424,7 +446,14 @@ function Detail({
     return (key !== undefined && leafKeys.includes(key) && words.some((w) => l.includes(w))) || (key === undefined && words.some((w) => l.includes(w)));
   };
   const meta = hit.doc.meta ?? {};
-  const where = hit.paths.map(([p]) => (p ? `em ${p}` : hit.doc.source === "historico" ? "no comando" : "no título")).join(", ");
+  const rec = hit.doc.source === "gravacoes";
+  const where = hit.paths
+    .map(([p]) =>
+      rec && p ? `no comando em ${clock(Number(p))}` : p ? `em ${p}` : hit.doc.source === "historico" ? "no comando" : "no título",
+    )
+    .join(", ");
+  const recMarks = rec ? ((meta.marks as [number, string][] | undefined) ?? []) : [];
+  const hitTimes = new Set(hit.paths.map(([p]) => p).filter(Boolean));
   return (
     <div className="search-detail">
       <div className="search-hit__meta">
@@ -435,7 +464,18 @@ function Detail({
         </span>
       </div>
       <h3>{hit.doc.title}</h3>
-      {hit.doc.source === "historico" || hit.doc.source === "snippets" ? (
+      {rec ? (
+        <ul className="search-detail__marks">
+          {recMarks.slice(0, 200).map(([t, label], i) => (
+            <li key={i} className={hitTimes.has(t.toFixed(1)) ? "is-hit" : undefined}>
+              <button onClick={() => onOpenAt(t)}>
+                <span>{clock(t)}</span>
+                <code>{label}</code>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : hit.doc.source === "historico" || hit.doc.source === "snippets" ? (
         <pre className="search-detail__body">{hit.doc.source === "snippets" ? hit.doc.summary : hit.doc.title}</pre>
       ) : hit.doc.body ? (
         <pre className="search-detail__body">
@@ -463,7 +503,7 @@ function Detail({
           <div className="search-detail__paths-title">CAMINHOS QUE BATERAM</div>
           {hit.paths.map(([p, score]) => (
             <div key={p} className="search-detail__path">
-              <code>{p || "título"}</code>
+              <code>{p ? (rec ? `comando em ${clock(Number(p))}` : p) : "título"}</code>
               <span className="search-hit__score">
                 <span style={{ width: `${Math.round(score * 100)}%` }} />
               </span>
@@ -485,6 +525,10 @@ function Detail({
               Copiar
             </button>
           </>
+        ) : rec ? (
+          <button className="req__send" onClick={() => onPrimary(false)}>
+            Abrir no ponto exato
+          </button>
         ) : hit.doc.source === "snippets" ? (
           <>
             <button className="req__send" onClick={() => onPrimary(false)}>

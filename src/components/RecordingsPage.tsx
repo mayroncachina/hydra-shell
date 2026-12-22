@@ -158,10 +158,21 @@ interface Props {
   appearance: TerminalAppearance;
   rules: { groups: string[]; days: number };
   hostGroups: string[];
+  /** Abrir esta gravação neste segundo (vem da busca); `n` muda a cada pedido. */
+  focus?: { id: string; at: number; n: number } | null;
   onClose: () => void;
 }
 
-export function RecordingsPage({ recordings, places, activeKey, appearance, rules, hostGroups, onClose }: Props) {
+export function RecordingsPage({
+  recordings,
+  places,
+  activeKey,
+  appearance,
+  rules,
+  hostGroups,
+  focus,
+  onClose,
+}: Props) {
   const { list, active, refresh } = recordings;
   const [selected, setSelected] = useState<string | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -174,7 +185,12 @@ export function RecordingsPage({ recordings, places, activeKey, appearance, rule
     return () => clearInterval(t);
   }, [refresh]);
 
+  useEffect(() => {
+    if (focus) setSelected(focus.id);
+  }, [focus]);
+
   const current = list.find((r) => r.id === selected) ?? list[0] ?? null;
+  const startAt = focus && current?.id === focus.id ? focus.at : undefined;
   const groups = useMemo(() => {
     const now = new Date();
     const out: { label: string; items: RecordingInfo[] }[] = [];
@@ -272,8 +288,9 @@ export function RecordingsPage({ recordings, places, activeKey, appearance, rule
         </nav>
         {current ? (
           <Player
-            key={`${current.id}-${current.sessionId ? "ao-vivo" : "fim"}`}
+            key={`${current.id}-${current.sessionId ? "ao-vivo" : "fim"}-${startAt !== undefined ? focus?.n : ""}`}
             rec={current}
+            startAt={startAt}
             appearance={appearance}
             onExport={async () => {
               try {
@@ -379,6 +396,7 @@ const MAX_IDLE = 2;
 
 function Player({
   rec,
+  startAt,
   appearance,
   onExport,
   onDelete,
@@ -386,6 +404,8 @@ function Player({
   info,
 }: {
   rec: RecordingInfo;
+  /** Segundo em que começa (um comando achado na busca). */
+  startAt?: number;
   appearance: TerminalAppearance;
   onExport: () => void;
   onDelete: () => void;
@@ -456,7 +476,7 @@ function Player({
     fit();
     cursor.current = { index: 0, time: 0 };
     // Uma gravação que acabou abre no fim (como ficou a tela); a em andamento, no começo.
-    seekTo(rec.sessionId ? 0 : Number.MAX_SAFE_INTEGER);
+    seekTo(startAt ?? (rec.sessionId ? 0 : Number.MAX_SAFE_INTEGER));
     return () => {
       term.dispose();
       termRef.current = null;

@@ -418,3 +418,60 @@
 .src-snip {
   color: var(--status-warn);
 }
+
+.src-rec {
+  color: var(--brand-red);
+}
+
+.search-detail__marks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.search-detail__marks button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-detail__marks button:hover {
+  background: rgb(255 255 255 / 0.05);
+  color: var(--text-primary);
+}
+
+.search-detail__marks span {
+  min-width: 40px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.search-detail__marks code {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-detail__marks li.is-hit button {
+  background: rgb(255 255 255 / 0.04);
+  color: var(--text-primary);
+}
+
+.search-detail__marks li.is-hit span {
+  color: var(--brand-red-light);
+}
