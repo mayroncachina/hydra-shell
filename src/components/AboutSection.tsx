@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { aboutInfo, checkUpdates, diagnostics, openConfigFolder, type AboutInfo, type UpdateCheck } from "../core";
+import { installUpdate } from "../core/about";
 import banner from "../assets/marca/hydra-shell-term.svg";
 import "./AboutSection.css";
 
@@ -23,6 +24,15 @@ export function AboutSection({ onShortcuts }: { onShortcuts: () => void }) {
   const [info, setInfo] = useState<AboutInfo | null>(null);
   const [update, setUpdate] = useState<UpdateCheck | { error: string } | "verificando" | null>(null);
   const [copied, setCopied] = useState(false);
+  /** Instalando: quanto já baixou (0 a 1), ou null quando não se sabe o tamanho. */
+  const [installing, setInstalling] = useState<number | null | false>(false);
+  const install = () => {
+    setInstalling(null);
+    installUpdate((p) => setInstalling(p.total ? p.received / p.total : null)).catch((e) => {
+      setInstalling(false);
+      setUpdate({ error: String(e) });
+    });
+  };
 
   useEffect(() => {
     void aboutInfo().then(setInfo);
@@ -74,7 +84,14 @@ export function AboutSection({ onShortcuts }: { onShortcuts: () => void }) {
           {update && update !== "verificando" && "message" in update && (
             <span className={update.newer ? "about__status--new" : "about__status--ok"}>
               ● {update.message}{" "}
-              {update.newer && (
+              {update.newer && update.installable && installing === false && (
+                <button className="link-btn" onClick={install}>
+                  Instalar e reiniciar
+                </button>
+              )}
+              {installing !== false &&
+                (installing === null ? "Baixando…" : `Baixando… ${Math.round(installing * 100)}%`)}
+              {update.newer && !update.installable && (
                 <button className="link-btn" onClick={() => void openUrl(update.url)}>
                   Baixar
                 </button>

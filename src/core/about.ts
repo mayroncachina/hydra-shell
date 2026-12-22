@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tela "Sobre": dados desta instalação e verificação de versão nova (só quando pedida).
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 
 export interface AboutInfo {
   version: string;
@@ -20,6 +21,13 @@ export interface UpdateCheck {
   latest: string;
   url: string;
   message: string;
+  /** Dá para instalar daqui (a assinatura é conferida ao instalar). */
+  installable: boolean;
+}
+
+export interface UpdateProgress {
+  received: number;
+  total: number | null;
 }
 
 export function aboutInfo(): Promise<AboutInfo> {
@@ -28,6 +36,16 @@ export function aboutInfo(): Promise<AboutInfo> {
 
 export function checkUpdates(): Promise<UpdateCheck> {
   return invoke<UpdateCheck>("check_updates");
+}
+
+/** Baixa, confere a assinatura, instala e reinicia o app. */
+export async function installUpdate(onProgress: (p: UpdateProgress) => void): Promise<void> {
+  const stop = await listen<UpdateProgress>("atualizacao://progresso", (e) => onProgress(e.payload));
+  try {
+    await invoke("install_update");
+  } finally {
+    stop();
+  }
 }
 
 /** Texto para colar num chamado: versão, sistema e motor, sem nada pessoal. */

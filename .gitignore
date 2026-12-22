@@ -27,3 +27,6 @@ npm-debug.log*
 
 # Cache das ferramentas de auditoria
 .hallmark/
+
+# Instaladores gerados (scripts/gerar-instaladores.ps1)
+release/

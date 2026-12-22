@@ -259,7 +259,7 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 
 🖼️ Telas: [Sobre o Hydra Shell](TELAS.md#sobre)
 - [x] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença — feito em 22/12/2026: banner do logo em janela de terminal, versão e canal, sistema e arquitetura, Tauri e WebView, pasta de configuração (abre ao clicar), licença
-- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados) — feito em parte (22/12/2026): o botão pergunta ao GitHub pela última versão publicada e leva à página dela; o diagnóstico vai para a área de transferência sem nada pessoal. Falta instalar sozinho (updater do Tauri), que precisa das versões assinadas
+- [x] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados) — feito em 22/12/2026: na versão instalada o updater lê o latest.json da última versão do GitHub e oferece "Instalar e reiniciar" (só aceita versão assinada com a chave do projeto); rodando do código, pergunta ao GitHub e leva à página. Diagnóstico vai para a área de transferência sem nada pessoal
 - [x] Links: notas da versão, site, código-fonte, relatar problema, atalhos — feito em 22/12/2026: notas da versão, código-fonte e relatar problema no GitHub, atalhos abre Configurações › Atalhos. Site ainda não existe
 - [x] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes) — feito em 22/12/2026
 - [x] Acesso: clique na versão na barra de status e em Configurações
@@ -507,11 +507,11 @@ novo-cmd/  (raiz do projeto)
 - [x] **Nome final:** Hydra Shell
 - [x] **Framework do frontend:** TypeScript + React (decidido em 07/12/2026)
 - [x] **Licença:** **GPL-3.0-or-later** (decidido em 07/12/2026). Precisa ser a versão 3, porque russh e partes do Tauri são Apache-2.0, que é compatível com a GPLv3 mas não com a GPLv2. Dependências MIT, Apache-2.0 e CC0 (Simple Icons) podem ser usadas. Cada arquivo de código leva o cabeçalho `SPDX-License-Identifier: GPL-3.0-or-later`. Plugins conversam com o app só pela API em sandbox; a licença deles será definida junto com a API de plugins.
-- [ ] **Formato de config:** TOML (proposto e já usado em `config/atalhos.toml`) ou JSON
+- [x] **Formato de config:** TOML (decidido em 22/12/2026; já usado em `config.toml`, `atalhos.toml` e `snippets.toml`)
 - [x] **Plugins:** JS/TS em sandbox primeiro (decidido em 21/12/2026); WASM pode entrar depois com a mesma API
-- [ ] **Sync:** própria (servidor nosso) ou via arquivo (Git, Dropbox)? O mockup assume git, pasta na nuvem ou arquivo exportado — proposta em uso: sem servidor nosso (pasta, git ou arquivo); falta a confirmação
-- [ ] **IA:** qual provedor/modelo, local ou nuvem, opcional? — proposta em uso: as duas (Ollama ou Claude), desligada por padrão; falta a confirmação
-- [ ] **Distribuição:** winget, Homebrew, Flathub, AUR, site próprio
+- [x] **Sync:** sem servidor nosso — pasta, git ou arquivo exportado (decidido em 22/12/2026, pode mudar depois)
+- [x] **IA:** opcional e desligada por padrão; local (Ollama) ou nuvem (Claude), a pessoa escolhe (decidido em 22/12/2026)
+- [ ] **Distribuição:** winget e instaladores no GitHub primeiro (decidido em 22/12/2026); Homebrew, Flathub e AUR depois. Falta: assinatura de código do Windows e a primeira versão publicada
 
 ---
 

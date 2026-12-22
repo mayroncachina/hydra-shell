@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tela "Sobre": versão, sistema, motor da interface e verificação de versão nova.
 //!
-//! A verificação só acontece quando a pessoa aperta o botão: pergunta ao GitHub qual é a
-//! última versão publicada do projeto e compara com esta. Instalar sozinho (o updater do
-//! Tauri) depende das versões assinadas, que ainda não existem.
+//! A verificação só acontece quando a pessoa aperta o botão. Na versão instalada, o updater
+//! do Tauri lê o `latest.json` da última versão no GitHub; a atualização só é aceita com a
+//! assinatura da chave do projeto (a chave pública vai no `tauri.conf.json`). Sem isso
+//! (rodando do código, ou antes da primeira versão assinada), pergunta ao GitHub qual é a
+//! última versão e leva à página dela.
 
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde::Serialize;
+use tauri::Emitter;
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+/// Atualização achada pelo updater, esperando a pessoa mandar instalar.
+#[derive(Default)]
+pub struct PendingUpdate(Mutex<Option<Update>>);
 
 /// Onde o código e as versões estão publicados.
 pub const REPOSITORY: &str = "mayroncachina/hydra-shell";
@@ -76,6 +85,8 @@ pub struct UpdateCheck {
     /// Página da versão, para baixar.
     url: String,
     message: String,
+    /// Dá para instalar daqui (veio do updater, com assinatura conferida ao instalar).
+    installable: bool,
 }
 
 /// "v1.2.3" ou "1.2.3-beta" → [1, 2, 3]. O que não for número para a comparação.
@@ -93,8 +104,42 @@ fn is_newer(latest: &str, current: &str) -> bool {
 }
 
 #[tauri::command]
-pub async fn check_updates() -> Result<UpdateCheck, String> {
+pub async fn check_updates(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, PendingUpdate>,
+) -> Result<UpdateCheck, String> {
     crate::requests::crypto();
+    // Rodando do código não há o que instalar: só a consulta ao GitHub.
+    if !cfg!(debug_assertions) {
+        let found = match app.updater() {
+            Ok(updater) => updater.check().await.map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        match found {
+            Ok(Some(update)) => {
+                let latest = update.version.clone();
+                *pending.0.lock().unwrap() = Some(update);
+                return Ok(UpdateCheck {
+                    newer: true,
+                    url: format!("https://github.com/{REPOSITORY}/releases/tag/v{latest}"),
+                    message: format!("Versão {latest} disponível."),
+                    latest,
+                    installable: true,
+                });
+            }
+            Ok(None) => {
+                return Ok(UpdateCheck {
+                    newer: false,
+                    latest: String::new(),
+                    url: format!("https://github.com/{REPOSITORY}/releases"),
+                    message: "Você está na versão mais recente.".into(),
+                    installable: false,
+                });
+            }
+            // Ainda sem latest.json publicado: cai na consulta simples abaixo.
+            Err(e) => eprintln!("atualização: {e}"),
+        }
+    }
     let client = reqwest::Client::builder()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
@@ -122,6 +167,7 @@ pub async fn check_updates() -> Result<UpdateCheck, String> {
             latest: String::new(),
             url: releases,
             message: "Ainda não há versão publicada. Você está com a mais recente.".into(),
+            installable: false,
         });
     }
     if !response.status().is_success() {
@@ -145,7 +191,42 @@ pub async fn check_updates() -> Result<UpdateCheck, String> {
         latest,
         url,
         message,
+        installable: false,
     })
+}
+
+#[derive(Clone, Serialize)]
+struct Progress {
+    received: u64,
+    total: Option<u64>,
+}
+
+/// Baixa e instala a versão achada por `check_updates` e reinicia o app. O updater só
+/// instala se a assinatura bater com a chave pública do projeto.
+#[tauri::command]
+pub async fn install_update(
+    app: tauri::AppHandle,
+    pending: tauri::State<'_, PendingUpdate>,
+) -> Result<(), String> {
+    let update = pending
+        .0
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or("Verifique as atualizações de novo antes de instalar.")?;
+    let mut received = 0u64;
+    let events = app.clone();
+    update
+        .download_and_install(
+            move |chunk, total| {
+                received += chunk as u64;
+                let _ = events.emit("atualizacao://progresso", Progress { received, total });
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("A atualização não foi instalada: {e}"))?;
+    app.restart();
 }
 
 #[cfg(test)]

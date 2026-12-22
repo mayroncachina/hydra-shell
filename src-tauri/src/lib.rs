@@ -34,6 +34,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(about::PendingUpdate::default())
         .manage(pty::Sessions::default())
         .manage(bench::BenchState::default())
         .manage(history::HistoryState::default())
@@ -59,6 +61,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             about::about_info,
             about::check_updates,
+            about::install_update,
             ai::ai_status,
             ai::ai_set_key,
             ai::ai_check,

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.9.0.schema.json
+PackageIdentifier: HydraShell.HydraShell
+PackageVersion: {versao}
+PackageLocale: pt-BR
+Publisher: Hydra Shell
+PublisherUrl: https://github.com/mayroncachina/hydra-shell
+PublisherSupportUrl: https://github.com/mayroncachina/hydra-shell/issues
+PackageName: Hydra Shell
+PackageUrl: https://github.com/mayroncachina/hydra-shell
+License: GPL-3.0-or-later
+LicenseUrl: https://github.com/mayroncachina/hydra-shell/blob/main/LICENSE
+ShortDescription: Terminal, SSH, containers e requisições HTTP num app só.
+Description: Terminal com abas e painéis, conexões SSH e SFTP, containers Docker, túneis, cliente HTTP e busca no que você já rodou. Senhas ficam no cofre do sistema.
+Moniker: hydra-shell
+Tags:
+  - terminal
+  - ssh
+  - sftp
+  - docker
+  - http
+ReleaseNotesUrl: https://github.com/mayroncachina/hydra-shell/releases/tag/v{versao}
+ManifestType: defaultLocale
+ManifestVersion: 1.9.0
