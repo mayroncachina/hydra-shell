@@ -343,3 +343,38 @@ kbd {
 .shell-icon--serial circle {
   fill: var(--brand-red-light);
 }
+
+/* Resultado do "Testar conexão", acima do rodapé da conexão SSH. */
+.host-test {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.host-test--ok {
+  color: var(--status-ok);
+}
+
+.host-test--fail {
+  color: var(--status-warn);
+}
+
+.host-test summary {
+  margin-top: 4px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.host-test pre {
+  max-height: 140px;
+  margin: 6px 0 0;
+  overflow: auto;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+}

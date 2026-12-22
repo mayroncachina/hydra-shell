@@ -228,7 +228,7 @@ SHELL é desenhado em JetBrains Mono ExtraBold (a fonte do terminal), convertido
 - [x] Ler os hosts do `~/.ssh/config` (aparecem direto na lista, só leitura)
 - [x] Jump host (ProxyJump, também em cadeia e com `-J` na conexão rápida), keepalive de 30 s e reconexão automática (2 s, 4 s… até 30 s; Enter tenta na hora)
 - [x] Verificação de fingerprint (known_hosts do OpenSSH): pergunta na primeira vez, recusa com aviso se a chave mudar
-- [ ] Botão "Testar conexão"
+- [x] Botão "Testar conexão" — feito em 22/12/2026: na janela da conexão; conecta e autentica sem terminal e sem perguntar nada (servidor desconhecido ou senha fora do cofre viram aviso do que falta), mostra o sistema detectado e os detalhes
 
 ### Fase 2b — Ícones automáticos por sistema ⭐ (pedido do usuário)
 

@@ -156,3 +156,18 @@ export function parseSshCommand(text: string, hosts: Host[] = []): SshTarget | n
   if (jumpText) target.jump = resolveJump(jumpText, hosts);
   return target.host ? target : null;
 }
+
+/** Resultado do botão "Testar conexão". */
+export interface SshTestResult {
+  ok: boolean;
+  message: string;
+  /** O que a conexão escreveu, para ver os detalhes. */
+  detail: string;
+  millis: number;
+  info: { os: string; osVersion: string; docker: boolean } | null;
+}
+
+/** Conecta e autentica sem abrir terminal. Não pergunta nada: diz o que faltou. */
+export function testSshConnection(target: SshTarget): Promise<SshTestResult> {
+  return invoke<SshTestResult>("test_ssh_connection", { target });
+}

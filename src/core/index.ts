@@ -5,8 +5,17 @@ export type { ConnectionState, RemoteInfo, ShellProfile, TerminalSession } from 
 export { getSettings, onSettingsChanged, openConfigFolder, setConfigValue, setTheme } from "./settings";
 export { loadWorkspace, saveWorkspace } from "./workspace";
 export type { Settings } from "./settings";
-export { deleteHost, emptyHost, hostTarget, listHosts, parseSshCommand, saveHost, targetLabel } from "./hosts";
-export type { Host, HostList, SshTarget } from "./hosts";
+export {
+  deleteHost,
+  emptyHost,
+  hostTarget,
+  listHosts,
+  parseSshCommand,
+  saveHost,
+  targetLabel,
+  testSshConnection,
+} from "./hosts";
+export type { Host, HostList, SshTarget, SshTestResult } from "./hosts";
 export {
   containerAction,
   containerStats,

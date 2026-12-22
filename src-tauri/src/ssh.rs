@@ -1029,6 +1029,115 @@ async fn detect_os(handle: &Handle<Client>) -> Option<RemoteInfo> {
     parse_remote_info(&windows)
 }
 
+/// Resultado do botão "Testar conexão".
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestResult {
+    pub ok: bool,
+    /// Uma frase para a tela.
+    pub message: String,
+    /// O que a conexão escreveu (sem cores), para quem quiser ver os detalhes.
+    pub detail: String,
+    pub millis: u64,
+    pub info: Option<RemoteInfo>,
+}
+
+fn strip_ansi(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            // CSI: ESC [ ... letra
+            if chars.next() == Some('[') {
+                for c in chars.by_ref() {
+                    if c.is_ascii_alphabetic() {
+                        break;
+                    }
+                }
+            }
+        } else if c != '\r' {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Conecta e autentica sem terminal: nada é perguntado. Se o servidor ainda não é conhecido
+/// ou pede uma senha que não está no cofre, o teste para e diz o que falta.
+pub async fn test_connection(target: SshTarget, options: Options) -> TestResult {
+    let (tx, rx) = mpsc::channel();
+    let term = Arc::new(Mutex::new(Term {
+        out: tx,
+        rx: None,
+        cols: 80,
+        rows: 24,
+    }));
+    let started = std::time::Instant::now();
+    let result = tokio::time::timeout(
+        CONNECT_TIMEOUT + Duration::from_secs(10),
+        connect_chain(&target, &term, &options),
+    )
+    .await;
+    let mut info = None;
+    if let Ok(Ok(handles)) = &result {
+        let handle = handles.last().expect("a cadeia tem pelo menos o destino");
+        info = tokio::time::timeout(Duration::from_secs(10), detect_os(handle))
+            .await
+            .ok()
+            .flatten();
+        for handle in handles.iter().rev() {
+            let _ = handle
+                .disconnect(Disconnect::ByApplication, "", "pt-BR")
+                .await;
+        }
+    }
+    let millis = started.elapsed().as_millis() as u64;
+    let mut log = String::new();
+    while let Ok(bytes) = rx.try_recv() {
+        log.push_str(&String::from_utf8_lossy(&bytes));
+    }
+    let detail = strip_ansi(&log).trim().to_string();
+    let (ok, message) = match result {
+        Ok(Ok(_)) => (
+            true,
+            format!("Conectou e entrou como {} em {millis} ms.", target.user()),
+        ),
+        Err(_) => (
+            false,
+            format!("Sem resposta de {} a tempo.", target.label()),
+        ),
+        Ok(Err(fail)) => (false, explain_test_failure(&fail.message, &detail)),
+    };
+    TestResult {
+        ok,
+        message,
+        detail,
+        millis,
+        info,
+    }
+}
+
+fn explain_test_failure(message: &str, detail: &str) -> String {
+    if detail.contains("MUDOU") {
+        return "A chave do servidor mudou desde a última vez. Veja os detalhes antes de confiar."
+            .into();
+    }
+    if detail.contains("não pode ser confirmada") {
+        return "O servidor respondeu, mas ainda não é conhecido. Conecte uma vez pelo terminal para conferir e aceitar a chave dele.".into();
+    }
+    if detail.contains("senha salva no cofre não foi aceita") {
+        return "A senha salva no cofre não foi aceita. Conecte pelo terminal para digitar a nova."
+            .into();
+    }
+    if message == Fail::cancelled().message {
+        if detail.contains("Senha da chave") {
+            return "O servidor respondeu e a chave privada tem senha. Use o agente SSH ou conecte pelo terminal.".into();
+        }
+        return "O servidor respondeu e pediu a senha. Conecte uma vez pelo terminal e salve a senha no cofre para o teste entrar sozinho.".into();
+    }
+    message.to_string()
+}
+
 /// Avisos da sessão para a interface.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SshEvent {
@@ -1359,6 +1468,46 @@ mod live {
         let path = std::env::temp_dir().join(format!("hydra-known-hosts-{name}"));
         let _ = std::fs::remove_file(&path);
         path
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn ssh_live_test_button() {
+        let known = temp_known_hosts("botao");
+        let options = || Options {
+            known_hosts: Some(known.clone()),
+            isolated: true,
+            ..Default::default()
+        };
+        // Servidor desconhecido: não pergunta, só avisa.
+        let r = test_connection(target(2222, Some(test_key())), options()).await;
+        assert!(!r.ok);
+        assert!(r.message.contains("ainda não é conhecido"), "{r:?}");
+        assert!(r.detail.contains("SHA256:"), "{r:?}");
+
+        // Depois de aceitar a chave (como no terminal), entra pela chave privada.
+        let mut run = Run::start(target(2222, Some(test_key())), known.clone());
+        run.wait_for("(sim/não)").await;
+        run.send("sim\r");
+        run.wait_for("$ ").await;
+        run.tx.send(Cmd::Close).unwrap();
+        run.task.await.unwrap();
+        let r = test_connection(target(2222, Some(test_key())), options()).await;
+        assert!(r.ok, "{r:?}");
+        assert!(r.info.is_some(), "{r:?}");
+
+        // Sem chave e sem senha no cofre: diz que precisa da senha.
+        let r = test_connection(target(2222, Some(PathBuf::from("nao-existe"))), options()).await;
+        assert!(!r.ok);
+        assert!(
+            r.message.contains("senha") || r.message.contains("Acesso negado"),
+            "{r:?}"
+        );
+
+        // Porta fechada.
+        let r = test_connection(target(2299, None), options()).await;
+        assert!(!r.ok);
+        assert!(r.message.contains("Não foi possível conectar"), "{r:?}");
     }
 
     #[tokio::test]

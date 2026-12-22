@@ -1,34 +1,59 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from "react";
-import type { Host } from "../core";
+import { hostTarget, testSshConnection, type Host, type SshTestResult } from "../core";
 import { ShellIcon } from "./ShellIcon";
 import "./Connections.css";
 
 /** Ícones que dá para escolher à mão (vazio = o do sistema detectado). */
-const ICONS = ["ubuntu", "debian", "fedora", "centos", "rhel", "rocky", "almalinux", "alpine", "arch", "opensuse", "linuxmint", "kali", "raspbian", "freebsd", "macos", "windows", "linux", "ssh"];
+const ICONS = [
+  "ubuntu",
+  "debian",
+  "fedora",
+  "centos",
+  "rhel",
+  "rocky",
+  "almalinux",
+  "alpine",
+  "arch",
+  "opensuse",
+  "linuxmint",
+  "kali",
+  "raspbian",
+  "freebsd",
+  "macos",
+  "windows",
+  "linux",
+  "ssh",
+];
 
 interface Props {
   initial: Host;
   groups: string[];
   /** Nomes das outras conexões, para escolher o jump host. */
   jumpChoices: string[];
+  /** Todas as conexões, para resolver o jump host no teste. */
+  hosts: Host[];
   onSave: (host: Host, connect: boolean) => Promise<void>;
   onDelete?: (host: Host) => Promise<void>;
   onClose: () => void;
 }
 
 /** Nova conexão SSH, ou edição de uma salva no hosts.toml. */
-export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onClose }: Props) {
+export function HostDialog({ initial, groups, jumpChoices, hosts, onSave, onDelete, onClose }: Props) {
   const [host, setHost] = useState<Host>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [test, setTest] = useState<SshTestResult | "testando" | null>(null);
   const firstRef = useRef<HTMLInputElement>(null);
   const editing = initial.source === "hydra" && initial.id !== "";
   const fromSshConfig = initial.source === "ssh_config";
 
   useEffect(() => firstRef.current?.focus(), []);
 
-  const set = <K extends keyof Host>(key: K, value: Host[K]) => setHost((h) => ({ ...h, [key]: value }));
+  const set = <K extends keyof Host>(key: K, value: Host[K]) => {
+    setHost((h) => ({ ...h, [key]: value }));
+    setTest(null);
+  };
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -39,6 +64,13 @@ export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onC
       setError(String(err));
       setBusy(false);
     }
+  };
+
+  const runTest = () => {
+    setTest("testando");
+    testSshConnection(hostTarget(host, hosts))
+      .then(setTest)
+      .catch((e) => setTest({ ok: false, message: String(e), detail: "", millis: 0, info: null }));
   };
 
   const submit = (connect: boolean) => {
@@ -201,10 +233,24 @@ export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onC
             </datalist>
           </label>
           <p className="form-note">
-            Ao conectar, tenta o agente SSH, depois a chave (ou as padrão de ~/.ssh) e por fim a senha. Senha e senha
-            da chave são pedidas no próprio terminal.
+            Ao conectar, tenta o agente SSH, depois a chave (ou as padrão de ~/.ssh) e por fim a senha. Senha e senha da
+            chave são pedidas no próprio terminal.
           </p>
           {error && <p className="form-error">{error}</p>}
+          {test && test !== "testando" && (
+            <div className={`host-test ${test.ok ? "host-test--ok" : "host-test--fail"}`} role="status">
+              <span>
+                ● {test.message}
+                {test.ok && test.info?.os ? ` Sistema: ${test.info.os} ${test.info.osVersion}`.trimEnd() + "." : ""}
+              </span>
+              {test.detail && (
+                <details>
+                  <summary>Detalhes</summary>
+                  <pre>{test.detail}</pre>
+                </details>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="dialog__footer">
@@ -218,6 +264,14 @@ export function HostDialog({ initial, groups, jumpChoices, onSave, onDelete, onC
               Excluir
             </button>
           )}
+          <button
+            type="button"
+            className="dialog__button"
+            disabled={busy || test === "testando" || !host.address.trim()}
+            onClick={runTest}
+          >
+            {test === "testando" ? "Testando…" : "Testar conexão"}
+          </button>
           <span className="dialog__hint" />
           <button type="button" className="dialog__button" onClick={onClose}>
             Cancelar

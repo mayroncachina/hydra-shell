@@ -1663,6 +1663,7 @@ export default function App() {
           initial={editingHost}
           groups={[...new Set(hosts.filter((h) => h.source === "hydra" && h.group).map((h) => h.group))]}
           jumpChoices={hosts.filter((h) => h.id !== editingHost.id).map((h) => h.name)}
+          hosts={hosts}
           onSave={saveAndMaybeConnect}
           onDelete={removeHost}
           onClose={() => setEditingHost(null)}

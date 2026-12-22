@@ -295,6 +295,12 @@ pub(crate) fn spawn_ssh(
     Ok(())
 }
 
+/// Botão "Testar conexão": conecta e autentica sem abrir terminal.
+#[tauri::command]
+pub async fn test_ssh_connection(target: ssh::SshTarget) -> ssh::TestResult {
+    ssh::test_connection(target, ssh::Options::default()).await
+}
+
 #[tauri::command]
 pub fn write_session(
     sessions: State<'_, Sessions>,

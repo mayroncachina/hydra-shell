@@ -134,6 +134,7 @@ pub fn run() {
             pty::list_shells,
             pty::open_session,
             pty::open_ssh_session,
+            pty::test_ssh_connection,
             pty::write_session,
             pty::resize_session,
             pty::session_busy,
