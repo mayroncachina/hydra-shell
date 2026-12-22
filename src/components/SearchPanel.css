@@ -492,3 +492,7 @@
   border-color: var(--brand-red);
   background: color-mix(in srgb, var(--brand-red) 12%, transparent);
 }
+
+.src-log {
+  color: color-mix(in srgb, var(--brand-red) 65%, white);
+}

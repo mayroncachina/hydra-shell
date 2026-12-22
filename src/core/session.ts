@@ -4,6 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DockerSession } from "./docker";
 import type { SerialOptions } from "./serial";
+import { logTap } from "./search";
 import type { SshTarget } from "./hosts";
 
 export interface ShellProfile {
@@ -74,8 +75,16 @@ export async function openSession(opts: OpenSessionOptions): Promise<TerminalSes
 
   // A saída chega por um canal próprio da sessão; o fim, por evento (ouvido antes de abrir).
   const channel = new Channel<ArrayBuffer>();
+  // Abas de logs: as linhas de aviso e erro vão para a busca.
+  const tap =
+    opts.docker && opts.docker.mode !== "shell"
+      ? logTap(opts.docker.name ?? opts.docker.container, opts.docker.where ?? "")
+      : null;
   channel.onmessage = (buffer) => {
-    if (!dropOutput) opts.onData(new Uint8Array(buffer));
+    if (dropOutput) return;
+    const bytes = new Uint8Array(buffer);
+    opts.onData(bytes);
+    tap?.(bytes);
   };
   unlisten.push(
     await listen<{ code: number | null }>(`session://${id}/exit`, (e) => {

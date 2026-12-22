@@ -166,6 +166,7 @@ pub fn run() {
             search::search_clear,
             search::search_reindex,
             search::search_export,
+            search::search_record_log,
             semantic::semantic_status,
             semantic::semantic_enable,
             semantic::semantic_cancel,

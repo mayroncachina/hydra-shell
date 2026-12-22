@@ -34,6 +34,10 @@ export interface DockerSession {
   container: string;
   /** "compose-logs": `container` é o nome do projeto compose. */
   mode: "shell" | "logs" | "compose-logs";
+  /** Nome que aparece na busca (logs): o serviço ou o container. */
+  name?: string;
+  /** Onde roda (para a busca): o nome do lugar, como "Este computador" ou o host SSH. */
+  where?: string;
 }
 
 export function listContainers(context: DockerContext): Promise<Container[]> {

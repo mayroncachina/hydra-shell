@@ -74,3 +74,36 @@ export function reindexSearch(): Promise<[string, number][]> {
 export function exportSearch(path: string): Promise<number> {
   return invoke("search_export", { path });
 }
+
+/** Linhas de uma aba de logs: o núcleo guarda só as de aviso e erro, já mascaradas. */
+export function recordLogLines(container: string, place: string, lines: string[]): Promise<number> {
+  return invoke<number>("search_record_log", { container, place, lines });
+}
+
+const LEVEL = /\b(fatal|panic|critical|crit|error|erro|err|exception|falha|failed|failure|traceback|warn|warning|aviso|deprecated)\b/i;
+
+/**
+ * Lê a saída de uma aba de logs e manda as linhas que parecem aviso ou erro para o índice,
+ * em lotes (a cada 2 s ou 200 linhas). A decisão final, e a máscara de segredos, é do núcleo.
+ */
+export function logTap(container: string, place: string): (bytes: Uint8Array) => void {
+  const decoder = new TextDecoder();
+  let rest = "";
+  let batch: string[] = [];
+  let timer: number | undefined;
+  const flush = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    const lines = batch;
+    batch = [];
+    if (lines.length) recordLogLines(container, place, lines).catch(() => {});
+  };
+  return (bytes) => {
+    const parts = (rest + decoder.decode(bytes, { stream: true })).split(/\r?\n|\r/);
+    rest = parts.pop() ?? "";
+    if (rest.length > 8000) rest = "";
+    for (const line of parts) if (LEVEL.test(line)) batch.push(line.slice(0, 2000));
+    if (batch.length >= 200) flush();
+    else if (batch.length && timer === undefined) timer = window.setTimeout(flush, 2000);
+  };
+}

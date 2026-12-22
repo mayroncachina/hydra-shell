@@ -29,6 +29,7 @@ const SOURCES: Record<string, { label: string; cls: string }> = {
   http: { label: "Respostas HTTP", cls: "src-http" },
   snippets: { label: "Snippets", cls: "src-snip" },
   gravacoes: { label: "Gravações", cls: "src-rec" },
+  logs: { label: "Logs", cls: "src-log" },
 };
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,6 +60,8 @@ function hitHost(hit: SearchHit): string {
     return url.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0] ?? "";
   }
   if (hit.doc.source === "snippets") return "";
+  // Logs: o lugar e o container ("Este computador api-1").
+  if (hit.doc.source === "logs") return `${hit.doc.place} ${String(hit.doc.meta?.container ?? "")}`.trim();
   return hit.doc.place;
 }
 
@@ -192,6 +195,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     }
     else if (hit.doc.source === "snippets") onOpenSnippet(String(hit.doc.meta?.id ?? ""));
     else if (hit.doc.source === "gravacoes") onOpenRecording(String(hit.doc.meta?.id ?? ""), markTime(hit));
+    else if (hit.doc.source === "logs") copy(hit.doc.title);
   };
 
   /** Busca por significado com o texto deste resultado (oferece ligar, se ainda não está). */
@@ -311,7 +315,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
             {!query.trim() && !offer && sem?.state !== "baixando" && (
               <div className="search__empty">
                 <p>Digite o que procura: um comando, um erro, um campo de uma resposta.</p>
-                <p className="search__hint">Busca no histórico de comandos de todas as abas e nas respostas das Requisições. Senhas e tokens nunca entram no índice.</p>
+                <p className="search__hint">Busca no histórico de comandos, nas respostas das Requisições, nos snippets, nas gravações e nos avisos e erros das abas de logs. Senhas e tokens nunca entram no índice.</p>
               </div>
             )}
             {!query.trim() && meaning && sem && sem.pending > 0 && (
@@ -422,7 +426,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
           <span className="search__spacer" />
           {confirmClear ? (
             <>
-              <span className="req__warn">Apagar as respostas HTTP do índice?</span>
+              <span className="req__warn">Apagar do índice as respostas HTTP e as linhas de log?</span>
               <button
                 className="row-btn row-btn--danger"
                 onClick={() => {
@@ -494,8 +498,8 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
               >
                 Exportar…
               </button>
-              <button className="row-btn" disabled={!counts.http} onClick={() => setConfirmClear(true)}>
-                Apagar respostas indexadas…
+              <button className="row-btn" disabled={!counts.http && !counts.logs} onClick={() => setConfirmClear(true)}>
+                Apagar respostas e logs…
               </button>
             </>
           )}
@@ -618,6 +622,10 @@ function Detail({
         ) : rec ? (
           <button className="req__send" onClick={() => onPrimary(false)}>
             Abrir no ponto exato
+          </button>
+        ) : hit.doc.source === "logs" ? (
+          <button className="req__send" onClick={() => onCopy(hit.doc.title)}>
+            Copiar linha
           </button>
         ) : hit.doc.source === "snippets" ? (
           <>

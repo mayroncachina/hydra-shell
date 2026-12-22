@@ -2,20 +2,29 @@
 //! Busca inteligente: junta o histórico de comandos e as respostas HTTP num índice
 //! (`hydra-store`) e busca por palavra.
 //!
-//! O índice vive em memória. As respostas HTTP indexadas são guardadas em `busca.dat`,
+//! Dos logs de container entram só as linhas de aviso e erro, já mascaradas.
+//!
+//! O índice vive em memória. As respostas HTTP e os logs indexados são guardados em `busca.dat`,
 //! cifradas com a mesma chave do histórico (no cofre do sistema), para nada sensível
 //! ficar em texto puro no disco. O histórico não é copiado: o índice lê o próprio histórico.
 
 use crate::config::config_dir;
 use crate::history::{self, HistoryState};
 use hydra_store::{Doc, Filter, Hit, Store};
+use regex::Regex;
 use serde::Serialize;
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 
 const FILE: &str = "busca.dat";
 /// Retenção das respostas HTTP.
 const RETENTION_DAYS: u64 = 90;
 const KEEP_HTTP: usize = 500;
+/// Linhas de log guardadas, no máximo (as mais novas ficam).
+const KEEP_LOGS: usize = 5000;
+/// Tamanho de uma linha de log no índice.
+const MAX_LOG_LINE: usize = 500;
+/// Origens guardadas no disco (o resto o índice relê de onde vem).
+const SAVED: [&str; 2] = ["http", "logs"];
 /// Corpo guardado por resposta.
 const MAX_BODY: usize = 64 * 1024;
 const DAY_MS: u64 = 24 * 60 * 60 * 1000;
@@ -61,7 +70,10 @@ fn load() -> Result<Index, String> {
 }
 
 fn save(index: &Index) -> Result<(), String> {
-    let docs = index.store.export("http").map_err(|e| e.to_string())?;
+    let mut docs = Vec::new();
+    for source in SAVED {
+        docs.extend(index.store.export(source).map_err(|e| e.to_string())?);
+    }
     let plain = serde_json::to_vec(&docs).map_err(|e| e.to_string())?;
     let data = history::seal(&history::key()?, &plain)?;
     let dir = config_dir();
@@ -337,9 +349,89 @@ pub fn search_query(
 #[tauri::command]
 pub fn search_clear(state: tauri::State<'_, SearchState>) -> Result<(), String> {
     with(&state, |index| {
-        index.store.clear(Some("http")).map_err(|e| e.to_string())?;
+        for source in SAVED {
+            index.store.clear(Some(source)).map_err(|e| e.to_string())?;
+        }
         save(index)
     })
+}
+
+// ── Logs ───────────────────────────────────────────────────────────────────
+
+static ANSI: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\x1b\[[0-?]*[ -/]*[@-\x7e]|\x1b\][^\x07]*\x07|[\x00-\x08\x0b-\x1f\x7f]").unwrap()
+});
+static LOG_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)\b(fatal|panic|critical|crit|error|erro|err|exception|falha|failed|failure|traceback)\b").unwrap()
+});
+static LOG_WARN: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b(warn|warning|aviso|deprecated)\b").unwrap());
+
+/// Linha de log que vale indexar: sem cores, mascarada, com o nível ("erro" ou "aviso").
+fn log_line(raw: &str) -> Option<(&'static str, String)> {
+    let plain = ANSI.replace_all(raw, "");
+    let text = cut(plain.trim(), MAX_LOG_LINE);
+    let level = if LOG_ERROR.is_match(text) {
+        "erro"
+    } else if LOG_WARN.is_match(text) {
+        "aviso"
+    } else {
+        return None;
+    };
+    history::prepare(text).map(|t| (level, t))
+}
+
+fn text_hash(text: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
+}
+
+/// Guarda as linhas de aviso e erro de uma aba de logs. Linha repetida (o `--tail` mostra
+/// de novo ao reabrir) troca a anterior. Volta quantas entraram.
+#[tauri::command(async)]
+pub fn search_record_log(
+    state: tauri::State<'_, SearchState>,
+    container: String,
+    place: String,
+    lines: Vec<String>,
+) -> Result<usize, String> {
+    let container = cut(container.trim(), 200).to_string();
+    let place = cut(place.trim(), 200).to_string();
+    let found: Vec<_> = lines.iter().take(500).filter_map(|l| log_line(l)).collect();
+    if found.is_empty() {
+        return Ok(0);
+    }
+    with(&state, |index| {
+        let time = now();
+        for (level, line) in &found {
+            let doc = Doc {
+                id: format!(
+                    "logs:{:016x}",
+                    text_hash(&format!("{place}\n{container}\n{line}"))
+                ),
+                source: "logs".into(),
+                title: line.clone(),
+                place: place.clone(),
+                time,
+                summary: format!("{level} · {container}"),
+                body: None,
+                meta: serde_json::json!({ "container": container, "level": level }),
+            };
+            index.store.put(&doc, &[]).map_err(|e| e.to_string())?;
+        }
+        index
+            .store
+            .prune(
+                "logs",
+                time.saturating_sub(RETENTION_DAYS * DAY_MS),
+                KEEP_LOGS,
+            )
+            .map_err(|e| e.to_string())?;
+        save(index)
+    })?;
+    Ok(found.len())
 }
 
 /// Refaz o índice: relê histórico, snippets e gravações, recorta de novo as respostas
@@ -351,9 +443,12 @@ pub fn search_reindex(
     history: tauri::State<'_, HistoryState>,
 ) -> Result<Vec<(String, usize)>, String> {
     let counts = with(&state, |index| {
-        let http = index.store.export("http").map_err(|e| e.to_string())?;
+        let mut kept = Vec::new();
+        for source in SAVED {
+            kept.extend(index.store.export(source).map_err(|e| e.to_string())?);
+        }
         index.store.clear(None).map_err(|e| e.to_string())?;
-        index.store.import(http).map_err(|e| e.to_string())?;
+        index.store.import(kept).map_err(|e| e.to_string())?;
         index.history_sig = (0, 0, 0);
         index.snippets_sig = 0;
         index.recordings.clear();
@@ -403,4 +498,25 @@ pub fn with_store<T>(
     f: impl FnOnce(&mut Store) -> Result<T, String>,
 ) -> Result<T, String> {
     with(state, |index| f(&mut index.store))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keeps_only_warning_and_error_log_lines() {
+        assert_eq!(log_line("GET /saude 200 3ms"), None);
+        assert_eq!(log_line("   "), None);
+        let (level, text) = log_line("\x1b[31mERROR\x1b[0m conexão com o banco caiu").unwrap();
+        assert_eq!(level, "erro");
+        assert_eq!(text, "ERROR conexão com o banco caiu");
+        assert_eq!(log_line("WARN pool quase cheio").unwrap().0, "aviso");
+        // Senha na linha de log não entra no índice.
+        let (_, text) = log_line("error: falhou login password=segredo123").unwrap();
+        assert!(!text.contains("segredo123"), "{text}");
+        // Linha comprida é cortada.
+        let long = format!("error {}", "x".repeat(2000));
+        assert!(log_line(&long).unwrap().1.len() <= MAX_LOG_LINE);
+    }
 }

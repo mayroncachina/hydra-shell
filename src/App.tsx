@@ -626,6 +626,8 @@ export default function App() {
         context: place_.context,
         container: container.id,
         mode,
+        name,
+        where: place_.label,
       };
       const where = place_.context.kind === "ssh" ? ` @ ${place_.label}` : "";
       place({
@@ -657,6 +659,8 @@ export default function App() {
           context: place_.context,
           container: project,
           mode: "compose-logs",
+          name: project,
+          where: place_.label,
         },
       });
     },
