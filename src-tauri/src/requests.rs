@@ -26,7 +26,7 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 
 static VAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{\{\s*([^{}\s]+)\s*\}\}").unwrap());
 
-fn dir() -> PathBuf {
+pub(crate) fn dir() -> PathBuf {
     config_dir().join("requisicoes")
 }
 
@@ -384,7 +384,7 @@ pub fn resolve(text: &str, values: &HashMap<String, String>, missing: &mut Vec<S
 
 // ── Envio ──────────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyValue {
     pub name: String,
@@ -400,7 +400,7 @@ fn yes() -> bool {
     true
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum Body {
     #[default]
@@ -497,7 +497,7 @@ fn multipart_body(boundary: &str, fields: &[(String, String, bool)]) -> Result<V
     Ok(out)
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(
     rename_all = "camelCase",
     tag = "kind",
@@ -521,7 +521,7 @@ pub enum Auth {
     },
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpRequest {
     pub method: String,
@@ -681,6 +681,16 @@ fn explain(err: &reqwest::Error) -> String {
     }
 }
 
+/// De onde veio a requisição: para a busca e o histórico.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SendInfo {
+    /// Nome da requisição.
+    pub label: String,
+    pub collection: String,
+    pub request_id: String,
+}
+
 /// Envia a requisição. `id` serve para cancelar com [`http_cancel`].
 #[tauri::command]
 pub async fn http_send(
@@ -689,18 +699,73 @@ pub async fn http_send(
     id: String,
     request: HttpRequest,
     environment: Option<String>,
-    label: Option<String>,
+    info: Option<SendInfo>,
 ) -> Result<HttpResponse, String> {
+    let SendInfo {
+        label,
+        collection,
+        request_id,
+    } = info.unwrap_or_default();
     let (method, url) = (
         request.method.trim().to_uppercase(),
         request.url.trim().to_string(),
     );
     let env = environment.clone().filter(|e| !e.is_empty());
-    let mut response = perform(&state.0, id.clone(), request, environment).await?;
+    let production = env
+        .as_deref()
+        .and_then(|n| load_environment(n).ok().flatten())
+        .is_some_and(|e| e.protected);
+    let sent = request.clone();
+    let result = perform(&state.0, id.clone(), request, environment).await;
+    let mut entry = crate::http_history::HistoryEntry {
+        id: id.clone(),
+        at: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0),
+        collection,
+        request_id,
+        name: label.clone(),
+        method: method.clone(),
+        url: url.clone(),
+        final_url: url.clone(),
+        environment: env.clone(),
+        production,
+        status: None,
+        status_text: String::new(),
+        error: None,
+        time_ms: 0,
+        size: 0,
+        headers: Vec::new(),
+        body: String::new(),
+        body_cut: false,
+        request: sent,
+    };
+    let mut response = match result {
+        Ok(r) => r,
+        Err(e) => {
+            // Cancelar não é erro do servidor: não entra no histórico.
+            if e != "Cancelado." {
+                entry.error = Some(e.clone());
+                crate::http_history::record(entry);
+            }
+            return Err(e);
+        }
+    };
     keep_body(&id, std::mem::take(&mut response.raw));
+    let (body, body_cut) = crate::http_history::cut_body(&response.body);
+    entry.final_url = response.url.clone();
+    entry.status = Some(response.status);
+    entry.status_text = response.status_text.clone();
+    entry.time_ms = response.time_ms;
+    entry.size = response.size;
+    entry.headers = response.headers.clone();
+    entry.body = body;
+    entry.body_cut = body_cut || response.truncated;
+    crate::http_history::record(entry);
     crate::search::record_http(
         &search,
-        label.as_deref().unwrap_or(""),
+        &label,
         &method,
         &url,
         env.as_deref(),

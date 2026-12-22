@@ -47,6 +47,11 @@
   font-size: 13px;
 }
 
+.req__btn.is-on {
+  border-color: var(--brand-red);
+  color: var(--text-primary);
+}
+
 .req__env {
   display: inline-flex;
   align-items: center;

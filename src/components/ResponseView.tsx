@@ -33,9 +33,11 @@ interface Props {
   onTab: (t: ResTab) => void;
   onCopy: (text: string) => void;
   onNotice: (text: string) => void;
+  /** Sem a aba Tempo (o histórico não guarda as fases). */
+  noTiming?: boolean;
 }
 
-export function ResponseView({ result, tab, onTab, onCopy, onNotice }: Props) {
+export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming }: Props) {
   const res = result?.response;
   const json = useMemo(() => (res ? parseJson(res) : null), [res]);
   const [view, setView] = useState<BodyView>("formatado");
@@ -94,7 +96,7 @@ export function ResponseView({ result, tab, onTab, onCopy, onNotice }: Props) {
     ["headers", `Headers ${res.headers.length}`],
     ["cookies", cookies.length ? `Cookies ${cookies.length}` : "Cookies"],
     ["tempo", "Tempo"],
-  ];
+  ].filter(([t]) => !noTiming || t !== "tempo") as [ResTab, string][];
 
   return (
     <div className="req-res">

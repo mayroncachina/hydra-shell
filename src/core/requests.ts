@@ -126,14 +126,55 @@ export function revealSecret(environment: string, name: string): Promise<string>
   return invoke<string>("req_reveal_secret", { environment, name });
 }
 
-/** `label`: nome da requisição, para a busca. */
+/** De onde veio a requisição: para a busca e o histórico. */
+export interface SendInfo {
+  /** Nome da requisição. */
+  label: string;
+  collection: string;
+  requestId: string;
+}
+
 export function sendHttp(
   id: string,
   request: HttpRequest,
   environment: string | null,
-  label = "",
+  info?: SendInfo,
 ): Promise<HttpResponse> {
-  return invoke<HttpResponse>("http_send", { id, request, environment, label });
+  return invoke<HttpResponse>("http_send", { id, request, environment, info: info ?? null });
+}
+
+/** Uma requisição enviada, com a resposta (o corpo pode estar cortado). */
+export interface HistoryEntry {
+  id: string;
+  /** Milissegundos desde 1970. */
+  at: number;
+  collection: string;
+  requestId: string;
+  name: string;
+  method: string;
+  url: string;
+  finalUrl: string;
+  environment: string | null;
+  production: boolean;
+  status: number | null;
+  statusText: string;
+  error: string | null;
+  timeMs: number;
+  size: number;
+  headers: [string, string][];
+  body: string;
+  bodyCut: boolean;
+  request: HttpRequest;
+}
+
+/** Mais novas primeiro. */
+export function listHistory(): Promise<HistoryEntry[]> {
+  return invoke<HistoryEntry[]>("req_history_list");
+}
+
+/** Apaga o histórico de uma coleção, ou todo quando `collection` é null. */
+export function clearHistory(collection: string | null): Promise<void> {
+  return invoke("req_history_clear", { collection });
 }
 
 export function cancelHttp(id: string): Promise<void> {

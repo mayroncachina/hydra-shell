@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFile } from "../core";
+import { RequestHistory } from "./RequestHistory";
 import { ResponseView, type ResponseResult, type ResTab } from "./ResponseView";
 import {
   cancelHttp,
@@ -16,6 +17,7 @@ import {
   type Auth,
   type Body,
   type Environment,
+  type HistoryEntry,
   type KeyValue,
 } from "../core/requests";
 import {
@@ -71,7 +73,10 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   const [importing, setImporting] = useState(false);
   const [coding, setCoding] = useState(false);
   const [managing, setManaging] = useState(false);
-  const [confirmProd, setConfirmProd] = useState<RequestItem | null>(null);
+  const [confirmProd, setConfirmProd] = useState<{ req: RequestItem; env: Environment | null } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  /** Muda a cada envio terminado: o histórico recarrega. */
+  const [sentCount, setSentCount] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -244,17 +249,19 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     setCols((list) => list.filter((x) => x !== c));
   };
 
-  const send = async (req: RequestItem, confirmed = false) => {
+  /** `useEnv`: ambiente do envio (o do histórico, ao reenviar); por padrão o escolhido no topo. */
+  const send = async (req: RequestItem, confirmed = false, useEnv: Environment | null = env, collection?: string) => {
     if (results[req.id]?.sending) return;
-    if (env?.readOnly && !SAFE.has(req.method)) {
-      setResults((r) => ({ ...r, [req.id]: { error: `O ambiente ${env.name} é só leitura: ${req.method} não é enviado.` } }));
+    if (useEnv?.readOnly && !SAFE.has(req.method)) {
+      setResults((r) => ({ ...r, [req.id]: { error: `O ambiente ${useEnv.name} é só leitura: ${req.method} não é enviado.` } }));
       return;
     }
-    if (env?.protected && !SAFE.has(req.method) && !confirmed) {
-      setConfirmProd(req);
+    if (useEnv?.protected && !SAFE.has(req.method) && !confirmed) {
+      setConfirmProd({ req, env: useEnv });
       return;
     }
-    const missing = missingIn(requestTexts(req), scope);
+    const sendScope = useEnv === env ? scope : scopeFor(envs, useEnv?.name ?? null);
+    const missing = missingIn(requestTexts(req), sendScope);
     if (missing.length) {
       setResults((r) => ({
         ...r,
@@ -265,12 +272,26 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     const sendId = newId();
     setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
     try {
-      const response = await sendHttp(sendId, req, env?.name ?? null, req.name);
+      const colName = collection ?? cols.find((c) => c.items.some((i) => i.id === req.id))?.name ?? "";
+      const response = await sendHttp(sendId, req, useEnv?.name ?? null, { label: req.name, collection: colName, requestId: req.id });
       setResults((r) => ({ ...r, [req.id]: { response, sentId: sendId } }));
       setResTab("corpo");
     } catch (e) {
       setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
+    } finally {
+      setSentCount((n) => n + 1);
     }
+  };
+
+  /** Reenvia algo do histórico, no ambiente em que foi enviado. */
+  const resend = (entry: HistoryEntry) => {
+    const useEnv = envs.find((e) => e.name === entry.environment && e.name !== GLOBALS) ?? null;
+    if (entry.environment && !useEnv) {
+      showNotice(`O ambiente ${entry.environment} não existe mais.`);
+      return;
+    }
+    const req: RequestItem = { ...entry.request, id: `hist:${entry.id}`, name: entry.name, folder: "" };
+    void send(req, false, useEnv, entry.collection);
   };
 
   const cancel = () => {
@@ -289,9 +310,10 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       e.stopPropagation();
       if (confirmProd) setConfirmProd(null);
       else if (confirmClose) setConfirmClose(false);
+      else if (historyOpen) setHistoryOpen(false);
       else if (item && results[item.id]?.sending) cancel();
       else requestClose();
-    } else if (mod && e.key === "Enter" && item) {
+    } else if (mod && e.key === "Enter" && item && !historyOpen) {
       e.preventDefault();
       void send(item);
     } else if (mod && !e.shiftKey && e.key.toLowerCase() === "s") {
@@ -363,7 +385,20 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
               <option value={"\u0000"}>Gerenciar ambientes…</option>
             </select>
           </label>
-          <button className="row-btn req__btn" onClick={() => addRequest()}>
+          <button
+            className={`row-btn req__btn${historyOpen ? " is-on" : ""}`}
+            onClick={() => setHistoryOpen((v) => !v)}
+            title="Tudo o que foi enviado: reenviar e comparar respostas"
+          >
+            Histórico
+          </button>
+          <button
+            className="row-btn req__btn"
+            onClick={() => {
+              setHistoryOpen(false);
+              addRequest();
+            }}
+          >
             + Nova
           </button>
           <button className="row-btn req__btn" onClick={() => setImporting(true)}>
@@ -382,6 +417,25 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
             </button>
           </p>
         )}
+        {historyOpen ? (
+          <RequestHistory
+            collections={cols.map((c) => c.name)}
+            sentCount={sentCount}
+            results={results}
+            onResend={resend}
+            onOpen={(entry) => {
+              const exists = cols.some((c) => c.items.some((i) => i.id === entry.requestId));
+              if (!exists) {
+                showNotice("Essa requisição não está mais nas coleções.");
+                return;
+              }
+              setSelected(entry.requestId);
+              setHistoryOpen(false);
+            }}
+            onCopy={(t) => copy(t, "Corpo")}
+            onNotice={showNotice}
+          />
+        ) : (
         <div className="req__body">
           <aside className="req__side">
             <input className="containers__search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar…" spellCheck={false} aria-label="Filtrar requisições" />
@@ -561,16 +615,17 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
             <ResponseView result={result} tab={resTab} onTab={setResTab} onCopy={(t) => copy(t, "Corpo")} onNotice={showNotice} />
           </section>
         </div>
+        )}
 
         {confirmProd && (
           <ProdConfirm
-            env={env?.name ?? ""}
-            request={confirmProd}
+            env={confirmProd.env?.name ?? ""}
+            request={confirmProd.req}
             onCancel={() => setConfirmProd(null)}
             onConfirm={() => {
-              const req = confirmProd;
+              const { req, env: useEnv } = confirmProd;
               setConfirmProd(null);
-              void send(req, true);
+              void send(req, true, useEnv);
             }}
           />
         )}

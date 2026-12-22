@@ -7,6 +7,7 @@ mod config;
 mod docker;
 mod history;
 mod hosts;
+mod http_history;
 mod plugins;
 mod pty;
 mod recording;
@@ -138,6 +139,8 @@ pub fn run() {
             requests::http_send,
             requests::http_cancel,
             requests::http_save_body,
+            http_history::req_history_list,
+            http_history::req_history_clear,
             search::search_query,
             search::search_clear,
             semantic::semantic_status,
