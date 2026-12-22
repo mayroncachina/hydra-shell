@@ -33,6 +33,7 @@ const SOURCES: Record<string, { label: string; cls: string }> = {
 };
 
 const DAY = 24 * 60 * 60 * 1000;
+const FIELD = /^\p{L}[\p{L}\p{N}_.\-[\]]*(!=|>=|<=|=|>|<)[^=<>]+$/u;
 
 /** Trecho com as palavras achadas (entre \u0001 e \u0002) em destaque. */
 function Marked({ text }: { text: string }) {
@@ -225,7 +226,12 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
     }
   };
 
+  // `status>=500`, `pago=true`: filtros por campo (o núcleo separa do mesmo jeito).
+  const filters = query.split(/\s+/).filter((w) => FIELD.test(w));
   const words = query
+    .split(/\s+/)
+    .filter((w) => !FIELD.test(w))
+    .join(" ")
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -316,6 +322,9 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
               <div className="search__empty">
                 <p>Digite o que procura: um comando, um erro, um campo de uma resposta.</p>
                 <p className="search__hint">Busca no histórico de comandos, nas respostas das Requisições, nos snippets, nas gravações e nos avisos e erros das abas de logs. Senhas e tokens nunca entram no índice.</p>
+                <p className="search__hint">
+                  Filtre por campo da resposta: <code>status&gt;=500</code>, <code>total&gt;100</code>, <code>pago=true</code>, <code>criado&gt;2026-12-01</code>.
+                </p>
               </div>
             )}
             {!query.trim() && meaning && sem && sem.pending > 0 && (
@@ -418,7 +427,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
             })}
           </div>
           <div className="search__detail">
-            {current ? <Detail hit={current} words={words} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} onOpenAt={(t) => onOpenRecording(String(current.doc.meta?.id ?? ""), t)} onSimilar={() => similar(current)} /> : <div className="search__empty" />}
+            {current ? <Detail hit={current} words={words} filters={filters} meaning={meaning} query={query.trim()} onCopy={copy} onPrimary={(run) => primary(current, run)} onOpenAt={(t) => onOpenRecording(String(current.doc.meta?.id ?? ""), t)} onSimilar={() => similar(current)} /> : <div className="search__empty" />}
           </div>
         </div>
         <div className="containers__foot search__foot">
@@ -512,6 +521,7 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
 function Detail({
   hit,
   words,
+  filters,
   meaning,
   query,
   onCopy,
@@ -521,6 +531,7 @@ function Detail({
 }: {
   hit: SearchHit;
   words: string[];
+  filters: string[];
   meaning: boolean;
   query: string;
   onCopy: (t: string) => void;
@@ -583,13 +594,16 @@ function Detail({
       ) : null}
       <p className="search-detail__why">
         <b>Por que apareceu:</b>{" "}
-        {meaning ? (
+        {words.length === 0 && filters.length > 0 ? (
+          <>{filters.length > 1 ? "os filtros" : "o filtro"} {filters.map((w) => `“${w}”`).join(", ")} {filters.length > 1 ? "batem" : "bate"}.</>
+        ) : meaning ? (
           <>o sentido de “{query}” é parecido com o texto {where}.</>
         ) : (
           <>
             {words.length > 1 ? "as palavras" : "a palavra"} {words.map((w) => `“${w}”`).join(", ")} {words.length > 1 ? "aparecem" : "aparece"} {where}.
           </>
         )}
+        {words.length > 0 && filters.length > 0 && <> Filtro: {filters.join(", ")}.</>}
         {hit.doc.source === "http" && meta.status !== undefined && <> Status {String(meta.status)}.</>}
       </p>
       {hit.paths.length > 1 && (

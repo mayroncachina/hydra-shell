@@ -312,15 +312,17 @@ pub fn search_query(
     meaning: Option<bool>,
 ) -> Result<SearchResult, String> {
     let limit = limit.unwrap_or(100).min(500);
+    // `status>=500`, `pago=true`: filtros por campo; o resto é o texto da busca.
+    let (text, conds) = hydra_store::parse_conditions(&query);
     // O vetor da pergunta é calculado antes, sem segurar o índice.
     let vector = match meaning {
-        Some(true) if !query.trim().is_empty() => {
+        Some(true) if !text.trim().is_empty() => {
             with(&state, |index| {
                 sync_history(index, &history)?;
                 sync_snippets(index)?;
                 sync_recordings(index)
             })?;
-            Some(crate::semantic::query_vector(&app, query.trim())?)
+            Some(crate::semantic::query_vector(&app, text.trim())?)
         }
         _ => None,
     };
@@ -328,13 +330,32 @@ pub fn search_query(
         sync_history(index, &history)?;
         sync_snippets(index)?;
         sync_recordings(index)?;
-        let hits = match &vector {
-            Some(v) => {
-                index
-                    .store
-                    .search_vector(v, &filter, limit, crate::semantic::min_similarity())
+        let store = &index.store;
+        let find = |text: &str, limit: usize| match &vector {
+            Some(v) => store.search_vector(v, &filter, limit, crate::semantic::min_similarity()),
+            None => store.search(text, &filter, limit),
+        };
+        let hits = if conds.is_empty() {
+            find(&query, limit)
+        } else {
+            let allowed = store.matching(&conds).map_err(|e| e.to_string())?;
+            let mut hits = if text.trim().is_empty() {
+                store.docs_in(&allowed, &filter, limit)
+            } else {
+                find(&text, 2000).map(|mut h| {
+                    h.retain(|hit| allowed.contains(&hit.doc.id));
+                    h.truncate(limit);
+                    h
+                })
             }
-            None => index.store.search(&query, &filter, limit),
+            .map_err(|e| e.to_string())?;
+            // Nada com o filtro (ex.: `NODE_ENV=production` no histórico): busca o texto inteiro.
+            if hits.is_empty() && vector.is_none() {
+                hits = store
+                    .search(&query, &filter, limit)
+                    .map_err(|e| e.to_string())?;
+            }
+            Ok(hits)
         }
         .map_err(|e| e.to_string())?;
         let counts = index.store.counts().map_err(|e| e.to_string())?;

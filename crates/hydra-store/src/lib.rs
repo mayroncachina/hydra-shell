@@ -11,9 +11,10 @@
 //! ([`Store::export`] / [`Store::import`]); o Hydra Shell guarda cifrado.
 //! A busca por significado (vetores) entra depois, em cima da mesma tabela de trechos.
 
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, params, params_from_iter};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashSet;
 
 /// Máscara no lugar de valores secretos.
 pub const MASK: &str = "••••";
@@ -21,6 +22,10 @@ pub const MASK: &str = "••••";
 const MAX_CHUNK: usize = 2000;
 /// Texto total indexado por documento.
 const MAX_DOC_TEXT: usize = 256 * 1024;
+/// Campos (números, datas, sim/não, textos curtos) guardados por documento, para filtrar.
+const MAX_FIELDS: usize = 200;
+/// Texto mais comprido que isso não vira campo de filtro.
+const MAX_FIELD_TEXT: usize = 100;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -193,6 +198,193 @@ pub fn json_chunks(value: &Value) -> Vec<(String, String)> {
     out
 }
 
+/// Campos de um JSON para filtrar: (caminho, número, texto em minúsculas). Números,
+/// sim/não, datas e textos curtos; nada de chave secreta nem valor mascarado.
+pub fn json_fields(value: &Value) -> Vec<(String, Option<f64>, String)> {
+    fn walk(v: &Value, path: &str, out: &mut Vec<(String, Option<f64>, String)>) {
+        if out.len() >= MAX_FIELDS {
+            return;
+        }
+        match v {
+            Value::Object(map) => {
+                for (k, child) in map {
+                    if is_secret_key(k) {
+                        continue;
+                    }
+                    let p = if path.is_empty() {
+                        k.clone()
+                    } else {
+                        format!("{path}.{k}")
+                    };
+                    walk(child, &p, out);
+                }
+            }
+            Value::Array(list) => {
+                let p = format!("{path}[]");
+                for child in list {
+                    walk(child, &p, out);
+                }
+            }
+            Value::Number(n) => out.push((path.to_string(), n.as_f64(), n.to_string())),
+            Value::Bool(b) => out.push((
+                path.to_string(),
+                Some(f64::from(u8::from(*b))),
+                b.to_string(),
+            )),
+            Value::String(s) => {
+                let s = s.trim();
+                if !s.is_empty() && s != MASK && s.len() <= MAX_FIELD_TEXT {
+                    out.push((path.to_string(), s.parse::<f64>().ok(), s.to_lowercase()));
+                }
+            }
+            Value::Null => {}
+        }
+    }
+    let mut out = Vec::new();
+    walk(value, "", &mut out);
+    out
+}
+
+/// Filtro por campo escrito na busca: `status>=500`, `pago=true`, `pedido.total>100`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cond {
+    /// Caminho inteiro ou o fim dele (`total` vale para `pedido.total`).
+    pub path: String,
+    /// `=`, `!=`, `>`, `<`, `>=` ou `<=`.
+    pub op: &'static str,
+    pub value: String,
+}
+
+/// Separa os filtros por campo do resto da busca.
+pub fn parse_conditions(query: &str) -> (String, Vec<Cond>) {
+    let mut text = Vec::new();
+    let mut conds = Vec::new();
+    for word in query.split_whitespace() {
+        let cond = ["!=", ">=", "<=", "=", ">", "<"].iter().find_map(|op| {
+            let (path, value) = word.split_once(op)?;
+            let ok_path = path.starts_with(|c: char| c.is_alphabetic())
+                && path
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || "_.-[]".contains(c));
+            (ok_path && !value.is_empty() && !value.contains(['=', '<', '>'])).then(|| Cond {
+                path: path.to_string(),
+                op,
+                value: value.trim_matches('"').to_string(),
+            })
+        });
+        match cond {
+            Some(c) if conds.len() < 8 => conds.push(c),
+            _ => text.push(word),
+        }
+    }
+    (text.join(" "), conds)
+}
+
+fn like_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
+impl Store {
+    /// Documentos em que todos os filtros por campo batem.
+    pub fn matching(&self, conds: &[Cond]) -> rusqlite::Result<HashSet<String>> {
+        let mut result: Option<HashSet<String>> = None;
+        for c in conds {
+            let value = c.value.to_lowercase();
+            let num = value.replace(',', ".").parse::<f64>().ok();
+            let path = like_escape(&c.path);
+            let mut args: Vec<rusqlite::types::Value> =
+                vec![path.clone().into(), format!("%.{path}").into()];
+            let cmp = match (c.op, num) {
+                ("=", Some(n)) => {
+                    args.push(n.into());
+                    args.push(value.into());
+                    "(f.num = ? OR f.text = ?)".to_string()
+                }
+                ("!=", Some(n)) => {
+                    args.push(n.into());
+                    args.push(value.into());
+                    "(f.num IS NULL OR f.num <> ?) AND f.text <> ?".to_string()
+                }
+                ("=", None) => {
+                    args.push(value.into());
+                    "f.text = ?".to_string()
+                }
+                ("!=", None) => {
+                    args.push(value.into());
+                    "f.text <> ?".to_string()
+                }
+                (op, Some(n)) => {
+                    args.push(n.into());
+                    format!("f.num {op} ?")
+                }
+                // Datas e textos: comparação por ordem (datas ISO ficam na ordem certa).
+                (op, None) => {
+                    args.push(value.into());
+                    format!("f.text {op} ?")
+                }
+            };
+            let sql = format!(
+                "SELECT DISTINCT f.doc_id FROM fields f
+                  WHERE (f.path LIKE ? ESCAPE '\\' OR f.path LIKE ? ESCAPE '\\') AND {cmp}"
+            );
+            let mut stmt = self.conn.prepare(&sql)?;
+            let ids: HashSet<String> = stmt
+                .query_map(params_from_iter(args), |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            result = Some(match result {
+                Some(prev) => prev.intersection(&ids).cloned().collect(),
+                None => ids,
+            });
+        }
+        Ok(result.unwrap_or_default())
+    }
+
+    /// Os documentos de `ids` que passam no filtro, dos mais novos para os mais velhos.
+    pub fn docs_in(
+        &self,
+        ids: &HashSet<String>,
+        filter: &Filter,
+        limit: usize,
+    ) -> rusqlite::Result<Vec<Hit>> {
+        let mut stmt = self.conn.prepare("SELECT json FROM docs WHERE id = ?1")?;
+        let mut docs = Vec::new();
+        for id in ids {
+            let Some(json) = stmt
+                .query_map([id], |r| r.get::<_, String>(0))?
+                .next()
+                .transpose()?
+            else {
+                continue;
+            };
+            let Ok(doc) = serde_json::from_str::<Doc>(&json) else {
+                continue;
+            };
+            let source_ok = filter.sources.is_empty() || filter.sources.contains(&doc.source);
+            let place_ok = filter
+                .place
+                .as_ref()
+                .is_none_or(|p| p.is_empty() || *p == doc.place);
+            if source_ok && place_ok && doc.time >= filter.since.unwrap_or(0) {
+                docs.push(doc);
+            }
+        }
+        docs.sort_by_key(|d| std::cmp::Reverse(d.time));
+        docs.truncate(limit);
+        Ok(docs
+            .into_iter()
+            .map(|doc| Hit {
+                doc,
+                score: 1.0,
+                path: String::new(),
+                snippet: String::new(),
+                paths: Vec::new(),
+            })
+            .collect())
+    }
+}
+
 fn looks_like_scalar(s: &str) -> bool {
     let digits = s.chars().filter(|c| c.is_ascii_digit()).count();
     let date_like = s.len() <= 40
@@ -227,7 +419,9 @@ impl Store {
              CREATE VIRTUAL TABLE chunks USING fts5(
                  doc_id UNINDEXED, path UNINDEXED, text, h UNINDEXED,
                  tokenize = 'unicode61 remove_diacritics 2', prefix = '2 3');
-             CREATE TABLE vecs (h TEXT PRIMARY KEY, v BLOB NOT NULL);",
+             CREATE TABLE vecs (h TEXT PRIMARY KEY, v BLOB NOT NULL);
+             CREATE TABLE fields (doc_id TEXT NOT NULL, path TEXT NOT NULL, num REAL, text TEXT NOT NULL);
+             CREATE INDEX fields_doc ON fields(doc_id);",
         )?;
         Ok(Store { conn })
     }
@@ -237,6 +431,21 @@ impl Store {
     pub fn put(&mut self, doc: &Doc, extra: &[(String, String)]) -> rusqlite::Result<()> {
         let tx = self.conn.transaction()?;
         tx.execute("DELETE FROM chunks WHERE doc_id = ?1", [&doc.id])?;
+        tx.execute("DELETE FROM fields WHERE doc_id = ?1", [&doc.id])?;
+        // Números e sim/não do `meta` (ex.: o status da resposta) também viram filtro.
+        if let Value::Object(meta) = &doc.meta {
+            for (k, v) in meta {
+                let num = match v {
+                    Value::Number(n) => n.as_f64(),
+                    Value::Bool(b) => Some(f64::from(u8::from(*b))),
+                    _ => continue,
+                };
+                tx.execute(
+                    "INSERT INTO fields (doc_id, path, num, text) VALUES (?1, ?2, ?3, ?4)",
+                    params![doc.id, k, num, v.to_string()],
+                )?;
+            }
+        }
         tx.execute(
             "INSERT OR REPLACE INTO docs (id, source, place, time, json) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![doc.id, doc.source, doc.place, doc.time as i64, serde_json::to_string(doc).unwrap_or_default()],
@@ -265,7 +474,15 @@ impl Store {
                 mask_json(&mut value);
                 let chunks = json_chunks(&value);
                 doc.body = Some(serde_json::to_string_pretty(&value).unwrap_or_default());
-                self.put(&doc, &chunks)
+                self.put(&doc, &chunks)?;
+                let tx = self.conn.transaction()?;
+                for (path, num, text) in json_fields(&value) {
+                    tx.execute(
+                        "INSERT INTO fields (doc_id, path, num, text) VALUES (?1, ?2, ?3, ?4)",
+                        params![doc.id, path, num, text],
+                    )?;
+                }
+                tx.commit()
             }
             Err(_) => {
                 let text = cut(body, MAX_DOC_TEXT).to_string();
@@ -278,6 +495,8 @@ impl Store {
     pub fn remove(&mut self, id: &str) -> rusqlite::Result<()> {
         self.conn
             .execute("DELETE FROM chunks WHERE doc_id = ?1", [id])?;
+        self.conn
+            .execute("DELETE FROM fields WHERE doc_id = ?1", [id])?;
         self.conn.execute("DELETE FROM docs WHERE id = ?1", [id])?;
         Ok(())
     }
@@ -290,12 +509,16 @@ impl Store {
                     "DELETE FROM chunks WHERE doc_id IN (SELECT id FROM docs WHERE source = ?1)",
                     [s],
                 )?;
+                self.conn.execute(
+                    "DELETE FROM fields WHERE doc_id IN (SELECT id FROM docs WHERE source = ?1)",
+                    [s],
+                )?;
                 self.conn
                     .execute("DELETE FROM docs WHERE source = ?1", [s])?;
             }
             None => self
                 .conn
-                .execute_batch("DELETE FROM chunks; DELETE FROM docs;")?,
+                .execute_batch("DELETE FROM chunks; DELETE FROM fields; DELETE FROM docs;")?,
         }
         Ok(())
     }
@@ -628,6 +851,76 @@ mod tests {
             body: None,
             meta: Value::Null,
         }
+    }
+
+    #[test]
+    fn parses_field_filters_out_of_the_query() {
+        let (text, conds) = parse_conditions("pagamento status>=500 pago=true --porta=80 a=b=c");
+        assert_eq!(text, "pagamento --porta=80 a=b=c");
+        assert_eq!(conds.len(), 2);
+        assert_eq!(
+            (conds[0].path.as_str(), conds[0].op, conds[0].value.as_str()),
+            ("status", ">=", "500")
+        );
+        assert_eq!((conds[1].path.as_str(), conds[1].op), ("pago", "="));
+        assert_eq!(
+            parse_conditions("itens[].preco<10").1[0].path,
+            "itens[].preco"
+        );
+        assert!(parse_conditions("http://x").1.is_empty());
+    }
+
+    #[test]
+    fn filters_by_json_fields_and_meta() {
+        let mut s = Store::new().unwrap();
+        let mut a = doc("http:1", "http", "POST /pedidos", "", 10);
+        a.meta = serde_json::json!({ "status": 500, "url": "x" });
+        s.put_json(
+            a,
+            r#"{"pedido":{"total":150.5,"pago":false,"criado":"2026-12-20T10:00:00Z","situacao":"PENDENTE","token":"abc"}}"#,
+        )
+        .unwrap();
+        let mut b = doc("http:2", "http", "POST /pedidos", "", 20);
+        b.meta = serde_json::json!({ "status": 200 });
+        s.put_json(
+            b,
+            r#"{"pedido":{"total":20,"pago":true,"criado":"2026-12-22T10:00:00Z"}}"#,
+        )
+        .unwrap();
+        let ids = |q: &str| {
+            let mut v: Vec<String> = s
+                .matching(&parse_conditions(q).1)
+                .unwrap()
+                .into_iter()
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(ids("status>=500"), ["http:1"]);
+        assert_eq!(ids("total>100"), ["http:1"]);
+        assert_eq!(ids("pedido.total<=20"), ["http:2"]);
+        assert_eq!(ids("pago=true"), ["http:2"]);
+        assert_eq!(ids("situacao=pendente"), ["http:1"]);
+        assert_eq!(ids("criado>2026-12-21"), ["http:2"]);
+        assert_eq!(ids("status!=500"), ["http:2"]);
+        assert_eq!(ids("pago=false status=500"), ["http:1"]);
+        assert!(ids("token=abc").is_empty(), "chave secreta não vira filtro");
+        // `otal` não é o fim de um caminho: não bate.
+        assert!(ids("otal>1").is_empty());
+        let hits = s
+            .docs_in(
+                &s.matching(&parse_conditions("total>1").1).unwrap(),
+                &Filter::default(),
+                10,
+            )
+            .unwrap();
+        assert_eq!(hits[0].doc.id, "http:2", "mais novo primeiro");
+        s.remove("http:1").unwrap();
+        assert!(
+            s.matching(&parse_conditions("status>=500").1)
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
