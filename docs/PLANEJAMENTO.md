@@ -258,10 +258,10 @@ Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/ata
 ### Tela "Sobre"
 
 🖼️ Telas: [Sobre o Hydra Shell](TELAS.md#sobre)
-- [ ] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença — feito em parte (21/12/2026): versão, base, pasta e licença em Configurações › Sobre
-- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados)
-- [ ] Links: notas da versão, site, código-fonte, relatar problema, atalhos
-- [ ] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes)
+- [x] Logo (versão janela de terminal), versão e canal, sistema, base (Tauri/Rust/WebView), pasta de configuração, licença — feito em 22/12/2026: banner do logo em janela de terminal, versão e canal, sistema e arquitetura, Tauri e WebView, pasta de configuração (abre ao clicar), licença
+- [ ] Verificar atualizações (updater do Tauri) e "Copiar informações de diagnóstico" (para abrir chamados) — feito em parte (22/12/2026): o botão pergunta ao GitHub pela última versão publicada e leva à página dela; o diagnóstico vai para a área de transferência sem nada pessoal. Falta instalar sozinho (updater do Tauri), que precisa das versões assinadas
+- [x] Links: notas da versão, site, código-fonte, relatar problema, atalhos — feito em 22/12/2026: notas da versão, código-fonte e relatar problema no GitHub, atalhos abre Configurações › Atalhos. Site ainda não existe
+- [x] Créditos e licenças de terceiros (xterm.js, russh, portable-pty, Tauri, Simple Icons, fontes) — feito em 22/12/2026
 - [x] Acesso: clique na versão na barra de status e em Configurações
 
 ### Personalizar sessão (pedido do usuário)

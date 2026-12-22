@@ -101,3 +101,5 @@ export {
   syncStatus,
 } from "./sync";
 export type { SyncDevice, SyncItem, SyncMode, SyncOutcome, SyncStatus } from "./sync";
+export { aboutInfo, checkUpdates, diagnostics } from "./about";
+export type { AboutInfo, UpdateCheck } from "./about";

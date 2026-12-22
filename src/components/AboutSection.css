@@ -1,0 +1,122 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Configurações › Sobre o Hydra Shell (docs/telas/Sobre.webp). */
+
+.about {
+  max-width: 760px;
+}
+
+.about__banner {
+  margin-bottom: 18px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-base);
+}
+
+.about__banner img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.about__facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 24px;
+}
+
+.about__fact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.about__fact small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.about__fact > span,
+.about__link-mono {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about__link-mono {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.about__link-mono:hover {
+  text-decoration: underline;
+}
+
+.about__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.about__status {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.about__status--ok {
+  color: var(--status-ok);
+}
+
+.about__status--new {
+  color: var(--status-warn);
+}
+
+.about__status--fail {
+  color: var(--status-warn);
+}
+
+.about__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.about__credits h3 {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.about__credits ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 24px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.about__credits small {
+  margin-left: 6px;
+  color: var(--text-muted);
+}
+
+.about__links .link-btn {
+  color: var(--brand-red-light);
+  font-size: 13px;
+  text-decoration: underline;
+}

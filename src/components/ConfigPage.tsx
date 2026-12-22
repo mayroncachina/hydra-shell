@@ -2,7 +2,6 @@
 // Configurações: tela inteira com o menu lateral, como em docs/telas/Config*.webp.
 // O que muda aqui vai para o config.toml (a recarga do arquivo atualiza o app).
 import { useEffect, useState } from "react";
-import { getVersion } from "@tauri-apps/api/app";
 import {
   aiCheck,
   aiSetKey,
@@ -17,6 +16,7 @@ import {
 } from "../core";
 import type { Theme } from "../theme/themes";
 import { PluginsPanel } from "./PluginsPanel";
+import { AboutSection } from "./AboutSection";
 import { SyncSection } from "./SyncSection";
 import "./Frame.css";
 
@@ -161,7 +161,7 @@ export function ConfigPage(props: Props) {
               text="O histórico e as respostas HTTP ficam cifrados no seu computador. Para ligar ou desligar a busca por significado e apagar os dados, use a Busca inteligente."
             />
           )}
-          {section === "sobre" && <About settings={settings} />}
+          {section === "sobre" && <AboutSection onShortcuts={() => onSection("atalhos")} />}
         </main>
       </div>
     </div>
@@ -626,43 +626,6 @@ function Shortcuts({ settings }: { settings: Settings | null }) {
             </span>
           </div>
         ))}
-      </section>
-    </>
-  );
-}
-
-function About({ settings }: { settings: Settings | null }) {
-  const [version, setVersion] = useState("");
-  useEffect(() => {
-    getVersion()
-      .then(setVersion)
-      .catch(() => {});
-  }, []);
-  return (
-    <>
-      <Head
-        title="Sobre o Hydra Shell"
-        text="Terminal multiplataforma com abas, painéis, SSH, Docker e requisições HTTP."
-      />
-      <section className="config__card">
-        <div className="config__row">
-          <span>Versão</span>
-          <span>{version}</span>
-        </div>
-        <div className="config__row">
-          <span>Base</span>
-          <span>Tauri 2 · Rust · WebView do sistema</span>
-        </div>
-        <div className="config__row">
-          <span>Pasta de configuração</span>
-          <button className="row-btn" onClick={() => void openConfigFolder()}>
-            {settings?.dir ?? "abrir"}
-          </button>
-        </div>
-        <div className="config__row">
-          <span>Licença</span>
-          <span>GPL-3.0-or-later</span>
-        </div>
       </section>
     </>
   );

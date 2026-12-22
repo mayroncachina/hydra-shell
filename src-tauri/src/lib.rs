@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+mod about;
 mod ai;
 mod bench;
 mod config;
@@ -50,6 +51,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            about::about_info,
+            about::check_updates,
             ai::ai_status,
             ai::ai_set_key,
             ai::ai_check,
