@@ -1052,3 +1052,160 @@ input[type="checkbox"] {
   border-color: var(--border);
   color: var(--text-body);
 }
+
+/* ── Salvar valor em variável ───────────────────────────────────────────── */
+
+.req__body.is-capturing {
+  grid-template-columns: 260px minmax(380px, 1fr) 360px;
+}
+
+.req__body.is-capturing .req__editor {
+  display: none;
+}
+
+.req__capture {
+  min-height: 0;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+
+.capture {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.capture__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.capture__head h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.capture__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.capture__field input,
+.capture__field select,
+.capture__value {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font: inherit;
+  font-family: var(--font-mono);
+}
+
+.capture__field select {
+  font-family: inherit;
+}
+
+.capture__field input:focus,
+.capture__field select:focus {
+  border-color: var(--brand-red);
+  outline: none;
+}
+
+.capture__value {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capture__value.is-secret {
+  letter-spacing: 0.1em;
+}
+
+.capture__field small,
+.capture__toggle small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.capture__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.capture__save {
+  height: 36px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand-red);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.capture__save:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.capture__rules {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+.capture__rules h4 {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.capture__rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.capture__rule span {
+  overflow: hidden;
+  color: var(--text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capture__rule-env {
+  color: var(--text-muted) !important;
+}
+
+.req__icon-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.req__icon-btn:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text-primary);
+}

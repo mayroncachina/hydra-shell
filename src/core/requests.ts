@@ -46,6 +46,8 @@ export interface HttpResponse {
   version: string;
   /** Imagem em base64, para a prévia. */
   image: string | null;
+  /** Variáveis atualizadas sozinhas por regras desta requisição. */
+  captured?: string[];
 }
 
 /** Onde o tempo foi gasto; a conexão junta TCP e TLS. */
@@ -132,6 +134,8 @@ export interface SendInfo {
   label: string;
   collection: string;
   requestId: string;
+  /** Pasta e nome (`Autenticação/Entrar`): liga a requisição às regras de captura. */
+  key: string;
 }
 
 export function sendHttp(
@@ -184,4 +188,41 @@ export function cancelHttp(id: string): Promise<void> {
 /** Grava o corpo da última resposta de `id` em `path` (escolhido pela pessoa). Devolve os bytes gravados. */
 export function saveResponseBody(id: string, path: string): Promise<number> {
   return invoke<number>("http_save_body", { id, path });
+}
+
+/** Regra "guardar este valor da resposta numa variável". */
+export interface Capture {
+  collection: string;
+  requestId: string;
+  requestName: string;
+  /** Caminho no JSON: `token`, `dados.itens[0].id`. */
+  path: string;
+  variable: string;
+  /** Ambiente onde guardar; null é o ambiente em uso no envio. */
+  environment: string | null;
+  secret: boolean;
+}
+
+export interface CaptureSaved {
+  environment: string;
+  /** null quando é segredo (o valor fica só no cofre). */
+  value: string | null;
+}
+
+/** Guarda agora o valor da resposta `id`; com `always`, toda vez que a requisição rodar. */
+export function saveCapture(
+  id: string,
+  capture: Capture,
+  always: boolean,
+  inUse: string | null,
+): Promise<CaptureSaved> {
+  return invoke<CaptureSaved>("req_capture_save", { id, capture, always, inUse });
+}
+
+export function listCaptures(): Promise<Capture[]> {
+  return invoke<Capture[]>("req_capture_list");
+}
+
+export function deleteCapture(collection: string, requestId: string, variable: string): Promise<void> {
+  return invoke<void>("req_capture_delete", { collection, requestId, variable });
 }

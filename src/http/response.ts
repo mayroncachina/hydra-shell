@@ -174,3 +174,68 @@ export function fileNameFor(res: HttpResponse): string {
         : (/image\/(png|jpeg|gif|webp|svg)/.exec(type)?.[1]?.replace("jpeg", "jpg") ?? "txt");
   return `${last.replace(/[^\w.-]/g, "_") || "resposta"}.${ext}`;
 }
+
+/** Uma linha do JSON formatado, com o caminho do valor quando dá para guardá-lo. */
+export interface JsonLine {
+  indent: number;
+  key: string | null;
+  /** Texto do valor (ou `{`, `[`, `}`, `]`). */
+  text: string;
+  kind: "str" | "num" | "lit" | "punct";
+  /** Caminho do valor (`usuario.id`, `itens[0]`); null nas linhas de fechamento. */
+  path: string | null;
+  comma: boolean;
+  /** O valor, nas linhas de valor simples. */
+  value?: unknown;
+}
+
+const PLAIN_KEY = /^[A-Za-z_$][\w$-]*$/;
+
+/** Junta uma chave ou posição ao caminho, no formato que o núcleo entende. */
+export function joinPath(base: string, step: string | number): string {
+  if (typeof step === "number") return `${base}[${step}]`;
+  if (PLAIN_KEY.test(step)) return base ? `${base}.${step}` : step;
+  return `${base}[${JSON.stringify(step)}]`;
+}
+
+/** O JSON formatado em linhas, como `JSON.stringify(v, null, 2)`, com o caminho de cada valor. */
+export function jsonLines(value: unknown, limit = 5000): JsonLine[] | null {
+  const out: JsonLine[] = [];
+  const walk = (v: unknown, indent: number, key: string | null, path: string, comma: boolean): boolean => {
+    if (out.length > limit) return false;
+    if (v !== null && typeof v === "object") {
+      const isArray = Array.isArray(v);
+      const entries: [string | number, unknown][] = isArray
+        ? (v as unknown[]).map((x, i) => [i, x])
+        : Object.entries(v as Record<string, unknown>);
+      const [open, close] = isArray ? ["[", "]"] : ["{", "}"];
+      if (!entries.length) {
+        out.push({ indent, key, text: open + close, kind: "punct", path, comma });
+        return true;
+      }
+      out.push({ indent, key, text: open, kind: "punct", path, comma: false });
+      for (let i = 0; i < entries.length; i++) {
+        const [k, x] = entries[i];
+        if (!walk(x, indent + 1, isArray ? null : String(k), joinPath(path, k), i < entries.length - 1)) return false;
+      }
+      out.push({ indent, key: null, text: close, kind: "punct", path: null, comma });
+      return true;
+    }
+    const kind = typeof v === "string" ? "str" : typeof v === "number" ? "num" : "lit";
+    out.push({ indent, key, text: JSON.stringify(v) ?? "null", kind, path, comma, value: v });
+    return true;
+  };
+  return walk(value, 0, null, "", false) ? out : null;
+}
+
+/** Valor no caminho como texto: texto sem aspas, o resto em JSON (igual ao núcleo). */
+export function captureText(value: unknown): string {
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** Nome de variável sugerido pelo caminho: a última chave (`usuario.id` → `id`). */
+export function suggestName(path: string): string {
+  const keys = path.match(/[A-Za-z_$][\w$-]*|"(?:[^"\\]|\\.)*"/g) ?? [];
+  const last = keys.length ? keys[keys.length - 1].replace(/^"|"$/g, "") : "valor";
+  return last.replace(/[^\w.$-]+/g, "_") || "valor";
+}

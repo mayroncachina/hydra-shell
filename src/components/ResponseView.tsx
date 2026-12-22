@@ -10,6 +10,7 @@ import {
   filterPath,
   formatSize,
   headerOf,
+  jsonLines,
   parseJson,
   previewKind,
   tableOf,
@@ -35,13 +36,20 @@ interface Props {
   onNotice: (text: string) => void;
   /** Sem a aba Tempo (o histórico não guarda as fases). */
   noTiming?: boolean;
+  /** Clicar num valor do JSON: guardar em variável. */
+  onPick?: (path: string, value: unknown) => void;
+  /** Caminho escolhido agora, para destacar. */
+  picked?: string | null;
+  /** Caminhos com regra de captura: caminho → variável. */
+  rules?: Record<string, string>;
 }
 
-export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming }: Props) {
+export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming, onPick, picked, rules }: Props) {
   const res = result?.response;
   const json = useMemo(() => (res ? parseJson(res) : null), [res]);
   const [view, setView] = useState<BodyView>("formatado");
   const [path, setPath] = useState("");
+  const lines = useMemo(() => (onPick && json?.ok ? jsonLines(json.value) : null), [onPick, json]);
 
   if (result?.sending) {
     return (
@@ -165,7 +173,13 @@ export function ResponseView({ result, tab, onTab, onCopy, onNotice, noTiming }:
               Salvar…
             </button>
           </div>
-          {shown === "formatado" && (
+          {shown === "formatado" && lines && onPick && !path.trim() && (
+            <>
+              <p className="res-pick__hint">Clique num valor para guardar em uma variável.</p>
+              <JsonPick lines={lines} onPick={onPick} picked={picked ?? null} rules={rules ?? {}} />
+            </>
+          )}
+          {shown === "formatado" && !(lines && onPick && !path.trim()) && (
             <pre className="req-res__body">
               {json.ok ? (
                 filtered === undefined ? (
@@ -306,6 +320,55 @@ function JsonTable({ value }: { value: unknown }) {
 }
 
 /** Cores do JSON formatado, sem biblioteca. */
+function JsonPick({
+  lines,
+  onPick,
+  picked,
+  rules,
+}: {
+  lines: NonNullable<ReturnType<typeof jsonLines>>;
+  onPick: (path: string, value: unknown) => void;
+  picked: string | null;
+  rules: Record<string, string>;
+}) {
+  return (
+    <div className="req-res__body res-pick" role="list">
+      {lines.map((l, i) => {
+        const leaf = l.kind !== "punct" && l.path !== null;
+        const rule = l.path !== null ? rules[l.path] : undefined;
+        const content = (
+          <>
+            {"  ".repeat(l.indent)}
+            {l.key !== null && (
+              <>
+                <span className="j-key">{JSON.stringify(l.key)}</span>:{" "}
+              </>
+            )}
+            <span className={l.kind === "punct" ? "" : `j-${l.kind}`}>{l.text}</span>
+            {l.comma && ","}
+            {rule && <span className="res-pick__rule"> ← {`{{${rule}}}`}</span>}
+          </>
+        );
+        return leaf ? (
+          <button
+            key={i}
+            role="listitem"
+            className={`res-pick__line is-leaf${picked === l.path ? " is-picked" : ""}`}
+            onClick={() => onPick(l.path!, l.value)}
+            title={`Guardar ${l.path} em uma variável`}
+          >
+            {content}
+          </button>
+        ) : (
+          <div key={i} role="listitem" className="res-pick__line">
+            {content}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function JsonText({ text }: { text: string }) {
   const parts: React.ReactNode[] = [];
   const re = /("(?:[^"\\]|\\.)*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g;

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pickFile } from "../core";
+import { CapturePanel } from "./CapturePanel";
 import { RequestHistory } from "./RequestHistory";
 import { ResponseView, type ResponseResult, type ResTab } from "./ResponseView";
 import {
   cancelHttp,
+  deleteCapture,
   deleteCollection,
+  listCaptures,
   GLOBALS,
   listCollections,
   loadDraft,
@@ -16,6 +19,7 @@ import {
   sendHttp,
   type Auth,
   type Body,
+  type Capture,
   type Environment,
   type HistoryEntry,
   type KeyValue,
@@ -78,6 +82,11 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   /** Muda a cada envio terminado: o histórico recarrega. */
   const [sentCount, setSentCount] = useState(0);
   const [confirmClose, setConfirmClose] = useState(false);
+  /** Valor clicado na resposta, para guardar em variável. */
+  const [capture, setCapture] = useState<{ path: string; value: unknown } | null>(null);
+  const [captures, setCaptures] = useState<Capture[]>([]);
+  // Outra requisição: o painel de captura fecha.
+  useEffect(() => setCapture(null), [selected]);
   const [notice, setNotice] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const draftReady = useRef(false);
@@ -109,6 +118,9 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       })
       .catch((e) => setLoadError(String(e)));
     reloadEnvs();
+    listCaptures()
+      .then(setCaptures)
+      .catch(() => {});
   }, [reloadEnvs]);
 
   useEffect(() => {
@@ -150,6 +162,10 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
   })();
   const item = found?.item ?? null;
   const result = item ? results[item.id] : undefined;
+  /** Liga a requisição às regras de captura: o id muda a cada abertura, pasta e nome não. */
+  const keyOf = (req: RequestItem) => (req.id.startsWith("hist:") ? "" : req.folder ? `${req.folder}/${req.name}` : req.name);
+  const itemRules = item && found ? captures.filter((c) => c.collection === found.col.name && c.requestId === keyOf(item)) : [];
+  const ruleByPath = Object.fromEntries(itemRules.map((r) => [r.path, r.variable]));
 
   const showNotice = (text: string) => {
     setNotice(text);
@@ -273,8 +289,17 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
     setResults((r) => ({ ...r, [req.id]: { ...r[req.id], sending: sendId, error: undefined } }));
     try {
       const colName = collection ?? cols.find((c) => c.items.some((i) => i.id === req.id))?.name ?? "";
-      const response = await sendHttp(sendId, req, useEnv?.name ?? null, { label: req.name, collection: colName, requestId: req.id });
+      const response = await sendHttp(sendId, req, useEnv?.name ?? null, {
+        label: req.name,
+        collection: colName,
+        requestId: req.id,
+        key: keyOf(req),
+      });
       setResults((r) => ({ ...r, [req.id]: { response, sentId: sendId } }));
+      if (response.captured?.length) {
+        reloadEnvs();
+        showNotice(`Atualizada: ${response.captured.map((v) => `{{${v}}}`).join(", ")}`);
+      }
       setResTab("corpo");
     } catch (e) {
       setResults((r) => ({ ...r, [req.id]: { error: String(e) } }));
@@ -309,6 +334,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
       e.preventDefault();
       e.stopPropagation();
       if (confirmProd) setConfirmProd(null);
+      else if (capture) setCapture(null);
       else if (confirmClose) setConfirmClose(false);
       else if (historyOpen) setHistoryOpen(false);
       else if (item && results[item.id]?.sending) cancel();
@@ -436,7 +462,7 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
             onNotice={showNotice}
           />
         ) : (
-        <div className="req__body">
+        <div className={`req__body${capture && item && result?.sentId ? " is-capturing" : ""}`}>
           <aside className="req__side">
             <input className="containers__search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar…" spellCheck={false} aria-label="Filtrar requisições" />
             <div className="req__tree">
@@ -612,8 +638,47 @@ export function RequestsPanel({ shortcut, onRunInTerminal, terminalIsWindows, on
           </section>
 
           <section className="req__response">
-            <ResponseView result={result} tab={resTab} onTab={setResTab} onCopy={(t) => copy(t, "Corpo")} onNotice={showNotice} />
+            <ResponseView
+              result={result}
+              tab={resTab}
+              onTab={setResTab}
+              onCopy={(t) => copy(t, "Corpo")}
+              onNotice={showNotice}
+              onPick={result?.sentId ? (path, value) => setCapture({ path, value }) : undefined}
+              picked={capture?.path}
+              rules={ruleByPath}
+            />
           </section>
+          {capture && item && found && result?.sentId && (
+            <section className="req__capture">
+              <CapturePanel
+                path={capture.path}
+                value={capture.value}
+                sentId={result.sentId}
+                envs={envs}
+                envName={env?.name ?? null}
+                collection={found.col.name}
+                requestKey={keyOf(item)}
+                requestName={item.name}
+                rules={itemRules}
+                onSaved={(message) => {
+                  showNotice(message);
+                  setCapture(null);
+                  reloadEnvs();
+                  listCaptures()
+                    .then(setCaptures)
+                    .catch(() => {});
+                }}
+                onDeleteRule={(rule) =>
+                  void deleteCapture(rule.collection, rule.requestId, rule.variable)
+                    .then(listCaptures)
+                    .then(setCaptures)
+                    .catch((e) => showNotice(String(e)))
+                }
+                onClose={() => setCapture(null)}
+              />
+            </section>
+          )}
         </div>
         )}
 

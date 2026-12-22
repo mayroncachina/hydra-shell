@@ -30,12 +30,12 @@ pub(crate) fn dir() -> PathBuf {
     config_dir().join("requisicoes")
 }
 
-fn env_dir() -> PathBuf {
+pub(crate) fn env_dir() -> PathBuf {
     dir().join("ambientes")
 }
 
 /// Nome de arquivo seguro: letras, números, espaço, `_ . -`, sem começar com ponto.
-fn valid_name(name: &str) -> Result<(), String> {
+pub(crate) fn valid_name(name: &str) -> Result<(), String> {
     let ok = !name.is_empty()
         && name.len() <= 100
         && !name.starts_with('.')
@@ -50,7 +50,7 @@ fn valid_name(name: &str) -> Result<(), String> {
     }
 }
 
-fn write_atomic(path: &std::path::Path, content: &str) -> Result<(), String> {
+pub(crate) fn write_atomic(path: &std::path::Path, content: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -179,11 +179,11 @@ pub struct Environment {
     pub variables: Vec<Variable>,
 }
 
-fn secret_entry(env: &str, var: &str) -> Result<keyring::Entry, String> {
+pub(crate) fn secret_entry(env: &str, var: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(KEYRING_SERVICE, &format!("req:{env}:{var}")).map_err(|e| e.to_string())
 }
 
-fn load_environment(name: &str) -> Result<Option<Environment>, String> {
+pub(crate) fn load_environment(name: &str) -> Result<Option<Environment>, String> {
     valid_name(name)?;
     let path = env_dir().join(format!("{name}.json"));
     match std::fs::read_to_string(&path) {
@@ -554,6 +554,8 @@ pub struct HttpResponse {
     /// Corpo cru, guardado para "Salvar em arquivo" (não vai para a tela).
     #[serde(skip)]
     pub raw: Vec<u8>,
+    /// Variáveis atualizadas por regras "atualizar sempre que esta requisição rodar".
+    pub captured: Vec<String>,
 }
 
 /// Onde o tempo foi gasto. A conexão junta TCP e TLS (o reqwest faz os dois juntos).
@@ -636,6 +638,16 @@ fn keep_body(id: &str, raw: Vec<u8>) {
     }
 }
 
+/// Corpo cru da última resposta de `id`, se ainda está na memória.
+pub(crate) fn last_body(id: &str) -> Option<Vec<u8>> {
+    LAST_BODIES
+        .lock()
+        .unwrap()
+        .iter()
+        .find(|(k, _)| k == id)
+        .map(|(_, raw)| raw.clone())
+}
+
 /// Grava o corpo da última resposta de `id` no arquivo que a pessoa escolheu.
 #[tauri::command]
 pub fn http_save_body(id: String, path: String) -> Result<usize, String> {
@@ -689,6 +701,9 @@ pub struct SendInfo {
     pub label: String,
     pub collection: String,
     pub request_id: String,
+    /// Pasta e nome da requisição (`Autenticação/Entrar`): o id muda a cada vez que o
+    /// app abre, isto não. Liga a requisição às regras de captura.
+    pub key: String,
 }
 
 /// Envia a requisição. `id` serve para cancelar com [`http_cancel`].
@@ -705,6 +720,7 @@ pub async fn http_send(
         label,
         collection,
         request_id,
+        key,
     } = info.unwrap_or_default();
     let (method, url) = (
         request.method.trim().to_uppercase(),
@@ -752,6 +768,10 @@ pub async fn http_send(
             return Err(e);
         }
     };
+    if response.status < 400 && !key.is_empty() {
+        response.captured =
+            crate::http_capture::apply(&entry.collection, &key, env.as_deref(), &response.raw);
+    }
     keep_body(&id, std::mem::take(&mut response.raw));
     let (body, body_cut) = crate::http_history::cut_body(&response.body);
     entry.final_url = response.url.clone();
@@ -1000,6 +1020,7 @@ async fn perform(
             version,
             image,
             raw: bytes,
+            captured: Vec::new(),
         })
     };
     let result = tokio::select! {
