@@ -9,7 +9,8 @@ interface Props {
   shortcut: string;
   /** Escreve o comando no painel com foco; `run` aperta Enter também. */
   onUseCommand: (command: string, run: boolean) => void;
-  onOpenRequests: () => void;
+  /** Abre as Requisições, na requisição da resposta achada quando ela é conhecida. */
+  onOpenRequests: (target?: { collection: string; key: string }) => void;
   /** Abre o snippet na tela de Snippets. */
   onOpenSnippet: (id: string) => void;
   /** Abre a gravação no segundo `at` (o do comando achado). */
@@ -163,7 +164,12 @@ export function SearchPanel({ shortcut, onUseCommand, onOpenRequests, onOpenSnip
 
   const primary = (hit: SearchHit, run: boolean) => {
     if (hit.doc.source === "historico") onUseCommand(hit.doc.title, run);
-    else if (hit.doc.source === "http") onOpenRequests();
+    else if (hit.doc.source === "http") {
+      const { collection, key } = hit.doc.meta ?? {};
+      onOpenRequests(
+        typeof collection === "string" && typeof key === "string" && key ? { collection, key } : undefined,
+      );
+    }
     else if (hit.doc.source === "snippets") onOpenSnippet(String(hit.doc.meta?.id ?? ""));
     else if (hit.doc.source === "gravacoes") onOpenRecording(String(hit.doc.meta?.id ?? ""), markTime(hit));
   };
@@ -551,7 +557,7 @@ function Detail({
         ) : (
           <>
             <button className="req__send" onClick={() => onPrimary(false)}>
-              Abrir Requisições
+              {hit.doc.meta?.key ? "Abrir a requisição" : "Abrir Requisições"}
             </button>
             <button className="row-btn" onClick={() => onCopy(hit.doc.body ?? "")}>
               Copiar corpo

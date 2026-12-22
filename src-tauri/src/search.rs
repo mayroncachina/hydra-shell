@@ -230,6 +230,8 @@ fn cut(text: &str, max: usize) -> &str {
 #[allow(clippy::too_many_arguments)]
 pub fn record_http(
     state: &SearchState,
+    // Coleção e chave da requisição, para abrir a mesma depois.
+    (collection, key): (&str, &str),
     title: &str,
     method: &str,
     url: &str,
@@ -252,7 +254,14 @@ pub fn record_http(
             time,
             summary: format!("{method} {url} · {status}"),
             body: None,
-            meta: serde_json::json!({ "method": method, "url": url, "status": status, "timeMs": time_ms }),
+            meta: serde_json::json!({
+                "method": method,
+                "url": url,
+                "status": status,
+                "timeMs": time_ms,
+                "collection": collection,
+                "key": key,
+            }),
         };
         index
             .store

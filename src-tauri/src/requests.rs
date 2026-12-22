@@ -944,12 +944,14 @@ pub async fn http_send(
     entry.headers = response.headers.clone();
     entry.body = body;
     entry.body_cut = body_cut || response.truncated;
+    let collection = entry.collection.clone();
     crate::http_history::record(entry, keep);
     if !cfg.index_responses {
         return Ok(response);
     }
     crate::search::record_http(
         &search,
+        (&collection, &key),
         &label,
         &method,
         &url,

@@ -333,7 +333,7 @@ Tela própria "Containers" + seção recolhível **Containers** na barra lateral
 - [x] Tela própria no trilho (ícone ✦), atalho `Mod+Alt+F` (Ctrl+Shift+Alt+F) — feito: tela, atalho e o ícone no trilho
 - [ ] Modos **Por significado** e **Por palavra**; filtros por origem (logs, respostas HTTP, histórico, gravações, snippets), host e data — **feito em parte:** por palavra, filtros por origem e data; "por significado" pronto também
 - [x] Resultado mostra o trecho, a nota, "por que apareceu" e, em JSON, os caminhos com a nota de cada vetor
-- [ ] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos — **feito em parte:** rodar de novo, escrever no terminal, copiar, abrir Requisições, abrir o snippet e abrir a gravação no segundo do comando achado e "buscar parecidos" (busca por significado com o texto do resultado); falta abrir a requisição exata
+- [x] Ações: abrir no lugar de origem (log, requisição, gravação no ponto exato), rodar de novo, buscar parecidos — feito: rodar de novo, escrever no terminal, copiar, abrir Requisições, abrir o snippet e abrir a gravação no segundo do comando achado e "buscar parecidos" (busca por significado com o texto do resultado) e abrir a requisição exata da resposta achada (respostas indexadas antes disso abrem só a tela)
 
 **Cliente HTTP simples (Requisições)**
 - [x] Importar coleção **Postman v2.1**, exportação do **Insomnia**, arquivos **`.http`** e **`curl`** colado

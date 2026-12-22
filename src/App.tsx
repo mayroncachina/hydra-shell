@@ -1825,9 +1825,10 @@ export default function App() {
                     setSearchOpen(false);
                     if (activeKey) sessions.current.get(activeKey)?.write(command + (run ? "\r" : ""));
                   }}
-                  onOpenRequests={() => {
+                  onOpenRequests={(target) => {
                     setSearchOpen(false);
                     openArea("requisicoes");
+                    if (target) setReqCommand({ kind: "abrir", ...target, n: Date.now() });
                   }}
                   onOpenRecording={(id, at) => {
                     setSearchOpen(false);
