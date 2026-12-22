@@ -70,6 +70,7 @@ import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
 import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
 import { SerialDialog } from "./components/SerialDialog";
+import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { AiPanel, type AiMode } from "./components/AiPanel";
 import { RecordingsPage, useRecordings, type RecordPlace } from "./components/RecordingsPage";
 import { ConfigPage, type ConfigSection } from "./components/ConfigPage";
@@ -139,6 +140,7 @@ export default function App() {
   const [hostErrors, setHostErrors] = useState<string[]>([]);
   const [quickOpen, setQuickOpen] = useState(false);
   const [serialOpen, setSerialOpen] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [ai, setAi] = useState<{
     mode: AiMode;
     key: string | null;
@@ -700,6 +702,7 @@ export default function App() {
   const dialogOpen =
     quickOpen ||
     serialOpen ||
+    sheetOpen ||
     ai !== null ||
     editingHost !== null ||
     containersOpen ||
@@ -858,6 +861,9 @@ export default function App() {
           break;
         case "docker.painel":
           openArea("containers");
+          break;
+        case "app.atalhos":
+          setSheetOpen(true);
           break;
         case "app.paleta":
           setPalette(">");
@@ -1551,6 +1557,8 @@ export default function App() {
         active={tabs.find((t) => t.key === activeKey) ?? null}
         paletteHint={label(shortcuts, "app.paleta")}
         onPalette={() => setPalette(">")}
+        shortcutsHint={label(shortcuts, "app.atalhos")}
+        onShortcuts={() => setSheetOpen(true)}
         onAbout={() => setConfigSection("sobre")}
       />
       {pendingClose && (
@@ -1597,6 +1605,25 @@ export default function App() {
             // Sem Enter: a pessoa confere e roda.
             if (ai.key) sessions.current.get(ai.key)?.write(command.replace(/[\r\n]+/g, " "));
             setAi(null);
+          }}
+        />
+      )}
+      {sheetOpen && (
+        <ShortcutsSheet
+          shortcuts={shortcuts}
+          onClose={() => setSheetOpen(false)}
+          onPassThrough={() => {
+            setSheetOpen(false);
+            // Ctrl+letra vira o caractere de controle (Ctrl+K = 0x0B), como o shell esperaria.
+            const m = /^Ctrl\+([A-Za-z])$/.exec(shortcuts["app.atalhos"]?.[0] ?? "");
+            if (m && activeKey) {
+              sessions.current.get(activeKey)?.write(String.fromCharCode(m[1].toUpperCase().charCodeAt(0) - 64));
+              terms.current.get(activeKey)?.focus();
+            }
+          }}
+          onCustomize={() => {
+            setSheetOpen(false);
+            setConfigSection("atalhos");
           }}
         />
       )}

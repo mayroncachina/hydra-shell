@@ -248,8 +248,8 @@ Ver detalhes na seção 6b.
 
 🖼️ Telas: [Confirmar fechar aba](TELAS.md#fecharaba) · [Configurações › Atalhos de teclado](TELAS.md#configatalhos) · [Atalhos rápidos](TELAS.md#atalhosrapidos)
 Guia completo e lista de padrões: [ATALHOS.md](ATALHOS.md). Modelo: `config/atalhos.toml`.
-- [ ] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell)
-- [ ] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell
+- [x] **Ctrl+K** abre a lista rápida de atalhos com busca (⚠️ conflita com "apagar até o fim da linha" do shell; apertar 2× repassa ao shell) — feito em 22/12/2026: lista como na tela AtalhosRapidos (busca, grupos, aviso de conflito, "Personalizar atalhos…"); também abre pelo "Atalhos" da barra de status
+- [x] **Ctrl+W** fecha a aba (⚠️ conflita com "apagar palavra" do shell): fecha direto se a aba está parada; com SSH/processo/túnel ativo pede confirmação na própria aba, e Ctrl+W de novo envia ao shell — feito: fecha direto se a aba está parada; com SSH ou comando rodando pergunta como na tela FecharAba, e Ctrl+W de novo confirma (a tela trocou o "envia ao shell" por "confirma")
 - [ ] Tela **Configurações › Atalhos de teclado**: buscar, filtrar por categoria, ver como fica no Windows/Linux ou macOS, "Alterar" gravando a combinação, restaurar um ou todos
 - [ ] Arquivo `atalhos.toml` sincronizado com a tela (recarga ao salvar, grava só diferenças, preserva comentários)
 - [ ] `Mod` = Ctrl+Shift (Win/Linux) / ⌘ (Mac), seção `[atalhos.macos]`, macros que digitam comandos

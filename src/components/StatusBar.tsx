@@ -12,10 +12,22 @@ interface Props {
   active: Tab | null;
   paletteHint?: string;
   onPalette: () => void;
+  shortcutsHint: string;
+  onShortcuts: () => void;
   onAbout: () => void;
 }
 
-export function StatusBar({ tabs, tunnels, recording, active, paletteHint, onPalette, onAbout }: Props) {
+export function StatusBar({
+  tabs,
+  tunnels,
+  recording,
+  active,
+  paletteHint,
+  onPalette,
+  shortcutsHint,
+  onShortcuts,
+  onAbout,
+}: Props) {
   const [version, setVersion] = useState("");
   useEffect(() => {
     getVersion()
@@ -48,6 +60,9 @@ export function StatusBar({ tabs, tunnels, recording, active, paletteHint, onPal
       <span className="statusbar__spacer" />
       <button className="statusbar__link" onClick={onPalette}>
         Comandos {paletteHint && <kbd>{paletteHint}</kbd>}
+      </button>
+      <button className="statusbar__link" onClick={onShortcuts}>
+        Atalhos {shortcutsHint && <kbd>{shortcutsHint}</kbd>}
       </button>
       <button className="statusbar__link" onClick={onAbout}>
         Hydra Shell {version}

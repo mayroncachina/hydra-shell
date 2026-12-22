@@ -1,0 +1,131 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Lista rápida de atalhos (docs/telas/AtalhosRapidos.webp). */
+
+.sheet-backdrop {
+  align-items: flex-start;
+  padding-top: 48px;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  width: min(820px, calc(100vw - 48px));
+  max-height: calc(100vh - 96px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-sidebar);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 60%);
+}
+
+.sheet__search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.sheet__search input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  background: transparent;
+  color: var(--text-strong);
+  font: inherit;
+  font-size: 15px;
+}
+
+.sheet kbd {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-panel);
+  color: var(--text-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.sheet__body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 36px;
+  padding: 16px 18px;
+  overflow: auto;
+}
+
+.sheet__group {
+  break-inside: avoid;
+}
+
+.sheet__group h3 {
+  margin: 6px 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sheet__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  color: var(--text-body);
+  font-size: 13px;
+}
+
+.sheet__row:hover {
+  background: var(--bg-panel);
+}
+
+.sheet__keys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet__keys small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.sheet__keys .sheet__conflict {
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, var(--status-warn) 50%, transparent);
+  border-radius: 4px;
+  color: var(--status-warn);
+}
+
+.sheet__empty {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+}
+
+.sheet__footer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sheet__warn {
+  color: var(--status-warn);
+}
+
+.sheet__customize {
+  margin-left: auto;
+  color: var(--brand-red-light) !important;
+  text-decoration: underline;
+}
