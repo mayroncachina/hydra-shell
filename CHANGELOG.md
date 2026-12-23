@@ -2,6 +2,12 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.1.1 — 23/12/2026
+
+### Correções
+
+- **barra-superior:** Campo de busca mais alto
+
 ## 0.1.0 — 22/12/2026
 
 ### Build e CI
