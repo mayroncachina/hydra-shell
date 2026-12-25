@@ -109,20 +109,23 @@ pub fn detect() -> Vec<ShellProfile> {
 
     #[cfg(not(windows))]
     {
+        // No Linux, o ícone da própria distro (lido do /etc/os-release).
         let icon = if cfg!(target_os = "macos") {
             "apple"
         } else {
-            "linux"
+            std::fs::read_to_string("/etc/os-release")
+                .map(|text| os_release_icon(&text))
+                .unwrap_or("linux")
         };
         // O shell do usuário vem primeiro.
-        if let Some(user_shell) = std::env::var_os("SHELL").map(PathBuf::from) {
-            if user_shell.is_file() {
-                let name = user_shell
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| "shell".into());
-                found.push(ShellProfile::new(&name, &name, user_shell, &["-l"], icon));
-            }
+        if let Some(user_shell) = std::env::var_os("SHELL").map(PathBuf::from)
+            && user_shell.is_file()
+        {
+            let name = user_shell
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "shell".into());
+            found.push(ShellProfile::new(&name, &name, user_shell, &["-l"], icon));
         }
         for name in ["zsh", "bash", "fish"] {
             if found.iter().any(|s| s.id == name) {
@@ -294,6 +297,7 @@ fn wsl_icon(name: &str) -> String {
 }
 
 /// Distros da saída de `wsl -l -v` (em UTF-16): nome e se é a padrão.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn parse_wsl_list(raw: &[u8]) -> Vec<(String, bool)> {
     let text = if raw.len() >= 2 && raw.iter().skip(1).step_by(2).take(8).all(|b| *b == 0) {
         let units: Vec<u16> = raw
