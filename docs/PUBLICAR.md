@@ -31,13 +31,13 @@ automática.
 ## Pelo GitHub Actions (o caminho normal)
 
 - `.github/workflows/verificar.yml`: a cada push na `main` e em todo pull request, roda
-  formatação, clippy sem avisos, testes e TypeScript no Windows.
+  formatação, clippy sem avisos, testes e TypeScript no Windows e no Linux.
 - `.github/workflows/release.yml`: a cada push na `main` que traga um commit `feat`, `fix`,
   `perf`, `sec` ou de quebra de compatibilidade, o git-cliff calcula a próxima versão pelos
   tipos de commit (ver `cliff.toml` e os combinados em `docs/COMECAR.md`), atualiza o
   `CHANGELOG.md` e a versão nos arquivos, faz o commit `chore(release): vX.Y.Z` com a tag,
-  gera o `-setup.exe`, os `.msi`, as assinaturas e o `latest.json`, e cria a versão no
-  GitHub como **rascunho**, com as notas do changelog. Pela aba Actions dá para rodar à
+  gera no Windows o `-setup.exe` e os `.msi`, e no Linux o `.deb`, o `.rpm` e o
+  `.AppImage`, com as assinaturas e o `latest.json`, e cria a versão no GitHub como **rascunho**, com as notas do changelog. Pela aba Actions dá para rodar à
   mão e forçar `patch`, `minor` ou `major`. A primeira versão sai como 0.1.0.
 
 Antes da primeira vez, cadastre em Settings › Secrets and variables › Actions:
@@ -83,5 +83,8 @@ publicar sem assinatura e avisar na página da versão que o aviso do SmartScree
 
 ## Depois
 
-- macOS e Linux no workflow de versão (hoje só Windows).
+- macOS no workflow de versão.
+- Testar o Linux em uso real: hoje ele só compila e passa nos testes no CI (Ubuntu 24.04;
+  pede glibc 2.39 por causa do ONNX Runtime da busca semântica), por isso sai
+  marcado como experimental nas notas da versão.
 - Homebrew (cask), Flathub e AUR.

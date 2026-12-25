@@ -5,7 +5,8 @@
 #   1. o git-cliff calcula a próxima versão e atualiza o CHANGELOG.md;
 #   2. a versão vai para tauri.conf.json, Cargo.toml, Cargo.lock e package.json, num
 #      commit "chore(release): vX.Y.Z" com a tag vX.Y.Z;
-#   3. o tauri-action gera o setup.exe, os MSI, as assinaturas e o latest.json e cria a
+#   3. o tauri-action gera no Windows o setup.exe e os MSI, e no Linux (experimental)
+#      o .deb, o .rpm e o AppImage, com as assinaturas e o latest.json, e cria a
 #      versão no GitHub como RASCUNHO, com as notas do git-cliff.
 # Confira o rascunho e publique pela página de versões: só a versão publicada (Latest)
 # chega ao atualizador do app.
@@ -127,6 +128,7 @@ jobs:
             echo
             echo "---"
             echo "Instaladores do Windows: o \`-setup.exe\` é o recomendado (instala só para o seu usuário); o \`.msi\` serve para instalar em lote."
+            echo "Linux (experimental, ainda sem testes em uso real): \`.deb\` para Debian e Ubuntu, \`.rpm\` para Fedora e openSUSE, e \`.AppImage\` para as demais distribuições. Pede um Linux de 2024 para cá, como o Ubuntu 24.04 ou o Fedora 40."
             echo "O instalador ainda não tem assinatura de código: o Windows pode mostrar o aviso do SmartScreen. Clique em \"Mais informações\" e em \"Executar assim mesmo\"."
             echo "FIM_DAS_NOTAS"
           } >> "$GITHUB_OUTPUT"
@@ -157,3 +159,47 @@ jobs:
           prerelease: false
           updaterJsonPreferNsis: true
           args: --bundles nsis,msi
+
+  # Linux, experimental: compila e passa nos testes no CI, mas ainda não foi testado em
+  # uso real. Roda depois do Windows para os dois não criarem a versão ao mesmo tempo;
+  # o tauri-action acha o rascunho da tag e junta o Linux ao latest.json.
+  linux:
+    needs: [preparar, windows]
+    if: ${{ !cancelled() && needs.preparar.outputs.lancar == 'true' }}
+    # 24.04, não 22.04: o ONNX Runtime pronto da busca semântica pede a libstdc++ do GCC 13.
+    # Por isso o .deb e o AppImage pedem um Linux de 2024 para cá (glibc 2.39).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.preparar.outputs.versao }}
+
+      - name: Bibliotecas do sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev patchelf rpm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: Hydra Shell v__VERSION__
+          releaseDraft: true
+          prerelease: false
+          args: --bundles deb,rpm,appimage
