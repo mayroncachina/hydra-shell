@@ -1,6 +1,6 @@
 [package]
 name = "hydra-shell"
-version = "0.1.1"
+version = "0.1.2"
 description = "Terminal com abas, SSH e Docker no mesmo lugar"
 authors = ["Mayron Cachina"]
 license = "GPL-3.0-or-later"

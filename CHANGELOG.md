@@ -2,6 +2,13 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.1.2 — 26/12/2026
+
+### Build e CI
+
+- **linux:** Compilar sem avisos no Linux
+- Build do Linux na release (.deb, .rpm e AppImage, experimental)
+
 ## 0.1.1 — 23/12/2026
 
 ### Correções
