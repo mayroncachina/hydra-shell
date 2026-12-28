@@ -161,14 +161,12 @@ pub async fn check_updates(
         })?;
     let current = env!("CARGO_PKG_VERSION");
     let releases = format!("https://github.com/{REPOSITORY}/releases");
+    // 404 não quer dizer "você está em dia": o GitHub responde assim quando nenhuma versão foi
+    // publicada (só rascunhos) e também quando o repositório é privado. Não dá para saber.
     if response.status() == reqwest::StatusCode::NOT_FOUND {
-        return Ok(UpdateCheck {
-            newer: false,
-            latest: String::new(),
-            url: releases,
-            message: "Ainda não há versão publicada. Você está com a mais recente.".into(),
-            installable: false,
-        });
+        return Err("Não consegui ver as versões no GitHub: nenhuma foi publicada ainda (rascunhos não \
+                    contam) ou o repositório não é público. Baixe a versão nova pela página de Releases."
+            .into());
     }
     if !response.status().is_success() {
         return Err(format!(
