@@ -30,6 +30,10 @@ export function TitleBar({ onSearch, searchHint, pluginStatus = [], onPluginStat
       <img className="titlebar__logo" src={logo} alt="Hydra Shell" data-tauri-drag-region />
       <div className="titlebar__drag" data-tauri-drag-region />
       <button className="titlebar__search" aria-label="Buscar abas, conexões e ações" onClick={onSearch}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-4-4" />
+        </svg>
         <span>Buscar abas, conexões, ações…</span>
         {searchHint && <kbd>{searchHint}</kbd>}
       </button>

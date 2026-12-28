@@ -21,18 +21,30 @@
 .titlebar__search {
   font-family: inherit;
   cursor: pointer;
-  width: 320px;
-  /* mais alto que os 24 px originais, a pedido */
-  height: 50px;
+  /* largo e baixo, a pedido: cresce até 600 px e encolhe em janelas estreitas */
+  width: min(600px, 46vw);
+  height: 40px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 8px 0 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg-panel);
-  color: var(--text-muted);
+  color: var(--text-secondary);
   font-size: 14px;
+}
+
+.titlebar__search svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.titlebar__search span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .titlebar__search:hover {
@@ -41,10 +53,15 @@
 }
 
 .titlebar__search kbd {
+  flex: none;
   margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid var(--text-muted);
+  border-radius: 5px;
   font-family: var(--font-ui);
-  font-size: 13px;
-  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-strong);
 }
 
 .titlebar__buttons {
