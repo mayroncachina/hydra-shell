@@ -2,6 +2,17 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.2.0 — 28/12/2026
+
+### Novidades
+
+- **containers:** Docker de servidor remoto sem abrir o terminal antes
+
+### Correções
+
+- **barra-superior:** Busca larga e baixa, com lupa e atalho em etiqueta
+- **barra-superior:** Logo do Hydra Shell maior
+
 ## 0.1.3 — 28/12/2026
 
 ### Correções
