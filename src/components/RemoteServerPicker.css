@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Escolha de servidor remoto (Docker pelo SSH). */
+
+.remote-picker {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 360px;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-sidebar);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 45%);
+  color: var(--text-body);
+  font-size: 12px;
+}
+
+.remote-picker__title {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.remote-picker__list {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  margin: 0 0 8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.remote-picker__list button,
+.remote-picker__new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.remote-picker__list button:hover,
+.remote-picker__new:hover {
+  background: color-mix(in srgb, var(--text-muted) 15%, transparent);
+}
+
+.remote-picker__list small {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remote-picker__new {
+  color: var(--text-secondary);
+}
+
+.remote-picker__fields {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 0.7fr;
+  gap: 8px;
+}
+
+.remote-picker .field {
+  min-width: 0;
+}
+
+.remote-picker .field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.remote-picker__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.remote-picker__list button > :first-child {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.remote-picker__list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

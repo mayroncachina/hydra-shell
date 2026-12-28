@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { tunnelList, tunnelStart, tunnelStop, type Host, type TunnelInfo, type TunnelKind } from "../core";
 import { formatSize } from "./FilesPage";
+import type { NewServer } from "./RemoteServerPicker";
 import { ShellIcon } from "./ShellIcon";
 import "./Connections.css";
 import "./TunnelsPage.css";
@@ -219,11 +220,6 @@ interface Props {
   onClose: () => void;
 }
 
-export interface NewServer {
-  user: string;
-  address: string;
-  port: number | null;
-}
 
 export function TunnelsPage({
   tunnels,

@@ -84,6 +84,7 @@ import { ConnectionsSidebar, rememberRecent } from "./components/ConnectionsSide
 import { StatusBar } from "./components/StatusBar";
 import { FilesPage } from "./components/FilesPage";
 import { TunnelsPage, useTunnels, type TunnelPlace } from "./components/TunnelsPage";
+import type { NewServer } from "./components/RemoteServerPicker";
 import { SerialDialog } from "./components/SerialDialog";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { AiPanel, type AiMode } from "./components/AiPanel";
@@ -1081,15 +1082,26 @@ export default function App() {
       sessionId: sessions.current.get(t.key)!.id,
     }));
   const tunnels = useTunnels(sshPlaces);
-  // Conectar pelo modal de túneis: a página sai da frente enquanto conecta (senha e confirmação
-  // do servidor são perguntadas no terminal) e volta quando a conexão abre.
-  const tunnelsReturn = useRef(0);
+  // Conectar pelos túneis ou pelos containers: a página sai da frente enquanto conecta (senha e
+  // confirmação do servidor são perguntadas no terminal) e volta quando a conexão abre.
+  const returnTo = useRef<{ area: Area; at: number } | null>(null);
+  const connectAndReturn = (host: Host, back: Area) => {
+    returnTo.current = { area: back, at: Date.now() };
+    openArea("terminal");
+    connect(hostTarget(host, hosts), host.name, host);
+  };
+  const saveServer = async ({ user, address, port }: NewServer) => {
+    const saved = await saveHost({ ...emptyHost(), name: user ? `${user}@${address}` : address, address, port, user });
+    reloadHosts();
+    return saved;
+  };
   const sshCount = sshPlaces.length;
   const lastSshCount = useRef(sshCount);
   useEffect(() => {
-    if (sshCount > lastSshCount.current && tunnelsReturn.current > Date.now() - 120_000) {
-      tunnelsReturn.current = 0;
-      openArea("tuneis");
+    const back = returnTo.current;
+    if (sshCount > lastSshCount.current && back && back.at > Date.now() - 120_000) {
+      returnTo.current = null;
+      openArea(back.area);
     }
     lastSshCount.current = sshCount;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1910,22 +1922,8 @@ export default function App() {
                   hosts={hosts}
                   initialKey={sshPlaces.some((p) => p.key === activeKey) ? activeKey : null}
                   localIcon={localIcon()}
-                  onConnectHost={(host) => {
-                    tunnelsReturn.current = Date.now();
-                    setTunnelsOpen(false);
-                    connect(hostTarget(host, hosts), host.name, host);
-                  }}
-                  onSaveServer={async ({ user, address, port }) => {
-                    const saved = await saveHost({
-                      ...emptyHost(),
-                      name: user ? `${user}@${address}` : address,
-                      address,
-                      port,
-                      user,
-                    });
-                    reloadHosts();
-                    return saved;
-                  }}
+                  onConnectHost={(host) => connectAndReturn(host, "tuneis")}
+                  onSaveServer={saveServer}
                   onOpenTerminal={(d) => {
                     const place = tunnels.placeFor(d);
                     if (place && showPane(place.key)) return;
@@ -1964,6 +1962,9 @@ export default function App() {
                   shortcut={label(shortcuts, "docker.painel")}
                   onOpen={openContainer}
                   onComposeLogs={openComposeLogs}
+                  hosts={hosts.filter((h) => !sshPlaces.some((p) => p.hostId === h.id))}
+                  onConnectHost={(host) => connectAndReturn(host, "containers")}
+                  onSaveServer={saveServer}
                   onClose={() => setContainersOpen(false)}
                 />
               )}

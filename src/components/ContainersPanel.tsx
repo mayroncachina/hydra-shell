@@ -10,8 +10,10 @@ import {
   type ContainerAction,
   type ContainerStats,
   type DockerContext,
+  type Host,
   type ResourceKind,
 } from "../core";
+import { RemoteServerPicker, type NewServer } from "./RemoteServerPicker";
 import { ShellIcon } from "./ShellIcon";
 import { ContainerDetail } from "./ContainerDetail";
 import { DockerResources } from "./DockerResources";
@@ -35,6 +37,10 @@ interface Props {
   shortcut: string;
   onOpen: (place: DockerPlace, container: Container, mode: "shell" | "logs") => void;
   onComposeLogs: (place: DockerPlace, project: string) => void;
+  /** Conexões salvas ainda fechadas, para ver o Docker delas pelo SSH. */
+  hosts: Host[];
+  onConnectHost: (host: Host) => void;
+  onSaveServer: (server: NewServer) => Promise<Host>;
   onClose: () => void;
 }
 
@@ -62,7 +68,18 @@ const SECTIONS: [Section, string][] = [
   ["networks", "Redes"],
 ];
 
-export function ContainersPanel({ places, initialKey, shortcut, onOpen, onComposeLogs, onClose }: Props) {
+export function ContainersPanel({
+  places,
+  initialKey,
+  shortcut,
+  onOpen,
+  onComposeLogs,
+  hosts,
+  onConnectHost,
+  onSaveServer,
+  onClose,
+}: Props) {
+  const [picking, setPicking] = useState(false);
   const [placeKey, setPlaceKey] = useState(initialKey);
   const place = places.find((p) => p.key === placeKey) ?? places[0];
   const [containers, setContainers] = useState<Container[] | null>(null);
@@ -235,6 +252,27 @@ export function ContainersPanel({ places, initialKey, shortcut, onOpen, onCompos
                 {p.hasDocker === false && <small>sem docker</small>}
               </button>
             ))}
+            <span className="containers__add">
+              <button
+                className="containers__place"
+                title="Ver o Docker de outro servidor pelo SSH"
+                aria-expanded={picking}
+                onClick={() => setPicking((v) => !v)}
+              >
+                + Servidor remoto
+              </button>
+              {picking && (
+                <RemoteServerPicker
+                  hosts={hosts}
+                  onPick={(host) => {
+                    setPicking(false);
+                    onConnectHost(host);
+                  }}
+                  onSaveServer={onSaveServer}
+                  onClose={() => setPicking(false)}
+                />
+              )}
+            </span>
           </div>
           <kbd className="containers__shortcut">{shortcut}</kbd>
         </header>

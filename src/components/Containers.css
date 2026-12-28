@@ -47,6 +47,10 @@
   cursor: pointer;
 }
 
+.containers__add {
+  position: relative;
+}
+
 .containers__place small {
   color: var(--text-muted);
 }
