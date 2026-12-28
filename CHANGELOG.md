@@ -2,6 +2,12 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.1.3 — 28/12/2026
+
+### Correções
+
+- **tuneis:** Novo túnel num modal, mesmo sem conexão aberta
+
 ## 0.1.2 — 26/12/2026
 
 ### Build e CI
