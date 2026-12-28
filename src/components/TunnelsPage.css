@@ -38,13 +38,6 @@
   gap: 8px;
 }
 
-.tunnels__body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: start;
-  gap: 18px;
-}
-
 .tunnels__main {
   display: flex;
   flex-direction: column;
@@ -250,9 +243,33 @@
 }
 
 .tunnels__empty {
-  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.tunnels__empty p {
+  margin: 0;
+}
+
+/* Clicar na linha abre o terminal do servidor. */
+.tunnels__row {
+  cursor: pointer;
+}
+
+.tunnel-dialog {
+  width: min(560px, calc(100vw - 48px));
+}
+
+.tunnel-dialog .tunnels__kinds {
+  margin-top: 4px;
+}
+
+.tunnel-dialog__server {
+  grid-template-columns: 1fr 1.6fr 0.6fr;
 }
 
 .tunnels__form {
@@ -357,4 +374,15 @@
 .tunnels__via > :last-child {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.tunnel-dialog .field {
+  min-width: 0;
+}
+
+.tunnel-dialog .field input,
+.tunnel-dialog .field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }

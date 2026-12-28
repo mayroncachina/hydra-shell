@@ -1081,6 +1081,28 @@ export default function App() {
       sessionId: sessions.current.get(t.key)!.id,
     }));
   const tunnels = useTunnels(sshPlaces);
+  // Conectar pelo modal de túneis: a página sai da frente enquanto conecta (senha e confirmação
+  // do servidor são perguntadas no terminal) e volta quando a conexão abre.
+  const tunnelsReturn = useRef(0);
+  const sshCount = sshPlaces.length;
+  const lastSshCount = useRef(sshCount);
+  useEffect(() => {
+    if (sshCount > lastSshCount.current && tunnelsReturn.current > Date.now() - 120_000) {
+      tunnelsReturn.current = 0;
+      openArea("tuneis");
+    }
+    lastSshCount.current = sshCount;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sshCount]);
+  /** Mostra uma aba (painel) pelo seu key, saindo da página aberta. */
+  const showPane = (key: string) => {
+    const g = groups.find((x) => leaves(x.root).includes(key));
+    if (!g) return false;
+    setGroups((gs) => gs.map((x) => (x.key === g.key ? { ...x, focus: key } : x)));
+    setActiveGroup(g.key);
+    openArea("terminal");
+    return true;
+  };
   const recordPlaces: RecordPlace[] = tabs.flatMap((t) => {
     const session = sessions.current.get(t.key);
     if (!session || t.exited || (t.ssh && t.status !== "conectado")) return [];
@@ -1885,9 +1907,33 @@ export default function App() {
                 <TunnelsPage
                   tunnels={tunnels}
                   places={sshPlaces}
+                  hosts={hosts}
                   initialKey={sshPlaces.some((p) => p.key === activeKey) ? activeKey : null}
                   localIcon={localIcon()}
-                  onConnect={() => openArea("terminal")}
+                  onConnectHost={(host) => {
+                    tunnelsReturn.current = Date.now();
+                    setTunnelsOpen(false);
+                    connect(hostTarget(host, hosts), host.name, host);
+                  }}
+                  onSaveServer={async ({ user, address, port }) => {
+                    const saved = await saveHost({
+                      ...emptyHost(),
+                      name: user ? `${user}@${address}` : address,
+                      address,
+                      port,
+                      user,
+                    });
+                    reloadHosts();
+                    return saved;
+                  }}
+                  onOpenTerminal={(d) => {
+                    const place = tunnels.placeFor(d);
+                    if (place && showPane(place.key)) return;
+                    const host = hosts.find((h) => h.id === d.hostId);
+                    if (!host) return;
+                    setTunnelsOpen(false);
+                    connect(hostTarget(host, hosts), host.name, host);
+                  }}
                   onClose={() => setTunnelsOpen(false)}
                 />
               )}

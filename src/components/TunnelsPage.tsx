@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Túneis, como em docs/telas/Tuneis.webp: lista com estado e tráfego, desenho do túnel escolhido
-// e o formulário de novo túnel. Os túneis de conexões salvas ficam guardados neste computador
+// e o modal de novo túnel (que também cria a conexão, se preciso). Os túneis de conexões salvas ficam guardados neste computador
 // e podem abrir sozinhos quando a conexão abre.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { tunnelList, tunnelStart, tunnelStop, type TunnelInfo, type TunnelKind } from "../core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { tunnelList, tunnelStart, tunnelStop, type Host, type TunnelInfo, type TunnelKind } from "../core";
 import { formatSize } from "./FilesPage";
 import { ShellIcon } from "./ShellIcon";
+import "./Connections.css";
 import "./TunnelsPage.css";
 
 /** Uma aba SSH conectada, por onde o túnel passa. */
@@ -20,6 +21,8 @@ export interface TunnelPlace {
 
 export interface TunnelDef {
   key: string;
+  /** Nome dado na criação, como "Banco de produção". */
+  name?: string;
   kind: TunnelKind;
   /** Conexão salva, ou a aba (conexão rápida: some quando a aba fecha). */
   hostId?: string;
@@ -121,14 +124,25 @@ export function useTunnels(places: TunnelPlace[]) {
   );
 
   const add = useCallback(
-    async (d: Omit<TunnelDef, "key">) => {
+    async (d: Omit<TunnelDef, "key">, opts: { start?: boolean } = {}) => {
       const def = { ...d, key: newKey() };
       setDefs((list) => [...list, def]);
-      await start(def);
+      if (opts.start !== false) await start(def);
       return def;
     },
     [start],
   );
+
+  // Túneis à espera da conexão que acabou de ser pedida: iniciam quando ela abre.
+  const [pending, setPending] = useState<Record<string, number>>({});
+  const startWhenConnected = useCallback((d: TunnelDef) => {
+    setPending((p) => ({ ...p, [d.key]: Date.now() }));
+    setErrors((e) => {
+      const { [d.key]: _, ...rest } = e;
+      return rest;
+    });
+  }, []);
+  const waiting = useCallback((d: TunnelDef) => d.key in pending, [pending]);
 
   const update = useCallback((d: TunnelDef) => setDefs((list) => list.map((x) => (x.key === d.key ? d : x))), []);
 
@@ -144,7 +158,7 @@ export function useTunnels(places: TunnelPlace[]) {
   const tried = useRef(new Set<string>());
   useEffect(() => {
     for (const d of defs) {
-      if (!d.auto || !d.hostId) continue;
+      if (!d.auto || !d.hostId || d.key in pending) continue;
       const place = placeFor(d);
       const mark = `${d.key}@${place?.sessionId}`;
       if (place && !infoFor(d) && !tried.current.has(mark)) {
@@ -152,10 +166,28 @@ export function useTunnels(places: TunnelPlace[]) {
         void start(d);
       }
     }
-  }, [defs, placeFor, infoFor, start]);
+  }, [defs, placeFor, infoFor, start, pending]);
+
+  useEffect(() => {
+    for (const [key, since] of Object.entries(pending)) {
+      const d = defs.find((x) => x.key === key);
+      // Dois minutos sem conectar (senha errada, servidor fora): desiste e mostra "sem conexão".
+      const late = Date.now() - since > 120_000;
+      if (!d || placeFor(d) || late) {
+        setPending(({ [key]: _, ...rest }) => rest);
+        const place = d && placeFor(d);
+        if (d && place) {
+          // Marca como tentado, para o "abrir sempre que conectar" não iniciar de novo.
+          tried.current.add(`${d.key}@${place.sessionId}`);
+          void start(d);
+        } else if (d) setErrors((e) => ({ ...e, [d.key]: `Conecte em ${d.via} para iniciar.` }));
+      }
+    }
+    // running muda a cada 1,5 s: serve de relógio para o prazo de dois minutos.
+  }, [pending, defs, placeFor, start, running]);
 
   const active = defs.filter((d) => infoFor(d)).length;
-  return { defs, running, errors, infoFor, placeFor, start, stop, add, update, remove, active };
+  return { defs, running, errors, infoFor, placeFor, start, stop, add, update, remove, active, waiting, startWhenConnected };
 }
 
 export type Tunnels = ReturnType<typeof useTunnels>;
@@ -177,27 +209,52 @@ function parseDest(text: string): { host: string; port: number } | null {
 interface Props {
   tunnels: Tunnels;
   places: TunnelPlace[];
+  /** Conexões salvas, para criar o túnel mesmo sem conexão aberta. */
+  hosts: Host[];
   initialKey: string | null;
   localIcon: string;
-  onConnect: () => void;
+  onConnectHost: (host: Host) => void;
+  onSaveServer: (server: NewServer) => Promise<Host>;
+  onOpenTerminal: (d: TunnelDef) => void;
   onClose: () => void;
 }
 
-export function TunnelsPage({ tunnels, places, initialKey, localIcon, onConnect, onClose }: Props) {
+export interface NewServer {
+  user: string;
+  address: string;
+  port: number | null;
+}
+
+export function TunnelsPage({
+  tunnels,
+  places,
+  hosts,
+  initialKey,
+  localIcon,
+  onConnectHost,
+  onSaveServer,
+  onOpenTerminal,
+  onClose,
+}: Props) {
   const { defs, errors, infoFor, placeFor } = tunnels;
   const [selected, setSelected] = useState<string | null>(null);
-  const formRef = useRef<HTMLInputElement>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const shown = defs.find((d) => d.key === selected) ?? defs.find((d) => infoFor(d)) ?? defs[0] ?? null;
 
   return (
-    <section className="tunnels" role="region" aria-label="Túneis" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <section
+      className="tunnels"
+      role="region"
+      aria-label="Túneis"
+      onKeyDown={(e) => e.key === "Escape" && !formOpen && onClose()}
+    >
       <header className="tunnels__head">
         <div>
           <h1>Túneis</h1>
           <p>Redirecionamento de portas pelas conexões SSH. Ficam ativos enquanto a conexão estiver aberta.</p>
         </div>
         <div className="tunnels__head-actions">
-          <button className="row-btn" onClick={() => formRef.current?.focus()}>
+          <button className="row-btn" onClick={() => setFormOpen(true)}>
             + Novo túnel
           </button>
           <button className="files__close" aria-label="Fechar os túneis" title="Fechar (Esc)" onClick={onClose}>
@@ -205,138 +262,168 @@ export function TunnelsPage({ tunnels, places, initialKey, localIcon, onConnect,
           </button>
         </div>
       </header>
-      <div className="tunnels__body">
-        <div className="tunnels__main">
-          {shown && <Diagram def={shown} info={infoFor(shown)} localIcon={localIcon} />}
-          <div className="tunnels__card">
-            {defs.length === 0 ? (
-              <p className="tunnels__empty">
-                Nenhum túnel ainda. Crie um ao lado: por exemplo, a porta 5432 deste computador indo até o banco que só
-                o servidor enxerga.
+      <div className="tunnels__main">
+        {shown && <Diagram def={shown} info={infoFor(shown)} localIcon={localIcon} />}
+        <div className="tunnels__card">
+          {defs.length === 0 ? (
+            <div className="tunnels__empty">
+              <p>
+                Nenhum túnel ainda. Um túnel leva uma porta deste computador até um serviço que só o servidor enxerga,
+                por exemplo a porta 5432 até o banco de dados.
               </p>
-            ) : (
-              <table className="tunnels__table">
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th>Origem</th>
-                    <th>Destino</th>
-                    <th>Via</th>
-                    <th>Estado</th>
-                    <th>Tráfego</th>
-                    <th>Conexões</th>
-                    <th aria-label="Ações" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {defs.map((d) => {
-                    const info = infoFor(d);
-                    const err = errors[d.key];
-                    const busy = err?.startsWith("porta em uso");
-                    return (
-                      <tr
-                        key={d.key}
-                        className={shown?.key === d.key ? "is-selected" : ""}
-                        onClick={() => setSelected(d.key)}
-                      >
-                        <td>
-                          <span className={`tunnels__kind tunnels__kind--${d.kind}`}>{KIND_LABEL[d.kind]}</span>
-                        </td>
-                        <td className="tunnels__mono">{origin(d)}</td>
-                        <td className="tunnels__mono">{destination(d)}</td>
-                        <td>
-                          <span className="tunnels__via">
-                            <ShellIcon icon={d.viaIcon} />
-                            {d.via}
+              <button className="row-btn" onClick={() => setFormOpen(true)}>
+                + Novo túnel
+              </button>
+            </div>
+          ) : (
+            <table className="tunnels__table">
+              <thead>
+                <tr>
+                  <th>Nome</th>
+                  <th>Tipo</th>
+                  <th>Origem</th>
+                  <th>Destino</th>
+                  <th>Via</th>
+                  <th>Estado</th>
+                  <th>Tráfego</th>
+                  <th>Conexões</th>
+                  <th aria-label="Ações" />
+                </tr>
+              </thead>
+              <tbody>
+                {defs.map((d) => {
+                  const info = infoFor(d);
+                  const err = errors[d.key];
+                  const busy = err?.startsWith("porta em uso");
+                  return (
+                    <tr
+                      key={d.key}
+                      className={`tunnels__row${shown?.key === d.key ? " is-selected" : ""}`}
+                      title={`Abrir o terminal de ${d.via}`}
+                      // Passar o mouse mostra o túnel no desenho; clicar abre o terminal do servidor.
+                      onMouseEnter={() => setSelected(d.key)}
+                      onClick={() => onOpenTerminal(d)}
+                    >
+                      <td>{d.name || <span className="tunnels__muted">—</span>}</td>
+                      <td>
+                        <span className={`tunnels__kind tunnels__kind--${d.kind}`}>{KIND_LABEL[d.kind]}</span>
+                      </td>
+                      <td className="tunnels__mono">{origin(d)}</td>
+                      <td className="tunnels__mono">{destination(d)}</td>
+                      <td>
+                        <span className="tunnels__via">
+                          <ShellIcon icon={d.viaIcon} />
+                          {d.via}
+                        </span>
+                      </td>
+                      <td>
+                        {info ? (
+                          <span className="tunnels__state is-on">ativo</span>
+                        ) : busy ? (
+                          <span className="tunnels__busy">
+                            <span className="tunnels__state is-err">porta em uso</span>
+                            <button
+                              className="row-btn"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = { ...d, bindPort: d.bindPort + 1 };
+                                tunnels.update(next);
+                                void tunnels.start(next);
+                              }}
+                            >
+                              Usar porta {d.bindPort + 1}
+                            </button>
                           </span>
-                        </td>
-                        <td>
-                          {info ? (
-                            <span className="tunnels__state is-on">ativo</span>
-                          ) : busy ? (
-                            <span className="tunnels__busy">
-                              <span className="tunnels__state is-err">porta em uso</span>
-                              <button
-                                className="row-btn"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const next = { ...d, bindPort: d.bindPort + 1 };
-                                  tunnels.update(next);
-                                  void tunnels.start(next);
-                                }}
-                              >
-                                Usar porta {d.bindPort + 1}
-                              </button>
-                            </span>
-                          ) : err ? (
-                            <span className="tunnels__state is-err" title={err}>
-                              {placeFor(d) ? "erro" : "sem conexão"}
-                            </span>
-                          ) : (
-                            <span className="tunnels__state">parado</span>
-                          )}
-                        </td>
-                        <td className="tunnels__muted">
-                          {info ? `↓ ${formatSize(info.down)} ↑ ${formatSize(info.up)}` : "—"}
-                        </td>
-                        <td className="tunnels__muted">{info ? info.open : "—"}</td>
-                        <td className="tunnels__actions">
-                          {info ? (
-                            <button
-                              className="row-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void tunnels.stop(d);
-                              }}
-                            >
-                              Parar
-                            </button>
-                          ) : (
-                            <button
-                              className="row-btn"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void tunnels.start(d);
-                              }}
-                            >
-                              Iniciar
-                            </button>
-                          )}
+                        ) : tunnels.waiting(d) ? (
+                          <span className="tunnels__state">conectando…</span>
+                        ) : err ? (
+                          <span className="tunnels__state is-err" title={err}>
+                            {placeFor(d) ? "erro" : "sem conexão"}
+                          </span>
+                        ) : (
+                          <span className="tunnels__state">parado</span>
+                        )}
+                      </td>
+                      <td className="tunnels__muted">
+                        {info ? `↓ ${formatSize(info.down)} ↑ ${formatSize(info.up)}` : "—"}
+                      </td>
+                      <td className="tunnels__muted">{info ? info.open : "—"}</td>
+                      <td className="tunnels__actions">
+                        {info ? (
                           <button
                             className="row-btn"
-                            aria-label={`Remover o túnel ${origin(d)}`}
-                            title="Remover"
                             onClick={(e) => {
                               e.stopPropagation();
-                              void tunnels.remove(d);
+                              void tunnels.stop(d);
                             }}
                           >
-                            ×
+                            Parar
                           </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            {Object.entries(errors)
-              .filter(([k, e]) => defs.some((d) => d.key === k) && !e.startsWith("porta em uso"))
-              .map(([k, e]) => (
-                <p key={k} className="files__error">
-                  {e}
-                </p>
-              ))}
-          </div>
+                        ) : tunnels.waiting(d) ? null : (
+                          <button
+                            className="row-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const host = !placeFor(d) && hosts.find((h) => h.id === d.hostId);
+                              if (host) {
+                                // Sem a conexão aberta: conecta e o túnel inicia quando ela abrir.
+                                tunnels.startWhenConnected(d);
+                                onConnectHost(host);
+                              } else {
+                                void tunnels.start(d);
+                              }
+                            }}
+                          >
+                            Iniciar
+                          </button>
+                        )}
+                        <button
+                          className="row-btn"
+                          aria-label={`Remover o túnel ${d.name || origin(d)}`}
+                          title="Remover"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void tunnels.remove(d);
+                          }}
+                        >
+                          ×
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+          {Object.entries(errors)
+            .filter(([k, e]) => defs.some((d) => d.key === k) && !e.startsWith("porta em uso"))
+            .map(([k, e]) => (
+              <p key={k} className="files__error">
+                {e}
+              </p>
+            ))}
         </div>
-        <NewTunnel
-          places={places}
-          initialKey={initialKey}
-          inputRef={formRef}
-          onConnect={onConnect}
-          onCreate={async (d) => setSelected((await tunnels.add(d)).key)}
-        />
       </div>
+      {formOpen && (
+        <NewTunnelDialog
+          places={places}
+          hosts={hosts}
+          initialKey={initialKey}
+          onClose={() => setFormOpen(false)}
+          onCreate={async (d, host) => {
+            setFormOpen(false);
+            if (host) {
+              const def = await tunnels.add(d, { start: false });
+              tunnels.startWhenConnected(def);
+              setSelected(def.key);
+              onConnectHost(host);
+            } else {
+              setSelected((await tunnels.add(d)).key);
+            }
+          }}
+          onSaveServer={onSaveServer}
+        />
+      )}
     </section>
   );
 }
@@ -374,6 +461,7 @@ function Diagram({ def, info, localIcon }: { def: TunnelDef; info?: TunnelInfo; 
   return (
     <div className="tunnels__card tunnels__diagram">
       <div className="tunnels__caption">
+        {def.name ? `${def.name} · ` : ""}
         {origin(def)} → {destination(def)}
       </div>
       <div className={`tunnels__flow${info ? " is-on" : ""}`}>
@@ -398,39 +486,51 @@ function Diagram({ def, info, localIcon }: { def: TunnelDef; info?: TunnelInfo; 
   );
 }
 
-function NewTunnel({
+/** Onde o túnel passa: uma aba conectada, uma conexão salva (conecta ao criar) ou um servidor novo. */
+type Via = { kind: "aba"; place: TunnelPlace } | { kind: "salva"; host: Host } | { kind: "novo" };
+
+function NewTunnelDialog({
   places,
+  hosts,
   initialKey,
-  inputRef,
-  onConnect,
+  onClose,
   onCreate,
+  onSaveServer,
 }: {
   places: TunnelPlace[];
+  hosts: Host[];
   initialKey: string | null;
-  inputRef: React.Ref<HTMLInputElement>;
-  onConnect: () => void;
-  onCreate: (d: Omit<TunnelDef, "key">) => Promise<void>;
+  onClose: () => void;
+  /** host: a conexão a abrir antes de iniciar (salva, ou o servidor novo já salvo). */
+  onCreate: (d: Omit<TunnelDef, "key">, host?: Host) => Promise<void>;
+  onSaveServer: (server: NewServer) => Promise<Host>;
 }) {
+  const offline = hosts.filter((h) => !places.some((p) => p.hostId === h.id));
+  const [viaValue, setViaValue] = useState(
+    initialKey ? `aba:${initialKey}` : places[0] ? `aba:${places[0].key}` : offline[0] ? `salva:${offline[0].id}` : "novo",
+  );
+  const [name, setName] = useState("");
   const [kind, setKind] = useState<TunnelKind>("local");
-  const [placeKey, setPlaceKey] = useState(initialKey ?? places[0]?.key ?? "");
+  const [server, setServer] = useState({ user: "", address: "", port: "" });
   const [port, setPort] = useState("");
   const [dest, setDest] = useState("");
   const [auto, setAuto] = useState(false);
   const [lan, setLan] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const place = useMemo(() => places.find((p) => p.key === placeKey) ?? places[0], [places, placeKey]);
+  const [busy, setBusy] = useState(false);
+  const firstRef = useRef<HTMLInputElement>(null);
+  useEffect(() => firstRef.current?.focus(), []);
 
-  if (places.length === 0) {
-    return (
-      <aside className="tunnels__card tunnels__form">
-        <h2>Novo túnel</h2>
-        <p className="tunnels__muted">Os túneis passam por uma conexão SSH aberta numa aba.</p>
-        <button className="row-btn" onClick={onConnect}>
-          Ver conexões
-        </button>
-      </aside>
-    );
-  }
+  const via: Via = (() => {
+    const [tag, id] = [viaValue.split(":")[0], viaValue.slice(viaValue.indexOf(":") + 1)];
+    const place = tag === "aba" ? places.find((p) => p.key === id) : undefined;
+    if (place) return { kind: "aba", place };
+    const host = tag === "salva" ? hosts.find((h) => h.id === id) : undefined;
+    if (host) return { kind: "salva", host };
+    return { kind: "novo" };
+  })();
+  // "Abrir sempre que conectar" só vale para conexão salva (o servidor novo vira uma).
+  const canAuto = via.kind !== "aba" || !!via.place.hostId;
 
   const submit = async () => {
     const bindPort = Number(port);
@@ -449,110 +549,211 @@ function NewTunnel({
       }
       target = parsed;
     }
+    let host: Host | undefined;
+    if (via.kind === "novo") {
+      const address = server.address.trim();
+      const sshPort = server.port ? Number(server.port) : null;
+      if (!address) {
+        setError("Informe o IP ou o endereço do servidor.");
+        return;
+      }
+      if (sshPort !== null && (sshPort < 1 || sshPort > 65535)) {
+        setError("Porta SSH inválida (1 a 65535).");
+        return;
+      }
+      setBusy(true);
+      try {
+        host = await onSaveServer({ user: server.user.trim(), address, port: sshPort });
+      } catch (err) {
+        setBusy(false);
+        setError(`Não deu para salvar a conexão: ${String(err)}`);
+        return;
+      }
+    } else if (via.kind === "salva") {
+      host = via.host;
+    }
     setError(null);
-    await onCreate({
-      kind,
-      hostId: place.hostId,
-      tabKey: place.hostId ? undefined : place.key,
-      via: place.label,
-      viaIcon: place.icon,
-      bindPort,
-      destHost: target.host,
-      destPort: target.port,
-      lan,
-      auto: auto && !!place.hostId,
-    });
-    setPort("");
-    setDest("");
+    setBusy(true);
+    const place = via.kind === "aba" ? via.place : undefined;
+    await onCreate(
+      {
+        name: name.trim() || undefined,
+        kind,
+        hostId: place ? place.hostId : host?.id,
+        tabKey: place && !place.hostId ? place.key : undefined,
+        via: place ? place.label : (host?.name ?? ""),
+        viaIcon: place ? place.icon : host?.icon || host?.os || "ssh",
+        bindPort,
+        destHost: target.host,
+        destPort: target.port,
+        lan,
+        auto: auto && canAuto,
+      },
+      host,
+    );
   };
 
   return (
-    <aside className="tunnels__card tunnels__form" aria-label="Novo túnel">
-      <h2>Novo túnel</h2>
-      <div className="config__segmented tunnels__kinds" role="radiogroup" aria-label="Tipo">
-        {(["local", "remoto", "socks"] as const).map((k) => (
-          <button
-            key={k}
-            role="radio"
-            aria-checked={kind === k}
-            className={kind === k ? "is-on" : ""}
-            onClick={() => setKind(k)}
-          >
-            {KIND_LABEL[k]}
-          </button>
-        ))}
-      </div>
-      <p className="tunnels__muted">{KIND_HELP[kind]}</p>
-      <label className="tunnels__field">
-        <span>Pela conexão</span>
-        <select value={place.key} onChange={(e) => setPlaceKey(e.target.value)}>
-          {places.map((p) => (
-            <option key={p.key} value={p.key}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="tunnels__pair">
-        <label className="tunnels__field">
-          <span>{kind === "remoto" ? "Porta no servidor" : "Porta local"}</span>
-          <input
-            ref={inputRef}
-            inputMode="numeric"
-            placeholder={kind === "socks" ? "1080" : kind === "remoto" ? "8080" : "5432"}
-            value={port}
-            onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))}
-            onKeyDown={(e) => e.key === "Enter" && void submit()}
-          />
-        </label>
-        {kind !== "socks" && (
-          <label className="tunnels__field">
-            <span>{kind === "remoto" ? "Destino aqui" : "Destino"}</span>
-            <input
-              placeholder={kind === "remoto" ? "localhost:3000" : "redis:6379"}
-              spellCheck={false}
-              value={dest}
-              onChange={(e) => setDest(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && void submit()}
-            />
+    <div className="dialog-backdrop" onMouseDown={onClose}>
+      <form
+        className="dialog host-dialog tunnel-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tunnel-dialog-title"
+        onMouseDown={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <div className="dialog__header">
+          <div>
+            <h2 id="tunnel-dialog-title">Novo túnel</h2>
+            <p>{KIND_HELP[kind]}</p>
+          </div>
+        </div>
+
+        <div className="host-dialog__body">
+          <label className="field">
+            Nome (opcional)
+            <input ref={firstRef} placeholder="Banco de produção" value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-        )}
-      </div>
-      <div className="tunnels__switch">
-        <span>
-          Abrir sempre que conectar
-          {!place.hostId && <small>Só para conexões salvas</small>}
-        </span>
-        <button
-          role="switch"
-          aria-checked={auto && !!place.hostId}
-          aria-label="Abrir sempre que conectar"
-          disabled={!place.hostId}
-          className={`switch${auto && place.hostId ? " is-on" : ""}`}
-          onClick={() => setAuto(!auto)}
-        >
-          <span />
-        </button>
-      </div>
-      <div className="tunnels__switch">
-        <span>
-          Aceitar conexões da rede local
-          {lan && <small>Outros computadores da rede vão poder usar este túnel</small>}
-        </span>
-        <button
-          role="switch"
-          aria-checked={lan}
-          aria-label="Aceitar conexões da rede local"
-          className={`switch${lan ? " is-on" : ""}`}
-          onClick={() => setLan(!lan)}
-        >
-          <span />
-        </button>
-      </div>
-      {error && <p className="files__error">{error}</p>}
-      <button className="tunnels__create" onClick={() => void submit()}>
-        Criar e iniciar
-      </button>
-    </aside>
+
+          <div className="config__segmented tunnels__kinds" role="radiogroup" aria-label="Tipo">
+            {(["local", "remoto", "socks"] as const).map((k) => (
+              <button
+                type="button"
+                key={k}
+                role="radio"
+                aria-checked={kind === k}
+                className={kind === k ? "is-on" : ""}
+                onClick={() => setKind(k)}
+              >
+                {KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+
+          <div className="form-section">Servidor SSH</div>
+          <label className="field">
+            Pela conexão
+            <select value={viaValue} onChange={(e) => setViaValue(e.target.value)}>
+              {places.length > 0 && (
+                <optgroup label="Conectadas agora">
+                  {places.map((p) => (
+                    <option key={p.key} value={`aba:${p.key}`}>
+                      {p.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {offline.length > 0 && (
+                <optgroup label="Conexões salvas (conecta ao criar)">
+                  {offline.map((h) => (
+                    <option key={h.id} value={`salva:${h.id}`}>
+                      {h.name}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              <option value="novo">Novo servidor…</option>
+            </select>
+          </label>
+          {via.kind === "novo" && (
+            <>
+              <div className="form-row tunnel-dialog__server">
+                <label className="field">
+                  Usuário
+                  <input
+                    placeholder="root"
+                    spellCheck={false}
+                    value={server.user}
+                    onChange={(e) => setServer({ ...server, user: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  IP ou endereço
+                  <input
+                    placeholder="192.168.0.10"
+                    spellCheck={false}
+                    value={server.address}
+                    onChange={(e) => setServer({ ...server, address: e.target.value })}
+                  />
+                </label>
+                <label className="field">
+                  Porta SSH
+                  <input
+                    inputMode="numeric"
+                    placeholder="22"
+                    value={server.port}
+                    onChange={(e) => setServer({ ...server, port: e.target.value.replace(/\D/g, "") })}
+                  />
+                </label>
+              </div>
+              <p className="form-note">
+                O servidor fica salvo nas suas conexões, para o túnel poder abrir de novo depois. A senha, se pedir, é
+                perguntada no terminal ao conectar.
+              </p>
+            </>
+          )}
+
+          <div className="form-section">Túnel</div>
+          <div className="form-row">
+            <label className="field">
+              {kind === "remoto" ? "Porta no servidor" : "Porta local"}
+              <input
+                inputMode="numeric"
+                placeholder={kind === "socks" ? "1080" : kind === "remoto" ? "8080" : "5432"}
+                value={port}
+                onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+            {kind !== "socks" && (
+              <label className="field">
+                {kind === "remoto" ? "Destino aqui" : "Destino (como o servidor enxerga)"}
+                <input
+                  placeholder={kind === "remoto" ? "localhost:3000" : "localhost:5432"}
+                  spellCheck={false}
+                  value={dest}
+                  onChange={(e) => setDest(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={auto && canAuto}
+              disabled={!canAuto}
+              onChange={(e) => setAuto(e.target.checked)}
+            />
+            Abrir sempre que conectar{!canAuto && " (só para conexões salvas)"}
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={lan} onChange={(e) => setLan(e.target.checked)} />
+            Aceitar conexões da rede local{lan && ": outros computadores da rede vão poder usar este túnel"}
+          </label>
+          {error && <p className="form-error">{error}</p>}
+        </div>
+
+        <div className="dialog__footer">
+          <span className="dialog__hint" />
+          <button type="button" className="dialog__button" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="dialog__button dialog__button--danger" disabled={busy}>
+            {via.kind === "aba" ? "Criar e iniciar" : "Conectar e iniciar"}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
