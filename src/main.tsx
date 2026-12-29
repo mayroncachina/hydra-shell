@@ -11,6 +11,7 @@ import { BenchApp } from "./components/BenchApp";
 import { getBenchSettings } from "./core/bench";
 import "./App.css";
 import "./theme/tokens.css";
+import "./theme/fonts.css";
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
 

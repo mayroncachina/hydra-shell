@@ -6,6 +6,7 @@ import {
   aiCheck,
   aiSetKey,
   aiStatus,
+  nerdFonts,
   openConfigFolder,
   setConfigValue,
   setTheme,
@@ -186,6 +187,13 @@ function Appearance({
   const look = settings?.config.appearance;
   const [size, setSize] = useState(String(look?.fontSize ?? 13));
   useEffect(() => setSize(String(look?.fontSize ?? 13)), [look?.fontSize]);
+  const [nerd, setNerd] = useState<string[]>([]);
+  useEffect(() => {
+    nerdFonts()
+      .then(setNerd)
+      .catch(() => {});
+  }, []);
+  const current = look?.font ?? "JetBrains Mono";
   return (
     <>
       <Head title="Aparência e temas" text="Tema, fontes e cursor do terminal. A mudança aparece na hora.">
@@ -235,12 +243,23 @@ function Appearance({
           <label className="config__row">
             <span>
               Família
-              <small>Fontes monoespaçadas</small>
+              <small>Todas mostram os ícones de temas como Oh My Zsh e Powerlevel10k</small>
             </span>
-            <select value={look?.font ?? "JetBrains Mono"} onChange={(e) => save("aparencia", "fonte", e.target.value)}>
-              {[...new Set([look?.font ?? "JetBrains Mono", ...FONTS])].map((f) => (
-                <option key={f}>{f}</option>
-              ))}
+            <select value={current} onChange={(e) => save("aparencia", "fonte", e.target.value)}>
+              <optgroup label="Comuns">
+                {[...new Set([...(FONTS.includes(current) || nerd.includes(current) ? [] : [current]), ...FONTS])].map(
+                  (f) => (
+                    <option key={f}>{f}</option>
+                  ),
+                )}
+              </optgroup>
+              {nerd.length > 0 && (
+                <optgroup label="Nerd Fonts instaladas">
+                  {nerd.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
           <label className="config__row">

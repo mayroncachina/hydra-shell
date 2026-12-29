@@ -27,7 +27,15 @@ export const terminalTheme: ITheme = {
   brightWhite: "#ffffff",
 };
 
+/** Fonte só de ícones (Nerd Fonts), usada de reserva: qualquer fonte mostra os ícones dos temas de prompt. */
+export const ICON_FONT = "Symbols Nerd Font Mono";
+
+/** Pilha de fontes do terminal: a escolhida, os ícones e as de sempre. */
+export function terminalFontStack(family: string) {
+  return `"${family}", "${ICON_FONT}", "JetBrains Mono", "Cascadia Mono", Consolas, monospace`;
+}
+
 export const terminalFont = {
-  family: '"JetBrains Mono", "Cascadia Mono", Consolas, monospace',
+  family: terminalFontStack("JetBrains Mono"),
   size: 13,
 };

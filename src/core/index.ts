@@ -5,6 +5,7 @@ export type { ConnectionState, RemoteInfo, ShellProfile, TerminalSession } from 
 export {
   getSettings,
   onSettingsChanged,
+  nerdFonts,
   openConfigFolder,
   openShortcutsFile,
   resetShortcuts,

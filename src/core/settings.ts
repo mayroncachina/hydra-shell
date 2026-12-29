@@ -86,6 +86,11 @@ export function setConfigValue(
   return invoke("set_config_value", { section, key, value });
 }
 
+/** Nerd Fonts instaladas no computador (as que têm ícones de prompt). */
+export function nerdFonts(): Promise<string[]> {
+  return invoke("nerd_fonts");
+}
+
 export function openConfigFolder(): Promise<void> {
   return invoke("open_config_folder");
 }

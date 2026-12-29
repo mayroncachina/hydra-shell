@@ -18,6 +18,7 @@ import {
   type RecordingInfo,
 } from "../core";
 import type { TerminalAppearance } from "./TerminalView";
+import { terminalFontStack } from "../theme/terminal";
 import { ShellIcon } from "./ShellIcon";
 import "./RecordingsPage.css";
 
@@ -463,7 +464,7 @@ function Player({
     const term = new Terminal({
       cols: cast.width,
       rows: cast.height,
-      fontFamily: `"${appearance.fontFamily}", monospace`,
+      fontFamily: terminalFontStack(appearance.fontFamily),
       fontSize: appearance.fontSize,
       theme: appearance.theme,
       disableStdin: true,

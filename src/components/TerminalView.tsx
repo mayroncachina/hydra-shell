@@ -17,6 +17,7 @@ import {
   type TerminalSession,
 } from "../core";
 import { splitPrompt } from "../prompt";
+import { ICON_FONT, terminalFontStack } from "../theme/terminal";
 
 export interface TerminalAppearance {
   fontFamily: string;
@@ -95,9 +96,7 @@ const CURSOR: Record<string, "block" | "bar" | "underline"> = {
   sublinhado: "underline",
 };
 
-function fontStack(family: string) {
-  return `"${family}", "JetBrains Mono", "Cascadia Mono", Consolas, monospace`;
-}
+const fontStack = terminalFontStack;
 
 export function TerminalView({
   shellId,
@@ -208,6 +207,8 @@ export function TerminalView({
     const start = async () => {
       // A fonte precisa estar carregada antes de medir as células.
       await document.fonts.load(`${look.fontSize}px "${look.fontFamily}"`).catch(() => {});
+      // E a dos ícones: sem ela carregada, o terminal guarda quadradinhos no lugar deles.
+      await document.fonts.load(`${look.fontSize}px "${ICON_FONT}"`, "\ue0b0").catch(() => {});
       if (disposed) return;
 
       term.open(host);

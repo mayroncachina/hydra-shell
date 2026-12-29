@@ -5,6 +5,7 @@ mod ai;
 mod bench;
 mod config;
 mod docker;
+mod fonts;
 mod history;
 mod hosts;
 mod http_capture;
@@ -62,6 +63,7 @@ pub fn run() {
             about::about_info,
             about::check_updates,
             about::install_update,
+            fonts::nerd_fonts,
             ai::ai_status,
             ai::ai_set_key,
             ai::ai_check,

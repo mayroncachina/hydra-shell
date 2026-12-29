@@ -1,0 +1,7 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Ícones do Nerd Fonts como reserva do terminal (licenças em fontes/LEIA-ME.md). */
+@font-face {
+  font-family: "Symbols Nerd Font Mono";
+  src: url("./fontes/SymbolsNerdFontMono-Regular.ttf") format("truetype");
+  font-display: block;
+}
