@@ -2,6 +2,12 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.3.0 — 29/12/2026
+
+### Novidades
+
+- **terminal:** Ícones do Nerd Fonts em qualquer fonte
+
 ## 0.2.1 — 28/12/2026
 
 ### Correções
