@@ -2,6 +2,16 @@
 
 Todas as mudanças do Hydra Shell, geradas pelo git-cliff a partir dos commits.
 
+## 0.4.0 — 31/12/2026
+
+### Novidades
+
+- **sincronizacao:** Backup online no Google Drive, com senhas e chaves SSH opcionais
+
+### Correções
+
+- **sobre:** Tela Sobre sem rolagem, centralizada e sem a lista "Feito com"
+
 ## 0.3.0 — 29/12/2026
 
 ### Novidades
