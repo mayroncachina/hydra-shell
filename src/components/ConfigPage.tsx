@@ -45,7 +45,7 @@ const SECTIONS: { id: ConfigSection; label: string }[] = [
   { id: "abas", label: "Ícones e abas" },
   { id: "atalhos", label: "Atalhos de teclado" },
   { id: "plugins", label: "Plugins" },
-  { id: "sync", label: "Sincronização" },
+  { id: "sync", label: "Sincronização e backup" },
   { id: "http", label: "Requisições HTTP" },
   { id: "ia", label: "IA" },
   { id: "dados", label: "Dados e busca" },

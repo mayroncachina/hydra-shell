@@ -5,7 +5,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type SyncMode = "pasta" | "git" | "arquivo";
-export type SyncItem = "conexoes" | "config" | "atalhos" | "snippets";
+export type SyncItem = "conexoes" | "config" | "atalhos" | "snippets" | "segredos";
 
 export interface SyncDevice {
   id: string;
@@ -33,6 +33,17 @@ export interface SyncStatus {
   deviceId: string;
   devices: SyncDevice[];
   outcome: SyncOutcome | null;
+}
+
+/** Pasta de um serviço de nuvem achado no computador (Google Drive, OneDrive, Dropbox, iCloud). */
+export interface CloudFolder {
+  service: string;
+  /** Sugestão de pasta para o Hydra, dentro da do serviço. */
+  path: string;
+}
+
+export function syncCloudFolders(): Promise<CloudFolder[]> {
+  return invoke<CloudFolder[]>("sync_cloud_folders");
 }
 
 export function syncStatus(): Promise<SyncStatus> {

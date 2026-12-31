@@ -24,6 +24,7 @@ mod shells;
 mod snippets;
 mod ssh;
 mod sync;
+mod sync_secrets;
 mod tunnel;
 mod workspace;
 
@@ -70,6 +71,7 @@ pub fn run() {
             ai::ai_explain,
             ai::ai_suggest,
             sync::sync_status,
+            sync::sync_cloud_folders,
             sync::sync_enable,
             sync::sync_disable,
             sync::sync_set_item,

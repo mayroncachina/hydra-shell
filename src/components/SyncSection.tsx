@@ -11,6 +11,8 @@ import {
   syncRemoveDevice,
   syncSetItem,
   syncStatus,
+  syncCloudFolders,
+  type CloudFolder,
   type SyncItem,
   type SyncMode,
   type SyncOutcome,
@@ -30,10 +32,11 @@ const ITEM_NAMES: Record<SyncItem, string> = {
   config: "configurações",
   atalhos: "atalhos",
   snippets: "snippets",
+  segredos: "senhas e chaves",
 };
 
 const MODES: { id: SyncMode; label: string; hint: string }[] = [
-  { id: "pasta", label: "Pasta sincronizada", hint: "OneDrive, Dropbox, iCloud ou Syncthing" },
+  { id: "pasta", label: "Pasta na nuvem", hint: "Google Drive, OneDrive, Dropbox ou iCloud: vira um backup online" },
   { id: "git", label: "Repositório git privado", hint: "O Hydra Shell puxa e envia com o seu git" },
   { id: "arquivo", label: "Arquivo exportado", hint: "Um .hydra cifrado para levar manualmente" },
 ];
@@ -46,6 +49,12 @@ export function SyncSection() {
   const [importPath, setImportPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [clouds, setClouds] = useState<CloudFolder[]>([]);
+  useEffect(() => {
+    syncCloudFolders()
+      .then(setClouds)
+      .catch(() => {});
+  }, []);
 
   const apply = (s: SyncStatus) => {
     setStatus(s);
@@ -91,8 +100,8 @@ export function SyncSection() {
     <>
       <div className="config__head">
         <div>
-          <h1>Sincronização</h1>
-          <p>Leve conexões, configurações e atalhos para seus outros computadores.</p>
+          <h1>Sincronização e backup</h1>
+          <p>Guarde conexões, configurações e atalhos na nuvem (Google Drive, OneDrive, Dropbox) e leve para outros computadores.</p>
         </div>
       </div>
 
@@ -146,21 +155,29 @@ export function SyncSection() {
               </div>
             );
           })}
-          <div className="config__row">
-            <span>
-              Senhas e chaves privadas
-              <small>Não vão: ficam só no cofre de cada computador</small>
-            </span>
-            <button
-              role="switch"
-              aria-checked={false}
-              aria-label="Senhas e chaves privadas"
-              className="switch"
-              disabled
-            >
-              <span />
-            </button>
-          </div>
+          {(() => {
+            const checked = status?.items.segredos ?? false;
+            return (
+              <div className="config__row">
+                <span>
+                  Senhas e chaves SSH
+                  <small>
+                    Vão cifradas com a sua frase de recuperação: sem ela, ninguém abre o backup. Chaves que já
+                    existem num computador não são sobrescritas.
+                  </small>
+                </span>
+                <button
+                  role="switch"
+                  aria-checked={checked}
+                  aria-label="Senhas e chaves SSH"
+                  className={`switch${checked ? " is-on" : ""}`}
+                  onClick={() => run(() => syncSetItem("segredos", !checked))}
+                >
+                  <span />
+                </button>
+              </div>
+            );
+          })()}
           <div className="config__row">
             <span>
               Histórico de comandos
@@ -207,6 +224,31 @@ export function SyncSection() {
                   onChange={(e) => setTarget(e.target.value)}
                 />
               </label>
+              {mode === "pasta" && (
+                <div className="sync__clouds">
+                  {clouds.length > 0 ? (
+                    <>
+                      <span>Achei no computador:</span>
+                      {clouds.map((c) => (
+                        <button
+                          key={c.path}
+                          type="button"
+                          className={`sync__cloud${target === c.path ? " is-on" : ""}`}
+                          title={c.path}
+                          onClick={() => setTarget(c.path)}
+                        >
+                          {c.service}
+                        </button>
+                      ))}
+                    </>
+                  ) : (
+                    <span>
+                      Para usar o Google Drive, instale o Google Drive para computador e escolha uma pasta dentro de
+                      "Meu Drive".
+                    </span>
+                  )}
+                </div>
+              )}
               <PhraseField value={phrase} onChange={setPhrase} hasPhrase={!needsPhrase} />
               <button
                 className="row-btn sync__go"

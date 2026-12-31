@@ -142,3 +142,34 @@
 .sync__seen.is-old {
   color: var(--status-warn);
 }
+
+/* Atalhos para as pastas do Google Drive, OneDrive, Dropbox e iCloud achadas no computador. */
+.sync__clouds {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: -4px 0 10px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.sync__cloud {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.sync__cloud:hover {
+  border-color: var(--text-muted);
+}
+
+.sync__cloud.is-on {
+  border-color: var(--brand-red);
+  color: var(--text-body);
+}

@@ -4,13 +4,15 @@
 //! Tudo vai num arquivo só, `hydra-sync.hydra`, cifrado com AES-256-GCM. A chave sai da frase
 //! de recuperação pelo Argon2id; a frase fica só no cofre do sistema de cada computador. O
 //! arquivo mora onde a pessoa escolher:
-//! - numa pasta sincronizada (OneDrive, Dropbox, iCloud, Syncthing);
+//! - numa pasta sincronizada (Google Drive, OneDrive, Dropbox, iCloud, Syncthing), que funciona
+//!   como backup online: o app acha sozinho as pastas desses serviços (`sync_cloud_folders`);
 //! - num repositório git privado (o Hydra Shell clona, puxa, grava e envia);
 //! - ou é exportado à mão e importado no outro computador.
 //!
 //! Cada item (conexões, configurações, atalhos) é comparado com o que estava na última
 //! sincronização: se só um lado mudou, ele vale; se os dois mudaram, vence o mais recente e o
-//! outro fica guardado em `sincronizacao/historico`. Senhas e histórico de comandos não vão.
+//! outro fica guardado em `sincronizacao/historico`. Histórico de comandos não vai. Senhas e
+//! chaves SSH só vão se a pessoa ligar o item "segredos" (ver `sync_secrets`).
 //! A configuração da própria sincronização (`sincronizacao.json`) também não vai.
 
 use std::collections::BTreeMap;
@@ -42,6 +44,9 @@ const ITEMS: [(&str, &str); 4] = [
     ("atalhos", "atalhos.toml"),
     ("snippets", crate::snippets::SNIPPETS_FILE),
 ];
+
+/// Senhas e chaves SSH: não é arquivo, e fica desligado até a pessoa ligar.
+const SECRETS_ITEM: &str = "segredos";
 
 /// Uma sincronização por vez (a automática e o botão podem cair juntos).
 static RUNNING: Mutex<()> = Mutex::new(());
@@ -112,7 +117,38 @@ fn save_state(state: &State) -> Result<(), String> {
 }
 
 fn item_on(state: &State, id: &str) -> bool {
-    state.items.get(id).copied().unwrap_or(true)
+    state.items.get(id).copied().unwrap_or(id != SECRETS_ITEM)
+}
+
+/// Senhas e chaves: o backup fica com tudo daqui mais o que só ele tinha; o que falta aqui entra.
+fn merge_secrets(state: &State, bundle: &mut Bundle, force_remote: bool, out: &mut Outcome) {
+    if !item_on(state, SECRETS_ITEM) {
+        return;
+    }
+    let local = crate::sync_secrets::collect();
+    let remote: crate::sync_secrets::Secrets = bundle
+        .items
+        .get(SECRETS_ITEM)
+        .and_then(|i| serde_json::from_str(&i.text).ok())
+        .unwrap_or_default();
+    if crate::sync_secrets::restore(&local, &remote, force_remote) > 0 {
+        out.received.push(SECRETS_ITEM.to_string());
+    }
+    let all = crate::sync_secrets::union(&local, &remote);
+    if all != remote
+        && !all.is_empty()
+        && let Ok(text) = serde_json::to_string(&all)
+    {
+        bundle.items.insert(
+            SECRETS_ITEM.to_string(),
+            Item {
+                text,
+                updated_at: now_ms(),
+                device: state.device_id.clone(),
+            },
+        );
+        out.sent.push(SECRETS_ITEM.to_string());
+    }
 }
 
 // ── O arquivo cifrado ────────────────────────────────────────────────────────
@@ -468,6 +504,7 @@ fn merge(
             }
         }
     }
+    merge_secrets(state, bundle, force_remote, &mut out);
     // Este computador na lista.
     let me = this_device(&state.device_id);
     bundle.devices.retain(|d| d.id != me.id);
@@ -550,7 +587,9 @@ fn status(outcome: Option<Outcome>) -> SyncStatus {
     SyncStatus {
         items: ITEMS
             .iter()
-            .map(|(id, _)| (id.to_string(), item_on(&state, id)))
+            .map(|(id, _)| *id)
+            .chain([SECRETS_ITEM])
+            .map(|id| (id.to_string(), item_on(&state, id)))
             .collect(),
         has_phrase: stored_phrase().is_some(),
         enabled: state.enabled,
@@ -573,6 +612,94 @@ async fn blocking<T: Send + 'static>(
         .map_err(|e| e.to_string())?
 }
 
+/// Pasta de um serviço de nuvem instalado no computador.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CloudFolder {
+    /// "Google Drive", "OneDrive", "Dropbox" ou "iCloud Drive".
+    pub service: String,
+    /// Pasta sugerida para o Hydra, dentro da do serviço (pode ainda não existir).
+    pub path: String,
+}
+
+/// Lê o caminho da pasta do Dropbox no info.json dele.
+fn dropbox_path(info: &str) -> Option<PathBuf> {
+    let json: serde_json::Value = serde_json::from_str(info).ok()?;
+    ["personal", "business"]
+        .iter()
+        .find_map(|k| json[k]["path"].as_str())
+        .map(PathBuf::from)
+}
+
+/// Pastas do Google Drive, OneDrive, Dropbox e iCloud que existem neste computador.
+fn cloud_roots() -> Vec<(String, PathBuf)> {
+    let mut found: Vec<(String, PathBuf)> = Vec::new();
+    let home = dirs::home_dir().unwrap_or_default();
+    let mut push = |service: &str, path: PathBuf| {
+        if path.is_dir() && !found.iter().any(|(_, p)| p == &path) {
+            found.push((service.to_string(), path));
+        }
+    };
+    if cfg!(windows) {
+        // Google Drive para computador monta uma unidade (G:, normalmente) com "Meu Drive".
+        for letter in b'D'..=b'Z' {
+            for name in ["Meu Drive", "My Drive"] {
+                push(
+                    "Google Drive",
+                    PathBuf::from(format!("{}:\\{name}", letter as char)),
+                );
+            }
+        }
+        push("Google Drive", home.join("Google Drive"));
+        for var in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+            if let Some(path) = std::env::var_os(var) {
+                push("OneDrive", PathBuf::from(path));
+            }
+        }
+        push("iCloud Drive", home.join("iCloudDrive"));
+    } else if cfg!(target_os = "macos") {
+        if let Ok(entries) = std::fs::read_dir(home.join("Library/CloudStorage")) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().to_string();
+                if name.starts_with("GoogleDrive-") {
+                    for drive in ["Meu Drive", "My Drive"] {
+                        push("Google Drive", entry.path().join(drive));
+                    }
+                } else if name.starts_with("OneDrive") {
+                    push("OneDrive", entry.path());
+                }
+            }
+        }
+        push(
+            "iCloud Drive",
+            home.join("Library/Mobile Documents/com~apple~CloudDocs"),
+        );
+    }
+    let info = dirs::data_local_dir()
+        .map(|d| d.join("Dropbox").join("info.json"))
+        .filter(|p| p.is_file())
+        .or_else(|| Some(home.join(".dropbox").join("info.json")));
+    if let Some(path) = info
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| dropbox_path(&t))
+    {
+        push("Dropbox", path);
+    }
+    push("Dropbox", home.join("Dropbox"));
+    found
+}
+
+/// Sugestões de pasta para a sincronização (o backup online), uma por serviço achado.
+#[tauri::command]
+pub fn sync_cloud_folders() -> Vec<CloudFolder> {
+    cloud_roots()
+        .into_iter()
+        .map(|(service, root)| CloudFolder {
+            service,
+            path: root.join("Hydra Shell").to_string_lossy().into_owned(),
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub fn sync_status() -> SyncStatus {
     status(None)
@@ -591,8 +718,14 @@ pub async fn sync_enable(
         let target = target.trim().to_string();
         match mode.as_str() {
             "pasta" => {
-                if !Path::new(&target).is_dir() {
-                    return Err("Essa pasta não existe".into());
+                let path = Path::new(&target);
+                // A subpasta do Hydra dentro do Drive (ou outro) é criada na hora; a pasta de cima precisa existir.
+                if !path.is_dir() {
+                    match path.parent() {
+                        Some(parent) if parent.is_dir() => std::fs::create_dir(path)
+                            .map_err(|e| format!("Não deu para criar a pasta: {e}"))?,
+                        _ => return Err("Essa pasta não existe".into()),
+                    }
                 }
                 state.folder = target;
             }
@@ -655,7 +788,7 @@ pub fn sync_disable(forget_phrase: bool) -> Result<SyncStatus, String> {
 
 #[tauri::command]
 pub fn sync_set_item(item: String, on: bool) -> Result<SyncStatus, String> {
-    if !ITEMS.iter().any(|(id, _)| *id == item) {
+    if item != SECRETS_ITEM && !ITEMS.iter().any(|(id, _)| *id == item) {
         return Err("Item desconhecido".into());
     }
     let mut state = load_state();
@@ -773,6 +906,21 @@ fn chrono_date() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_dropbox_folder_from_info_json() {
+        let info = r#"{"personal": {"path": "C:\\Users\\voce\\Dropbox", "host": 1}}"#;
+        assert_eq!(
+            dropbox_path(info),
+            Some(PathBuf::from(r"C:\Users\voce\Dropbox"))
+        );
+        let business = r#"{"business": {"path": "/home/voce/Dropbox (Empresa)"}}"#;
+        assert_eq!(
+            dropbox_path(business),
+            Some(PathBuf::from("/home/voce/Dropbox (Empresa)"))
+        );
+        assert_eq!(dropbox_path("{}"), None);
+    }
 
     #[test]
     fn seals_and_opens() {
