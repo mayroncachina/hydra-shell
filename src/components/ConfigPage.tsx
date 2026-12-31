@@ -129,7 +129,7 @@ export function ConfigPage(props: Props) {
             Sobre o Hydra Shell
           </button>
         </nav>
-        <main className="config__main">
+        <main className={`config__main${section === "sobre" ? " config__main--sobre" : ""}`}>
           {error && <p className="req__error">{error}</p>}
           {section === "aparencia" && <Appearance {...props} save={save} setError={setError} />}
           {section === "terminal" && <TerminalSection {...props} save={save} />}

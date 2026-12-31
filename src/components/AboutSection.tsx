@@ -8,18 +8,6 @@ import { installUpdate } from "../core/about";
 import banner from "../assets/marca/hydra-shell-term.svg";
 import "./AboutSection.css";
 
-const CREDITS: [string, string][] = [
-  ["Tauri", "MIT / Apache-2.0"],
-  ["xterm.js", "MIT"],
-  ["russh", "Apache-2.0"],
-  ["portable-pty", "MIT"],
-  ["React", "MIT"],
-  ["serialport", "MPL-2.0"],
-  ["SDK da Anthropic", "Apache-2.0"],
-  ["Simple Icons (ícones de sistemas)", "CC0"],
-  ["JetBrains Mono e Inter", "OFL"],
-];
-
 export function AboutSection({ onShortcuts }: { onShortcuts: () => void }) {
   const [info, setInfo] = useState<AboutInfo | null>(null);
   const [update, setUpdate] = useState<UpdateCheck | { error: string } | "verificando" | null>(null);
@@ -119,19 +107,9 @@ export function AboutSection({ onShortcuts }: { onShortcuts: () => void }) {
         </button>
       </nav>
 
-      <section className="about__credits">
-        <h3>Feito com</h3>
-        <ul>
-          {CREDITS.map(([name, license]) => (
-            <li key={name}>
-              {name} <small>{license}</small>
-            </li>
-          ))}
-        </ul>
-        <p className="config__hint">
-          Logos de sistemas operacionais pertencem aos seus donos e aparecem só para identificar o sistema.
-        </p>
-      </section>
+      <p className="about__note">
+        Logos de sistemas operacionais pertencem aos seus donos e aparecem só para identificar o sistema.
+      </p>
     </div>
   );
 }
